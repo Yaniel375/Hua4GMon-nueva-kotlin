@@ -1,0 +1,125 @@
+package io.github.yaniel375.hua4gmonnueva.ui
+
+import androidx.compose.ui.graphics.Color
+import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
+import io.github.yaniel375.hua4gmonnueva.data.Snapshot
+import io.github.yaniel375.hua4gmonnueva.data.humanizeError
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import java.util.Locale
+import kotlin.math.min
+
+/**
+ * Formato de números y texto de la app, igual que en Python.
+ *
+ * Decimales con coma («-79», «-7,0», «—»): las capturas DEMO
+ * mostraron «-79» en vez de «-79,0» y «-7,0» en vez de «-7.0»
+ * (Fase 2 de la auditoría, H-02).
+ */
+
+/** Un número con decimales, o «—» sin dato. */
+fun fmtNum(value: Double?, decimals: Int = 0): String {
+    if (value == null || !value.isFinite()) return "—"
+    return String.format(Locale.US, "%.${decimals}f", value).replace(".", ",")
+}
+
+/** Como f"{v:g}" de Python: sin ceros a la derecha, con coma decimal. */
+fun fmtG(value: Double?): String {
+    if (value == null || !value.isFinite()) return "—"
+    val s = if (value == kotlin.math.floor(value)) value.toLong().toString() else value.toString()
+    return s.replace(".", ",")
+}
+
+/** Velocidad en B/s → «1,5 KB/s», «12,3 MB/s» (core/format.py). */
+fun fmtRate(bytesPerSec: Int?): String {
+    if (bytesPerSec == null || bytesPerSec < 0) return "—"
+    val b = bytesPerSec.toDouble()
+    val (value, unit) = when {
+        b < 1_024.0 -> b to "B/s"
+        b < 1_024.0 * 1_024.0 -> (b / 1_024.0) to "KB/s"
+        b < 1_024.0 * 1_024.0 * 1_024.0 -> (b / 1_048_576.0) to "MB/s"
+        else -> (b / 1_073_741_824.0) to "GB/s"
+    }
+    return String.format(Locale.US, "%.1f %s", value, unit).replace(".", ",")
+}
+
+/** Volumen en bytes → «512 B», «1,5 KB», «12,3 MB» (core/format.py). */
+fun fmtBytes(value: Int?): String {
+    if (value == null || value < 0) return "—"
+    val b = value.toDouble()
+    val (v, unit) = when {
+        b < 1_024.0 -> b to "B"
+        b < 1_024.0 * 1_024.0 -> (b / 1_024.0) to "KB"
+        b < 1_024.0 * 1_024.0 * 1_024.0 -> (b / 1_048_576.0) to "MB"
+        else -> (b / 1_073_741_824.0) to "GB"
+    }
+    return String.format(Locale.US, "%.1f %s", v, unit).replace(".", ",")
+}
+
+/** Segundos → «3 s», «1 min 30 s» (core/format.py). */
+fun fmtSeconds(value: Int?): String {
+    if (value == null || value < 0) return "—"
+    return if (value < 60) "$value s" else "${value / 60} min ${value % 60} s"
+}
+
+/** Un valor cualquiera → su texto, o «—» si está vacío. */
+fun fmtVal(value: Any?): String {
+    val s = value?.toString()?.trim() ?: ""
+    return if (s.isEmpty()) "—" else s
+}
+
+/** Color de calidad del núcleo («gray» o «#rrggbb») → Color. */
+fun qualityColor(value: String): Color {
+    val key = value.trim().lowercase(Locale.US)
+    if (key == "gray") return SecondaryText
+    return try {
+        val h = key.removePrefix("#")
+        val full = if (h.length == 3) h.map { "$it$it" }.joinToString("") else h
+        Color(
+            red = full.substring(0, 2).toInt(16) / 255f,
+            green = full.substring(2, 4).toInt(16) / 255f,
+            blue = full.substring(4, 6).toInt(16) / 255f
+        )
+    } catch (_: Exception) {
+        SecondaryText
+    }
+}
+
+/** Texto y color del estado de conexión (hero de Inicio, Conexión). */
+fun connectionStatusText(status: ConnectionStatus): Pair<String, Color> = when (status) {
+    ConnectionStatus.Idle -> "Sin conexión" to SecondaryText
+    ConnectionStatus.Connecting -> "Conectando…" to Amber
+    ConnectionStatus.Connected -> "Conectado" to Mint
+    is ConnectionStatus.Reconnecting -> "Reconectando…" to Amber
+    is ConnectionStatus.Fatal -> "Error: ${humanizeError(status.error)}" to Red
+}
+
+/** RAT del núcleo → etiqueta en español («lte» → «4G LTE»). */
+fun ratLabelEs(rat: String): String = when (rat) {
+    "lte" -> "4G LTE"
+    "nr_nsa" -> "5G NSA"
+    "nr_sa" -> "5G SA"
+    "" -> "—"
+    else -> rat.uppercase(Locale.US)
+}
+
+/**
+ * Ancho total de banda (carrier aggregation) y fracción sobre 20 MHz.
+ * De la lista de portadoras, o del campo dlBandwidth («20 MHz»).
+ */
+fun totalBandwidth(snap: Snapshot): Pair<String, Float> {
+    val carriers = snap.lteCarriers
+    if (carriers.isNotEmpty()) {
+        val total = carriers.sumOf { it.bandwidth }
+        return "${fmtG(total)} MHz" to min(1f, (total / 20.0).toFloat())
+    }
+    val bw = snap.dlBandwidth.trim()
+    if (bw.isNotEmpty()) {
+        val text = bw.replace("MHz", " MHz")
+        val value = bw.lowercase(Locale.US).replace("mhz", "").trim().toDoubleOrNull()
+        return text to if (value != null) min(1f, (value / 20.0).toFloat()) else 0f
+    }
+    return "—" to 0f
+}

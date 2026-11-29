@@ -1,5 +1,7 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
@@ -7,8 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RenderEffect
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlurRadius
@@ -34,8 +35,8 @@ fun BlurGlow(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     try {
                         renderEffect = RenderEffect.createBlurEffect(
-                            blurPx, blurPx, TileMode.Clamp
-                        )
+                            blurPx, blurPx, Shader.TileMode.CLAMP
+                        ).asComposeRenderEffect()
                     } catch (_: Exception) {
                         renderEffect = null
                     }

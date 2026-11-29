@@ -41,6 +41,12 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # La acción trae por defecto packages: 'tools platform-tools',
+          # pero Google eliminó el paquete 'tools' del repositorio y
+          # sdkmanager falla con exit 1. El siguiente paso ya instala
+          # platform-tools, platforms;android-34 y build-tools;34.0.0.
+          packages: 'platform-tools'
 
       - name: Install Android platform and build tools
         run: |

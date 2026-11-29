@@ -1,0 +1,265 @@
+package io.github.yaniel375.hua4gmonnueva
+
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import io.github.yaniel375.hua4gmonnueva.data.RouterRepository
+import io.github.yaniel375.hua4gmonnueva.data.RouterRepositoryProvider
+import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
+import io.github.yaniel375.hua4gmonnueva.data.RouterViewModelFactory
+import io.github.yaniel375.hua4gmonnueva.ui.AppSettings
+import io.github.yaniel375.hua4gmonnueva.ui.components.BandLockUiState
+import io.github.yaniel375.hua4gmonnueva.ui.components.PillBottomBar
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
+import io.github.yaniel375.hua4gmonnueva.ui.screens.BandsScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.CellScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.ConnectionScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.HomeScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.InfoScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.MenuScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.NetworkScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Hua4GMonTheme
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
+
+class MainActivity : ComponentActivity() {
+    lateinit var settings: AppSettings
+        private set
+
+    /** Estado del panel de Band Lock, compartido entre Red y Bandas. */
+    val bandLockState = BandLockUiState()
+
+    var currentViewModel: RouterViewModel? by mutableStateOf(null)
+        private set
+    var isDemo: Boolean by mutableStateOf(true)
+        private set
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        settings = AppSettings(this)
+        isDemo = settings.demoMode
+        // Pantalla encendida mientras se usa la app (Fase 2 de la auditoría).
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // DEMO por defecto para probar sin router (Fase 2).
+        currentViewModel = swapRepository(RouterRepositoryProvider.createDemo())
+        currentViewModel?.connect()
+        enableEdgeToEdge()
+        setContent {
+            Hua4GMonTheme {
+                Hua4GMonApp(activity = this)
+            }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        currentViewModel?.pausePolling()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        currentViewModel?.resumePolling()
+    }
+
+    /** Cambia el repositorio (real o DEMO) y devuelve su ViewModel. */
+    private fun swapRepository(repo: RouterRepository): RouterViewModel {
+        viewModelStore.clear()
+        return ViewModelProvider(this, RouterViewModelFactory(repo))
+            .get(RouterViewModel::class.java)
+    }
+
+    /** Conectar al router real con host y contraseña. */
+    fun connectReal(host: String, username: String, password: String, remember: Boolean) {
+        settings.saveCredentials(host, username, password, remember)
+        currentViewModel = swapRepository(
+            RouterRepositoryProvider.createReal(this, host, password)
+        )
+        isDemo = false
+        settings.setDemoMode(false)
+        currentViewModel?.connect()
+    }
+
+    /** Usar el modo DEMO (datos simulados, sin router). */
+    fun connectDemo() {
+        currentViewModel = swapRepository(RouterRepositoryProvider.createDemo())
+        isDemo = true
+        settings.setDemoMode(true)
+        currentViewModel?.connect()
+    }
+
+    /** Desconectar y limpiar el estado del panel de Band Lock. */
+    fun disconnect() {
+        currentViewModel?.disconnect()
+        bandLockState.reset()
+        isDemo = false
+    }
+}
+
+@Composable
+fun Hua4GMonApp(activity: MainActivity) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val current = NavDestination.fromRoute(backStackEntry?.destination?.route)
+    // Bandas y Celda son subpantallas de Inicio: la barra marca Inicio.
+    val barDestination = when (current) {
+        NavDestination.Bands, NavDestination.Cell -> NavDestination.Home
+        else -> current
+    }
+    // Conexión no tiene barra inferior, igual que en la app Python.
+    val showBar = current != NavDestination.Connection
+    val viewModel = activity.currentViewModel
+
+    // Última pantalla persistente (Fase 2 de la auditoría).
+    LaunchedEffect(current) {
+        if (current != NavDestination.Connection) {
+            activity.settings.setLastScreen(current.route)
+        }
+    }
+
+    // Botón atrás de Android (Fase 2 de la auditoría): en Inicio y
+    // Conexión sale de la app; en el resto vuelve atrás.
+    BackHandler(enabled = current != NavDestination.Home && current != NavDestination.Connection) {
+        navController.popBackStack()
+    }
+
+    val startDestination = NavDestination.fromRoute(activity.settings.lastScreen)
+        .let { if (it == NavDestination.Connection) NavDestination.Home else it }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Black)
+            .statusBarsPadding()
+    ) {
+        if (viewModel != null) {
+            NavHost(
+                navController = navController,
+                startDestination = startDestination.route,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                composable(NavDestination.Home.route) {
+                    HomeScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onNavigateToBands = {
+                            navController.navigate(NavDestination.Bands.route)
+                        },
+                        onNavigateToCell = {
+                            navController.navigate(NavDestination.Cell.route)
+                        }
+                    )
+                }
+                composable(NavDestination.Signal.route) {
+                    SignalScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onDisconnect = {
+                            activity.disconnect()
+                            navController.navigate(NavDestination.Connection.route) {
+                                popUpTo(NavDestination.Home.route) { inclusive = true }
+                            }
+                        }
+                    )
+                }
+                composable(NavDestination.Info.route) {
+                    InfoScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo
+                    )
+                }
+                composable(NavDestination.Network.route) {
+                    NetworkScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        bandLockState = activity.bandLockState
+                    )
+                }
+                composable(NavDestination.Menu.route) {
+                    MenuScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onDisconnect = {
+                            activity.disconnect()
+                            navController.navigate(NavDestination.Connection.route) {
+                                popUpTo(NavDestination.Home.route) { inclusive = true }
+                            }
+                        }
+                    )
+                }
+                composable(NavDestination.Bands.route) {
+                    BandsScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        bandLockState = activity.bandLockState,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(NavDestination.Cell.route) {
+                    CellScreen(
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(NavDestination.Connection.route) {
+                    ConnectionScreen(
+                        viewModel = viewModel,
+                        settings = activity.settings,
+                        isDemo = activity.isDemo,
+                        onConnectReal = { host, username, password, remember ->
+                            activity.connectReal(host, username, password, remember)
+                        },
+                        onUseDemo = { activity.connectDemo() },
+                        onConnected = {
+                            navController.navigate(NavDestination.Home.route) {
+                                popUpTo(NavDestination.Connection.route) { inclusive = true }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+        if (showBar) {
+            PillBottomBar(
+                current = barDestination,
+                onNavigate = { destination ->
+                    navController.navigate(destination.route) {
+                        popUpTo(NavDestination.Home.route) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(
+                        start = SpaceS,
+                        end = SpaceS,
+                        bottom = BottomBarOffset
+                    )
+            )
+        }
+    }
+}

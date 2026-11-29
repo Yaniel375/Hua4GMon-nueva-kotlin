@@ -1,6 +1,11 @@
 package io.github.yaniel375.hua4gmonnueva
 
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Bundle
+import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -44,8 +49,14 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Hua4GMonTheme
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
+import java.io.File
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        private var crashHandlerInstalled = false
+        private var savedDefaultHandler: Thread.UncaughtExceptionHandler? = null
+    }
+
     lateinit var settings: AppSettings
         private set
 
@@ -59,6 +70,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashHandler()
+        showSavedCrashIfAny()
         settings = AppSettings(this)
         // Sin sesión al arrancar: primero sale Conexión para elegir
         // el router real o el modo DEMO; nada entra solo en DEMO.
@@ -88,9 +101,51 @@ class MainActivity : ComponentActivity() {
 
     /** Cambia el repositorio (real o DEMO) y devuelve su ViewModel. */
     private fun swapRepository(repo: RouterRepository): RouterViewModel {
-        viewModelStore.clear()
+        // Clave única por repositorio: no se destruye el ViewModel
+        // que la pantalla está usando (eso cerraba la app al conectar).
         return ViewModelProvider(this, RouterViewModelFactory(repo))
-            .get(RouterViewModel::class.java)
+            .get("repo-${System.nanoTime()}", RouterViewModel::class.java)
+    }
+
+    /**
+     * Si la app se cierra por un error, guarda el error en un
+     * archivo para enseñarlo al abrirla de nuevo.
+     */
+    private fun installCrashHandler() {
+        if (crashHandlerInstalled) return
+        crashHandlerInstalled = true
+        savedDefaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                openFileOutput("crash.log", Context.MODE_PRIVATE).use {
+                    it.write(Log.getStackTraceString(error).toByteArray())
+                }
+            } catch (_: Exception) {
+                // No se pudo guardar: se sigue con el cierre normal.
+            }
+            savedDefaultHandler?.uncaughtException(thread, error)
+        }
+    }
+
+    /** Muestra el error guardado del cierre anterior, con botón Copiar. */
+    private fun showSavedCrashIfAny() {
+        val file = File(filesDir, "crash.log")
+        if (!file.exists()) return
+        val trace = runCatching { file.readText() }.getOrNull() ?: return
+        AlertDialog.Builder(this)
+            .setTitle("La app se cerró: error guardado")
+            .setMessage(trace)
+            .setPositiveButton("Copiar") { _, _ ->
+                val clipboard =
+                    getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText("Error Hua4GMon", trace)
+                )
+                file.delete()
+            }
+            .setNegativeButton("Cerrar") { _, _ -> file.delete() }
+            .setCancelable(false)
+            .show()
     }
 
     /** Conectar al router real con host y contraseña. */

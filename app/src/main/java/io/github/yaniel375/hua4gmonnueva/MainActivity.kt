@@ -279,18 +279,25 @@ fun Hua4GMonApp(activity: MainActivity) {
                     )
                 }
                 composable(NavDestination.Menu.route) {
+                    // Desconectar (también al apagar el interruptor
+                    // «Modo demo»): vuelve a Conexión con el aviso.
+                    val doDisconnect = {
+                        activity.disconnect()
+                        activity.showConnectionNotice(
+                            "Sesión cerrada · inicia sesión de nuevo"
+                        )
+                        navController.navigate(NavDestination.Connection.route) {
+                            popUpTo(NavDestination.Home.route) { inclusive = true }
+                        }
+                    }
                     MenuScreen(
                         viewModel = viewModel,
                         isDemo = activity.isDemo,
-                        onDisconnect = {
-                            activity.disconnect()
-                            activity.showConnectionNotice(
-                                "Sesión cerrada · inicia sesión de nuevo"
-                            )
-                            navController.navigate(NavDestination.Connection.route) {
-                                popUpTo(NavDestination.Home.route) { inclusive = true }
-                            }
-                        }
+                        host = activity.settings.host,
+                        onDemoChange = { demo ->
+                            if (demo) activity.connectDemo() else doDisconnect()
+                        },
+                        onDisconnect = doDisconnect
                     )
                 }
                 composable(NavDestination.Bands.route) {

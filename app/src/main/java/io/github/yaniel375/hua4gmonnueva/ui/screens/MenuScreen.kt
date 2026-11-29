@@ -1,326 +1,507 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
+import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.AppVersion
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
-import io.github.yaniel375.hua4gmonnueva.data.SurveyHelpEs
-import io.github.yaniel375.hua4gmonnueva.data.humanizeError
+import io.github.yaniel375.hua4gmonnueva.data.Snapshot
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
-import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
-import io.github.yaniel375.hua4gmonnueva.ui.components.InfoDialog
+import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
+import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
+import io.github.yaniel375.hua4gmonnueva.ui.components.SheetMessage
+import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
+import io.github.yaniel375.hua4gmonnueva.ui.components.ToggleSwitch
+import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
-import io.github.yaniel375.hua4gmonnueva.ui.theme.DialogBackground
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
-import io.github.yaniel375.hua4gmonnueva.ui.theme.IconSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.MenuRowHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
-import io.github.yaniel375.hua4gmonnueva.ui.theme.PopupShape
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
+import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
-import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
-import kotlinx.coroutines.launch
 
 /**
- * Menú (ui/menu.py): filas con iconos (una sola familia),
- * escáner de celdas con su popup, tema (solo informativo:
- * negro cristalino) y Desconectar.
+ * Menú (vista v32, §13): cabecera «Menú» + «Herramientas y
+ * ajustes», sin píldora DEMO ni botón de actualizar.
+ *
+ * Tarjeta 1: Escáner (chip «Beta», chevron, hoja con radar y las
+ * celdas observadas en vivo), Tema (valor «Esmeralda», hoja con
+ * solo «Acento esmeralda») y Modo demo (interruptor 52×32 que
+ * refleja `isDemo`: al activar entra en DEMO; al desactivar
+ * desconecta y vuelve a Conexión, porque no hay sesión real a la
+ * que volver sin iniciar sesión).
+ *
+ * Tarjeta 2: Desconectar (tinte rojo, SIN confirmación: va directo
+ * a Conexión con el aviso «Sesión cerrada · inicia sesión de
+ * nuevo») + «Sesión con el router {host}» (el host configurado,
+ * como en la vista, también en DEMO).
+ *
+ * Pie «Hua4GMon · v1.5.0» (12,5 sp, blanco 45 %, centrado, 30 dp
+ * sobre el texto de sesión).
+ *
+ * «Acerca de» NO existe en la vista viva (ni fila, ni botón, ni
+ * hoja): no se crea.
+ *
+ * Decisiones: la hoja del escáner arranca el escáner real al abrir
+ * y lo detiene al cerrar; muestra las celdas observadas
+ * (`survey.ranked()`) en el formato de la vista. Los 1600 ms y las
+ * 3 celdas demo de la vista NO se reproducen (eran simuladas). Los
+ * botones «Buscar redes», «Ver informe» y «Ayuda» del diálogo
+ * anterior no tienen sitio en la hoja de la vista: sus funciones
+ * siguen en la capa de datos (`discoverNetworks`,
+ * `survey.report()`, `SurveyHelpEs`). El icono de «Modo demo» es
+ * el matraz, el mismo de «Modo de prueba» en Conexión (la vista no
+ * especifica el glifo de esa fila).
  */
 @Composable
 fun MenuScreen(
     viewModel: RouterViewModel,
     isDemo: Boolean,
+    host: String,
+    onDemoChange: (Boolean) -> Unit,
     onDisconnect: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
-    var showDisconnect by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     ScreenScaffold(
         isDemo = isDemo,
+        showDemoPill = false,
         glowColor = Mint,
         glowAlpha = GlowAlpha,
-        header = { ScreenTitle(text = "Menú") }
+        header = {
+            ScreenTitle(text = "Menú")
+            Text(
+                text = "Herramientas y ajustes",
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontSize = FontHeaderSubtitle
+            )
+        }
     ) {
         CrystalCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
                 MenuRow(
                     icon = AppIcons.Radar,
-                    label = "Escáner de celdas",
-                    sub = "Busca celdas vecinas y compara su señal",
+                    title = "Escáner",
+                    badge = "Beta",
+                    sub = "Busca celdas cercanas y sus bandas",
+                    chevron = true,
                     onClick = { showScanner = true }
                 )
                 MenuRow(
                     icon = AppIcons.Palette,
-                    label = "Tema",
-                    sub = "Negro cristalino",
+                    title = "Tema",
+                    sub = "Apariencia de la interfaz",
+                    value = "Esmeralda",
                     onClick = { showTheme = true }
                 )
                 MenuRow(
-                    icon = AppIcons.Info,
-                    label = "Acerca de",
-                    sub = "Hua4GMon-nueva v$AppVersion",
-                    onClick = { showAbout = true }
+                    icon = AppIcons.Flask,
+                    title = "Modo demo",
+                    sub = "Muestra el aviso “DEMO · datos simulados” en Señal",
+                    trailing = {
+                        ToggleSwitch(
+                            active = isDemo,
+                            onToggle = {
+                                val next = !isDemo
+                                Toast.makeText(
+                                    context,
+                                    if (next) "Modo demo activado"
+                                    else "Modo demo desactivado",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                onDemoChange(next)
+                            }
+                        )
+                    }
                 )
-                MenuRow(
+            }
+        }
+        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+            Column {
+                CrystalButton(
+                    text = "Desconectar",
+                    onClick = onDisconnect,
+                    style = ButtonStyle.Danger,
                     icon = AppIcons.Logout,
-                    label = "Desconectar",
-                    sub = "Volver a la pantalla de conexión",
-                    danger = true,
-                    onClick = { showDisconnect = true }
+                    height = ButtonHeight,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(SpaceXS))
+                Text(
+                    text = "Sesión con el router $host",
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = FontBody,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center
                 )
             }
         }
         Text(
             text = "Hua4GMon · v$AppVersion",
-            modifier = Modifier.padding(top = SpaceXS),
-            color = SecondaryText,
+            color = White.copy(alpha = 0.45f),
             fontFamily = Inter,
-            fontSize = FontBody
+            fontSize = 12.5.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 30.dp),
+            textAlign = TextAlign.Center
         )
     }
     if (showScanner) {
-        ScannerDialog(viewModel = viewModel, onDismiss = { showScanner = false })
+        ScannerSheet(viewModel = viewModel, onDismiss = { showScanner = false })
     }
     if (showTheme) {
-        InfoDialog(
-            title = "Tema",
-            message = "Negro cristalino (único tema disponible).\n\n" +
-                "Fondo negro, tarjetas de cristal, acento verde menta y lavanda.",
-            onDismiss = { showTheme = false }
-        )
-    }
-    if (showAbout) {
-        InfoDialog(
-            title = "Acerca de",
-            message = "Hua4GMon-nueva v$AppVersion\n\n" +
-                "Monitor LTE / 5G NSA para el router Huawei E8372h-153.\n" +
-                "Kotlin + Jetpack Compose.",
-            onDismiss = { showAbout = false }
-        )
-    }
-    if (showDisconnect) {
-        ConfirmDialog(
-            title = "Desconectar",
-            message = "¿Desconectar del router y volver a la pantalla de conexión?",
-            confirmText = "Desconectar",
-            onConfirm = {
-                showDisconnect = false
-                onDisconnect()
-            },
-            onDismiss = { showDisconnect = false }
-        )
+        ThemeSheet(onDismiss = { showTheme = false })
     }
 }
 
-/** Una fila del menú: icono, título y subtítulo. */
+/**
+ * Una fila de 84 dp de la tarjeta 1: baldosa 36 dp con glifo de
+ * 19 dp en esmeralda, título 15,5 sp/600 + subtítulo 13 sp, y a la
+ * derecha el accesorio que toque (chevron, valor o interruptor).
+ * `onClick == null` → fila sin botón (Modo demo: solo el
+ * interruptor actúa).
+ */
 @Composable
 private fun MenuRow(
     icon: ImageVector,
-    label: String,
+    title: String,
     sub: String,
-    onClick: () -> Unit,
-    danger: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    badge: String? = null,
+    value: String? = null,
+    chevron: Boolean = false,
+    trailing: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = SpaceXS),
+            .height(MenuRowHeight)
+            .clip(PillShape)
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(IconSize),
-            tint = if (danger) Red else Mint
-        )
-        Column(modifier = Modifier.padding(start = SpaceXS)) {
-            Text(
-                text = label,
-                color = if (danger) Red else White,
-                fontFamily = Inter,
-                fontWeight = FontWeight.Bold,
-                fontSize = FontBody
+        Box(
+            modifier = Modifier
+                .size(IconTileSize)
+                .clip(RoundedCornerShape(11.dp))
+                .background(Emerald.copy(alpha = 0.15f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(IconTileIconSize),
+                tint = Emerald
             )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = SpaceS)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    color = White,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.5.sp
+                )
+                if (badge != null) {
+                    Spacer(Modifier.width(SpaceXS))
+                    Pill(text = badge, fontSize = 11.sp, height = 26.dp)
+                }
+            }
             Text(
                 text = sub,
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontBody
+                fontSize = FontChip
             )
         }
+        if (value != null) {
+            Text(
+                text = value,
+                color = Emerald,
+                fontFamily = Inter,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = FontHeaderSubtitle
+            )
+        }
+        if (chevron) {
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = SecondaryText
+            )
+        }
+        trailing?.invoke()
     }
 }
 
 /**
- * Popup del escáner de celdas (core/scanner.py): iniciar/detener,
- * buscar redes, ver informe y ayuda. Mientras escanea, cada
- * snapshot nuevo se observa (Survey.observe).
+ * Hoja «Escáner de celdas» (vista v32, §16): radar de 54 dp con
+ * «Escaneando bandas cercanas…», las celdas observadas en vivo en
+ * el formato de la vista y «Cerrar» a 48 px. El escáner real
+ * arranca al abrir la hoja y se detiene al cerrarla; cada snapshot
+ * nuevo se observa (Survey.observe).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScannerDialog(
+private fun ScannerSheet(
     viewModel: RouterViewModel,
     onDismiss: () -> Unit
 ) {
     val snap by viewModel.snapshot.collectAsState()
     val survey = viewModel.survey
-    val scope = rememberCoroutineScope()
-    var running by remember { mutableStateOf(survey.running) }
-    var status by remember { mutableStateOf("") }
-    var showReport by remember { mutableStateOf(false) }
-    var showHelp by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
 
+    DisposableEffect(Unit) {
+        survey.start()
+        onDispose { survey.stop() }
+    }
     LaunchedEffect(snap) {
         if (survey.running) {
             snap?.let { survey.observe(it) }
         }
     }
+    val cells = survey.ranked()
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Escáner de celdas",
-                color = White,
-                fontFamily = Inter,
-                fontWeight = FontWeight.Bold,
-                fontSize = FontBody
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(SpaceXS)
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.Transparent,
+        scrimColor = Color.Black.copy(alpha = 0.55f),
+        dragHandle = null
+    ) {
+        SheetCard {
+            SheetTitle("Escáner de celdas")
+            Spacer(Modifier.height(SpaceS))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SpaceS)
             ) {
+                RadarIcon()
                 Text(
-                    text = if (running) "Escaneo en curso" else "Escaneo detenido",
-                    color = if (running) Mint else SecondaryText,
-                    fontFamily = Inter,
-                    fontSize = FontBody
-                )
-                Text(
-                    text = "Celdas observadas: ${survey.ranked().size}",
+                    text = "Escaneando bandas cercanas…",
                     color = SecondaryText,
                     fontFamily = Inter,
                     fontSize = FontBody
                 )
-                if (status.isNotEmpty()) {
-                    Text(
-                        text = status,
-                        color = SecondaryText,
-                        fontFamily = Inter,
-                        fontSize = FontBody
-                    )
+            }
+            if (cells.isNotEmpty()) {
+                Spacer(Modifier.height(SpaceS))
+                Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                    for (row in cells) {
+                        Text(
+                            text = scannerCellLine(row.snap),
+                            color = White,
+                            fontFamily = Inter,
+                            fontSize = FontBody
+                        )
+                    }
                 }
-                CrystalButton(
-                    text = if (running) "Detener" else "Iniciar",
-                    onClick = {
-                        if (running) {
-                            survey.stop()
-                            running = false
-                        } else {
-                            survey.start()
-                            running = true
-                        }
-                    },
-                    style = ButtonStyle.Primary,
-                    height = ButtonHeight,
-                    modifier = Modifier.fillMaxWidth()
+            }
+            Spacer(Modifier.height(SpaceS))
+            CrystalButton(
+                text = "Cerrar",
+                onClick = onDismiss,
+                style = ButtonStyle.Primary,
+                height = ButtonHeight,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/** Una celda observada, en el formato de la vista («B1 eNb 4821:105 PCI 205 EARFCN 500 −98 dBm»). */
+private fun scannerCellLine(snap: Snapshot): String {
+    val band = snap.bandLabel.takeIf { it != "-" } ?: "—"
+    val enb = if (snap.enodeb != null && snap.sector != null) {
+        "${snap.enodeb}:${snap.sector}"
+    } else {
+        "—"
+    }
+    val pci = snap.pci?.toString() ?: "—"
+    val earfcn = snap.earfcn?.toString() ?: "—"
+    return "$band eNb $enb PCI $pci EARFCN $earfcn ${fmtNum(snap.rsrp, 0)} dBm"
+}
+
+/**
+ * Radar de 54 dp: tres anillos concéntricos y una cuña de barrido
+ * que gira (2,4 s por vuelta) mientras se escanea.
+ */
+@Composable
+private fun RadarIcon(modifier: Modifier = Modifier) {
+    val sweep = rememberInfiniteTransition(label = "radar")
+    val angle by sweep.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "sweep"
+    )
+    Canvas(modifier = modifier.size(54.dp)) {
+        val r = size.minDimension / 2f
+        drawCircle(
+            color = Emerald.copy(alpha = 0.35f),
+            radius = r,
+            style = Stroke(1.dp.toPx())
+        )
+        drawCircle(
+            color = Emerald.copy(alpha = 0.20f),
+            radius = r * 0.66f,
+            style = Stroke(1.dp.toPx())
+        )
+        drawCircle(
+            color = Emerald.copy(alpha = 0.12f),
+            radius = r * 0.33f,
+            style = Stroke(1.dp.toPx())
+        )
+        drawArc(
+            color = Emerald.copy(alpha = 0.30f),
+            startAngle = angle - 60f,
+            sweepAngle = 60f,
+            useCenter = true,
+            topLeft = Offset.Zero,
+            size = size
+        )
+        drawCircle(color = Emerald, radius = 3.dp.toPx(), center = center)
+    }
+}
+
+/** Párrafo de la hoja Tema, palabra por palabra de la vista viva (§16). */
+private const val ThemeParagraph =
+    "Negro cristalino sobre negro OLED. La selección — pestañas, " +
+        "botones, interruptores y opciones — va siempre en verde " +
+        "esmeralda; el cian queda solo como detalle de señal y gráficos."
+
+/**
+ * Hoja Tema (vista v32, §16): párrafo, única opción «Acento
+ * esmeralda» en fila de 52 px con muestra de 26×26 px (degradado
+ * #34F5A5 → #1FBF86) y marca de elegida, y «Listo» a 48 px. No hay
+ * opción cian.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemeSheet(onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.Transparent,
+        scrimColor = Color.Black.copy(alpha = 0.55f),
+        dragHandle = null
+    ) {
+        SheetCard {
+            SheetTitle("Tema")
+            Spacer(Modifier.height(SpaceXS))
+            SheetMessage(ThemeParagraph)
+            Spacer(Modifier.height(SpaceS))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            Brush.linearGradient(listOf(Emerald, EmeraldDark))
+                        )
                 )
-                CrystalButton(
-                    text = "Buscar redes",
-                    onClick = {
-                        if (busy) return@CrystalButton
-                        busy = true
-                        status = "Buscando redes…"
-                        scope.launch {
-                            try {
-                                val (dumps, errors) = viewModel.discoverNetworks()
-                                status = if (errors.isEmpty()) {
-                                    "Búsqueda terminada: ${dumps.size} respuestas."
-                                } else {
-                                    "Búsqueda terminada con ${errors.size} errores."
-                                }
-                            } catch (e: Exception) {
-                                status = "Error: ${humanizeError(e)}"
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    },
-                    height = ButtonHeight,
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth()
+                Spacer(Modifier.width(SpaceS))
+                Text(
+                    text = "Acento esmeralda",
+                    color = White,
+                    fontFamily = Inter,
+                    fontSize = FontBody,
+                    modifier = Modifier.weight(1f)
                 )
-                CrystalButton(
-                    text = "Ver informe",
-                    onClick = { showReport = true },
-                    height = ButtonHeight,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                CrystalButton(
-                    text = "Ayuda",
-                    onClick = { showHelp = true },
-                    height = ButtonHeight,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                CrystalButton(
-                    text = "Cerrar",
-                    onClick = onDismiss,
-                    height = ButtonHeight,
-                    modifier = Modifier.fillMaxWidth()
+                Icon(
+                    imageVector = AppIcons.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = Emerald
                 )
             }
-        },
-        confirmButton = {},
-        containerColor = DialogBackground,
-        shape = PopupShape
-    )
-    if (showReport) {
-        InfoDialog(
-            title = "Informe del escáner",
-            message = survey.report(),
-            onDismiss = { showReport = false }
-        )
-    }
-    if (showHelp) {
-        InfoDialog(
-            title = "Ayuda del escáner",
-            message = SurveyHelpEs,
-            onDismiss = { showHelp = false }
-        )
+            Spacer(Modifier.height(SpaceS))
+            CrystalButton(
+                text = "Listo",
+                onClick = onDismiss,
+                style = ButtonStyle.Primary,
+                height = ButtonHeight,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }

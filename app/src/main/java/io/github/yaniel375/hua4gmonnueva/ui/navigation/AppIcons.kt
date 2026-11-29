@@ -6,6 +6,8 @@ import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CallSplit
 import androidx.compose.material.icons.outlined.CellTower
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.GpsFixed
@@ -93,4 +95,7 @@ object AppIcons {
     val Autorenew: ImageVector = Icons.Outlined.Autorenew
     val Router: ImageVector = Icons.Outlined.Router
     val CallSplit: ImageVector = Icons.Outlined.CallSplit
+    /** Chevron de la fila «Escáner» y check de la opción elegida en la hoja Tema (Menú). */
+    val ChevronRight: ImageVector = Icons.Outlined.ChevronRight
+    val Check: ImageVector = Icons.Outlined.Check
 }

@@ -1,0 +1,358 @@
+package io.github.yaniel375.hua4gmonnueva.data
+
+import android.os.SystemClock
+import java.io.IOException
+import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/**
+ * Simulador del módem Huawei para el modo DEMO (sin router),
+ * portado de core/demo.py.
+ *
+ * Responde a las mismas llamadas que el cliente real, así que el modo
+ * DEMO pasa por RouterSession y el repositorio exactamente igual que
+ * el router real. El simulador:
+ *  * «gira la antena» (3°/s) — el nivel de cada celda depende del ángulo;
+ *  * elige la mejor celda permitida por el Band Lock (cambio de celda,
+ *    CA, 5G NSA);
+ *  * reacciona al Band Lock (re-registro), al cambio de antena, al
+ *    reinicio (el router desaparece, la sesión vieja caduca) y al
+ *    apagado de los datos móviles.
+ *
+ * Los valores son dinámicos por diseño (la antena gira): RSRP/SINR
+ * oscilan alrededor de los valores de referencia de la app Python
+ * (SINR 19, RSRP −79, RSRQ −7,0, RSSI −53, salud 98 %).
+ */
+
+val DemoSupportedBands: List<Int> = listOf(1, 3, 7, 8, 20, 38)
+const val DemoRebootSeconds: Double = 12.0
+const val DemoReregisterSeconds: Double = 3.0
+
+data class DemoCell(
+    val pci: Int,
+    val earfcn: Int,
+    val band: Int,
+    val enodeb: Int,
+    val sector: Int,
+    val azimuth: Double,
+    val peakRsrp: Double,
+    val peakSinr: Double,
+    val caBand: Int? = null,
+    val nr: Boolean = false
+)
+
+val DemoCells: List<DemoCell> = listOf(
+    DemoCell(287, 1300, 3, 180123, 12, 40.0, -78.0, 19.0, caBand = 1, nr = true),
+    DemoCell(112, 6300, 20, 180456, 1, 210.0, -84.0, 13.0),
+    DemoCell(45, 3000, 7, 181002, 23, 125.0, -92.0, 8.0)
+)
+
+private val UlOffset: Map<Int, Int> = mapOf(
+    1 to 18000, 3 to 18000, 7 to 18000, 8 to 18000, 20 to 18000, 38 to 0
+)
+
+private fun angleGain(angle: Double, azimuth: Double, cap: Double): Double {
+    var diff = Math.abs(angle - azimuth) % 360.0
+    diff = min(diff, 360.0 - diff)
+    return max(cap, -14.0 * (diff / 60.0).pow(2.0))
+}
+
+/** Estado del módem simulado (compartido por todas las «sesiones»). */
+class DemoModem(
+    private val clock: () -> Long = { SystemClock.elapsedRealtime() },
+    seed: Int = 7
+) {
+    private val t0 = clock()
+    private val rng = java.util.Random(seed.toLong())
+    var lteMask: Long = LteAllMask
+    var networkBand: String = "3FFFFFFF"
+    var networkMode: String = "00"
+    var antenna: Int = AntennaMode.AUTO.code
+    var dataOn: Boolean = true
+    var bootId: Int = 0
+    var offlineUntil: Double = 0.0
+    var reregisterUntil: Double = 0.0
+    var totalDl: Long = 0
+    var totalUl: Long = 0
+
+    fun now(): Double = (clock() - t0) / 1000.0
+
+    fun angle(): Double = (now() * 3.0) % 360.0
+
+    fun angleHint(): String = "${floor(angle()).toInt()}°"
+
+    fun checkOnline() {
+        if (now() < offlineUntil) throw IOException("Demo router is rebooting")
+    }
+
+    private fun allowed(band: Int): Boolean = (lteMask and (1L shl (band - 1))) != 0L
+
+    private fun levels(cell: DemoCell): Pair<Double, Double> {
+        val angle = angle()
+        val ext = antenna != AntennaMode.INTERNAL.code // Antena interna: 12 dB peor.
+        var rsrp = cell.peakRsrp + angleGain(angle, cell.azimuth, -30.0)
+        var sinr = cell.peakSinr + angleGain(angle, cell.azimuth, -22.0) * 0.8
+        if (!ext) {
+            rsrp -= 12.0
+            sinr -= 6.0
+        }
+        return rsrp to sinr
+    }
+
+    fun serving(): DemoCell? {
+        if (now() < reregisterUntil) return null
+        var best: DemoCell? = null
+        var bestRsrp = -999.0
+        for (cell in DemoCells) {
+            if (!allowed(cell.band)) continue
+            val (rsrp, _) = levels(cell)
+            if (rsrp > bestRsrp) {
+                best = cell
+                bestRsrp = rsrp
+            }
+        }
+        return best
+    }
+
+    private fun caActive(cell: DemoCell): Boolean =
+        cell.caBand != null && allowed(cell.caBand) &&
+            Math.abs(levels(cell).first - cell.peakRsrp) < 10.0
+
+    private fun nrActive(cell: DemoCell): Boolean =
+        cell.nr && levels(cell).second >= 6.0 && networkMode != NetModeLteOnly
+
+    fun signal(): Map<String, Any?> {
+        val cell = serving()
+        if (cell == null) {
+            return mapOf(
+                "rsrp" to "", "sinr" to "", "rsrq" to "", "rssi" to "",
+                "pci" to "", "cell_id" to "", "earfcn" to "", "band" to ""
+            )
+        }
+        var (rsrp, sinr) = levels(cell)
+        rsrp += rng.nextGaussian() * 0.8
+        sinr += rng.nextGaussian() * 1.0
+        val rsrq = max(-19.5, min(-3.0, -10.0 + (sinr - 10.0) * 0.35))
+        val rssi = rsrp + 25.0 + (-1.0 + rng.nextDouble() * 2.0)
+        val ca = caActive(cell)
+        val cqi0 = max(1, min(15, Math.round(sinr / 2 + 5).toInt()))
+        val cqi1 = if (antenna in listOf(1, 3)) max(0, cqi0 - 1) else 0
+        val pusch = max(-10.0, min(23.0, 10.0 + (-80.0 - rsrp) * 0.6))
+        val data = mutableMapOf<String, Any?>(
+            "rsrp" to "${Math.round(rsrp)}dBm",
+            "rsrq" to String.format(Locale.US, "%.1f", rsrq) + "dB",
+            "rssi" to "${Math.round(rssi)}dBm",
+            "sinr" to "${Math.round(sinr)}dB",
+            "pci" to cell.pci.toString(),
+            "cell_id" to (cell.enodeb * 256 + cell.sector).toString(),
+            "earfcn" to "DL:${cell.earfcn} UL:${cell.earfcn + (UlOffset[cell.band] ?: 18000)}",
+            "band" to if (ca) "B${cell.band}+B${cell.caBand}" else cell.band.toString(),
+            "dlbandwidth" to "20MHz",
+            "ulbandwidth" to "20MHz",
+            "tac" to "12345",
+            "transmode" to "TM[3]",
+            "cqi0" to cqi0.toString(),
+            "cqi1" to cqi1.toString(),
+            "dl_mcs" to "mcsDownCarrier1Code0:${min(27, cqi0 * 2)}@256QAM " +
+                "mcsDownCarrier1Code1:${min(27, cqi1 * 2)}@256QAM",
+            "ul_mcs" to "mcsUpCarrier1:${min(28, cqi0 + 8)}@64QAM",
+            "txpower" to "PPusch:${String.format(Locale.US, "%.0f", pusch)}dBm PPucch:6dBm",
+            "rrc_status" to "1"
+        )
+        if (nrActive(cell)) {
+            data.putAll(
+                mapOf(
+                    "nrrsrp" to "${Math.round(rsrp - 7)}dBm",
+                    "nrsinr" to "${Math.round(sinr - 3)}dB",
+                    "nrrsrq" to "-11dB",
+                    "nrearfcn" to "627264",
+                    "nrpci" to "501",
+                    "nrband" to "78",
+                    "nrdlbandwidth" to "100MHz"
+                )
+            )
+        }
+        return data
+    }
+
+    fun status(): Map<String, Any?> {
+        val cell = serving()
+        val ex = if (cell == null) "0" else if (caActive(cell)) "1011" else "101"
+        return mapOf(
+            "CurrentNetworkTypeEx" to ex,
+            "CurrentNetworkType" to if (cell != null) "19" else "0",
+            "ConnectionStatus" to if (dataOn && cell != null) "901" else "902",
+            "SimStatus" to "1",
+            "ServiceStatus" to if (cell != null) "2" else "0",
+            "SignalIcon" to "4"
+        )
+    }
+
+    fun traffic(): Map<String, Any?> {
+        val dl = if (dataOn) rng.nextInt(9_000_000 - 1_000_000 + 1) + 1_000_000 else 0
+        val ul = if (dataOn) rng.nextInt(2_000_000 - 100_000 + 1) + 100_000 else 0
+        totalDl += dl
+        totalUl += ul
+        return mapOf(
+            "CurrentDownloadRate" to dl.toString(),
+            "CurrentUploadRate" to ul.toString(),
+            "TotalDownload" to totalDl.toString(),
+            "TotalUpload" to totalUl.toString(),
+            "CurrentConnectTime" to now().toInt().toString()
+        )
+    }
+
+    fun monthStatistics(): Map<String, Any?> = mapOf(
+        "CurrentMonthDownload" to (8L * 1024 * 1024 * 1024 + totalDl).toString(),
+        "CurrentMonthUpload" to (1024L * 1024 * 1024 + totalUl).toString()
+    )
+
+    fun setNetMode(lteband: Any?, networkband: Any?, networkmode: Any?) {
+        lteMask = lteband.toString().toLong(16)
+        networkBand = networkband.toString()
+        networkMode = networkmode.toString()
+        reregisterUntil = now() + DemoReregisterSeconds
+    }
+
+    fun reboot() {
+        bootId += 1
+        offlineUntil = now() + DemoRebootSeconds
+        dataOn = true
+    }
+}
+
+/** Cliente DEMO con la misma estructura que el cliente real. */
+class DemoRouterClient(val modem: DemoModem) : RouterClient {
+    private var clientBootId: Int = modem.bootId
+    private var closed: Boolean = false
+
+    private fun check(): DemoModem {
+        modem.checkOnline()
+        if (clientBootId != modem.bootId || closed) {
+            throw RouterApiException(100003, "No rights (needs login)")
+        }
+        return modem
+    }
+
+    override suspend fun deviceInformation(): Map<String, Any?> {
+        check()
+        return mapOf(
+            "DeviceName" to "B636-336 (demo)",
+            "SerialNumber" to "DEMO1234567890",
+            "Imei" to "860000000000001",
+            "Imsi" to "250020000000001",
+            "Iccid" to "8970102000000000001",
+            "Msisdn" to "+79000000000",
+            "SoftwareVersion" to "11.0.1.1(DEMO)",
+            "HardwareVersion" to "WL1B636M",
+            "ProductFamily" to "LTE",
+            "Classify" to "cpe",
+            "workmode" to "LTE"
+        )
+    }
+
+    override suspend fun deviceSignal(): Map<String, Any?> = check().signal()
+
+    override suspend fun antennaSettings(): Map<String, Any?> =
+        mapOf("antenna_type" to check().antenna.toString())
+
+    override suspend fun antennaType(): Map<String, Any?> = antennaSettings()
+
+    override suspend fun antennaStatus(): Map<String, Any?> = antennaSettings()
+
+    override suspend fun antennaSetType(): Map<String, Any?> = antennaSettings()
+
+    override suspend fun setAntennaSettings(code: Int) {
+        check().antenna = code
+    }
+
+    override suspend fun setControl(control: Int) {
+        val modem = check()
+        if (control == 1) {
+            modem.reboot()
+        } else {
+            throw RouterApiException(100002, "No support")
+        }
+    }
+
+    override suspend fun currentPlmn(): Map<String, Any?> {
+        check()
+        return mapOf(
+            "State" to "0", "FullName" to "MegaFon", "ShortName" to "MegaFon",
+            "Numeric" to "25002", "Rat" to "7"
+        )
+    }
+
+    override suspend fun netMode(): Map<String, Any?> {
+        val modem = check()
+        return mapOf(
+            "NetworkMode" to modem.networkMode,
+            "NetworkBand" to modem.networkBand,
+            "LTEBand" to modem.lteMask.toString(16).uppercase()
+        )
+    }
+
+    override suspend fun netModeList(): Map<String, Any?> {
+        check()
+        val bands = DemoSupportedBands.map {
+            mapOf<String, Any?>(
+                "Name" to "LTE BC$it",
+                "Value" to (1L shl (it - 1)).toString(16).uppercase()
+            )
+        } + mapOf<String, Any?>("Name" to "LTE ALL", "Value" to "7FFFFFFFFFFFFFFF")
+        return mapOf(
+            "AccessList" to mapOf("Access" to listOf("00", "01", "02", "03")),
+            "LTEBandList" to mapOf("LTEBand" to bands)
+        )
+    }
+
+    override suspend fun setNetMode(lteBand: String, networkBand: String, networkMode: String) {
+        check().setNetMode(lteBand, networkBand, networkMode)
+    }
+
+    override suspend fun cellInfo(timeoutSeconds: Double?): Map<String, Any?> {
+        check()
+        throw RouterApiException(100002, "No support")
+    }
+
+    override suspend fun plmnList(timeoutSeconds: Double?): Map<String, Any?> {
+        check()
+        // En Python el cliente DEMO no tiene plmn_list (AttributeError):
+        // la búsqueda de redes registra el error sin romper nada.
+        throw RouterApiException(100002, "No support")
+    }
+
+    override suspend fun monitoringStatus(): Map<String, Any?> = check().status()
+
+    override suspend fun trafficStatistics(): Map<String, Any?> = check().traffic()
+
+    override suspend fun monthStatistics(): Map<String, Any?> = check().monthStatistics()
+
+    override suspend fun mobileDataswitch(): Map<String, Any?> =
+        mapOf("dataswitch" to if (check().dataOn) "1" else "0")
+
+    override suspend fun setMobileDataswitch(value: Int) {
+        check().dataOn = value != 0
+    }
+
+    override suspend fun getEndpoint(endpoint: String): Map<String, Any?> {
+        check()
+        // El cliente DEMO no tiene GET crudo (como en Python):
+        // las fuentes extra del escáner no existen en DEMO.
+        throw RouterApiException(100002, "No support")
+    }
+
+    override suspend fun close() {
+        closed = true
+    }
+}
+
+/** Fábrica de clientes DEMO para RouterSession(factory = ...). */
+fun demoClientFactory(modem: DemoModem = DemoModem()): RouterClientFactory =
+    { _, _, _, _, _ -> DemoRouterClient(modem) }
+
+/** Azimut actual del simulador, para la firma del modo DEMO. */
+fun demoAngleHint(modem: DemoModem): String = modem.angleHint()

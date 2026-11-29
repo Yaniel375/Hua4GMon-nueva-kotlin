@@ -1,0 +1,653 @@
+package io.github.yaniel375.hua4gmonnueva.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.net.SocketFactory
+
+/**
+ * Sesión con un router Huawei, portada de core/router.py.
+ *
+ * Es el único punto que conoce al cliente de bajo nivel (RouterClient):
+ * la UI y el repositorio solo trabajan con RouterDataSource.
+ * Todas las peticiones se serializan con un Mutex (en Python, un RLock).
+ *
+ * Seguridad del reattach (H-32): el estado «datos apagados» se guarda
+ * en SharedPreferences ANTES de apagar los datos. Si el proceso muere
+ * a mitad, el próximo open()/close() vuelve a encender los datos.
+ */
+
+/** Cliente de bajo nivel: un grupo de endpoints del router. */
+interface RouterClient {
+    suspend fun deviceInformation(): Map<String, Any?>
+    suspend fun deviceSignal(): Map<String, Any?>
+    suspend fun antennaSettings(): Map<String, Any?>
+    suspend fun antennaType(): Map<String, Any?>
+    suspend fun antennaStatus(): Map<String, Any?>
+    suspend fun antennaSetType(): Map<String, Any?>
+    suspend fun setAntennaSettings(code: Int)
+    suspend fun setControl(control: Int)
+    suspend fun currentPlmn(): Map<String, Any?>
+    suspend fun netMode(): Map<String, Any?>
+    suspend fun netModeList(): Map<String, Any?>
+    suspend fun setNetMode(lteBand: String, networkBand: String, networkMode: String)
+    suspend fun cellInfo(timeoutSeconds: Double? = null): Map<String, Any?>
+    suspend fun plmnList(timeoutSeconds: Double? = null): Map<String, Any?>
+    suspend fun monitoringStatus(): Map<String, Any?>
+    suspend fun trafficStatistics(): Map<String, Any?>
+    suspend fun monthStatistics(): Map<String, Any?>
+    suspend fun mobileDataswitch(): Map<String, Any?>
+    suspend fun setMobileDataswitch(value: Int)
+    suspend fun getEndpoint(endpoint: String): Map<String, Any?>
+    suspend fun close()
+}
+
+/** Cliente real sobre HuaweiSession + los grupos tipados del API. */
+class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
+    private val device = DeviceApi(session)
+    private val net = NetApi(session)
+    private val monitoring = MonitoringApi(session)
+    private val dialUp = DialUpApi(session)
+
+    override suspend fun deviceInformation(): Map<String, Any?> = device.information()
+    override suspend fun deviceSignal(): Map<String, Any?> = device.signal()
+    override suspend fun antennaSettings(): Map<String, Any?> = device.getAntennaSettings()
+    override suspend fun antennaType(): Map<String, Any?> = device.antennaType()
+    override suspend fun antennaStatus(): Map<String, Any?> = device.antennaStatus()
+    override suspend fun antennaSetType(): Map<String, Any?> = device.antennaSetType()
+    override suspend fun setAntennaSettings(code: Int) {
+        device.setAntennaSettings(code)
+    }
+
+    override suspend fun setControl(control: Int) {
+        device.setControl(control)
+    }
+
+    override suspend fun currentPlmn(): Map<String, Any?> = net.currentPlmn()
+    override suspend fun netMode(): Map<String, Any?> = net.netMode()
+    override suspend fun netModeList(): Map<String, Any?> = net.netModeList()
+    override suspend fun setNetMode(lteBand: String, networkBand: String, networkMode: String) {
+        net.setNetMode(lteBand, networkBand, networkMode)
+    }
+
+    override suspend fun cellInfo(timeoutSeconds: Double?): Map<String, Any?> =
+        session.get("net/cell-info", timeoutSeconds)
+
+    override suspend fun plmnList(timeoutSeconds: Double?): Map<String, Any?> =
+        // La búsqueda de redes usa lectura larga (60 s); la conexión
+        // también queda en 60 s (en Python era 4 s, más estricto).
+        session.get("net/plmn-list", timeoutSeconds ?: 60.0)
+
+    override suspend fun monitoringStatus(): Map<String, Any?> = monitoring.status()
+    override suspend fun trafficStatistics(): Map<String, Any?> = monitoring.trafficStatistics()
+    override suspend fun monthStatistics(): Map<String, Any?> = monitoring.monthStatistics()
+    override suspend fun mobileDataswitch(): Map<String, Any?> = dialUp.mobileDataswitch()
+    override suspend fun setMobileDataswitch(value: Int) {
+        dialUp.setMobileDataswitch(value)
+    }
+
+    override suspend fun getEndpoint(endpoint: String): Map<String, Any?> =
+        session.getShortTimeout(endpoint)
+
+    override suspend fun close() = session.close()
+}
+
+/** (url, usuario, contraseña, timeout, socketFactory) → cliente. */
+typealias RouterClientFactory = suspend (
+    url: String,
+    username: String,
+    password: String,
+    timeoutSeconds: Double,
+    socketFactory: SocketFactory?
+) -> RouterClient
+
+/** Fábrica real: inicializa la sesión y entra (como Connection en 2.x). */
+suspend fun huaweiClientFactory(
+    url: String,
+    username: String,
+    password: String,
+    timeoutSeconds: Double,
+    socketFactory: SocketFactory?
+): RouterClient {
+    val session = HuaweiSession(
+        url, username, password, timeoutSeconds, socketFactory = socketFactory
+    )
+    try {
+        session.initialize()
+        // login() devuelve false solo si el POST no devolvió "OK"
+        // (en la práctica, un fallo de login lanza RouterApiException
+        // con el código del router: 108001/108002/108006/108007).
+        if (!session.login()) {
+            throw RouterApiException(108006, "Usuario o contraseña incorrectos.")
+        }
+    } catch (e: Exception) {
+        session.close()
+        throw e
+    }
+    return HuaweiRouterClient(session)
+}
+
+/**
+ * Persistencia del estado «datos apagados» del reattach.
+ * SharedPreferences con apply() (escritura asíncrona, pero el valor
+ * queda en memoria de inmediato: un cierre justo después lo ve).
+ */
+interface DataOffPersistence {
+    fun isDataOffPending(): Boolean
+    fun setDataOffPending(value: Boolean)
+}
+
+class SharedPreferencesDataOffPersistence(context: Context) : DataOffPersistence {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences("hua4gmonnueva", Context.MODE_PRIVATE)
+
+    override fun isDataOffPending(): Boolean = prefs.getBoolean(KEY_DATA_OFF_PENDING, false)
+
+    override fun setDataOffPending(value: Boolean) {
+        prefs.edit().putBoolean(KEY_DATA_OFF_PENDING, value).apply()
+    }
+
+    companion object {
+        private const val KEY_DATA_OFF_PENDING = "data_off_pending"
+    }
+}
+
+/** Contrato que consumen el repositorio y las pantallas. */
+interface RouterDataSource {
+    val isOpen: Boolean
+    val supports5g: Boolean
+    val locksLteOnly: Boolean
+    val deviceInfo: Map<String, Any?>
+    val supportedBands: List<Int>
+    val accessModes: List<String>
+    val capsKnown: Boolean
+    val originalNetMode: NetModeSettings?
+    var surveyEnabled: Boolean
+
+    suspend fun open(): Map<String, Any?>
+    suspend fun close()
+    suspend fun fetch(): Map<String, Any?>
+    suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>>
+    suspend fun readNetMode(): NetModeSettings?
+    suspend fun planBandLock(bands: Iterable<Int>): BandLockPlan
+    suspend fun planAllBands(): BandLockPlan
+    suspend fun planRestoreOriginal(): BandLockPlan?
+    suspend fun applyPlan(plan: BandLockPlan): Boolean
+    suspend fun readAntenna(): Int?
+    suspend fun setAntenna(code: Int)
+    suspend fun applyAntenna(code: Int): Int?
+    suspend fun readConfig(): RouterConfig
+    suspend fun reboot()
+    suspend fun reattach(pauseSeconds: Double = 3.0): Boolean
+    suspend fun collectDiagnostics(): Pair<Map<String, Any?>, Map<String, String>>
+}
+
+class RouterSession(
+    val ip: String,
+    val password: String,
+    val username: String = DefaultUsername,
+    val timeoutSeconds: Double = DefaultTimeoutSeconds,
+    private val factory: RouterClientFactory = ::huaweiClientFactory,
+    private val socketFactory: SocketFactory? = null,
+    dataOffPersistence: DataOffPersistence? = null
+) : RouterDataSource {
+
+    val url: String = "http://$ip"
+
+    private val mutex = Mutex()
+    private var client: RouterClient? = null
+    private val persistence = dataOffPersistence
+    private var dataOffPending: Boolean = dataOffPersistence?.isDataOffPending() ?: false
+
+    override var surveyEnabled: Boolean = false
+    private var nextSurveyReadMs: Long = 0L
+    private val surveyUnsupported = mutableSetOf<String>()
+    private var tick: Int = 0
+    private val cache = mutableMapOf<String, Map<String, Any?>>()
+    private val unsupported = mutableSetOf<String>()
+
+    override var deviceInfo: Map<String, Any?> = emptyMap()
+        private set
+    override var supportedBands: List<Int> = emptyList()
+        private set
+    override var accessModes: List<String> = emptyList()
+        private set
+    override var capsKnown: Boolean = false
+        private set
+    override var originalNetMode: NetModeSettings? = null
+        private set
+
+    override val isOpen: Boolean get() = client != null
+
+    override val supports5g: Boolean get() = modemSupports5g(accessModes)
+
+    /**
+     * Band Lock pone el módem en «solo 4G». Solo si los modos del
+     * módem se leyeron y entre ellos no hay 5G: mientras net-mode-list
+     * no se haya leído, el modo de red no cambia — si no, un módem 5G
+     * ocupado al conectar perdería el 5G.
+     */
+    override val locksLteOnly: Boolean
+        get() = capsKnown && "03" in accessModes && !supports5g
+
+    // ---- ciclo de vida ----
+
+    /** Entrada al router (o reentrada). La sesión vieja se cierra. */
+    override suspend fun open(): Map<String, Any?> = mutex.withLock {
+        closeLocked()
+        val newClient = factory(url, username, password, timeoutSeconds, socketFactory)
+        val info: Map<String, Any?>
+        try {
+            info = newClient.deviceInformation()
+        } catch (e: Exception) {
+            try {
+                newClient.close()
+            } catch (_: Exception) {
+                // Cierre best-effort.
+            }
+            throw e
+        }
+        client = newClient
+        deviceInfo = info
+        tick = 0
+        cache.clear()
+        unsupported.clear()
+        surveyUnsupported.clear()
+        nextSurveyReadMs = 0L
+        supportedBands = emptyList()
+        accessModes = emptyList()
+        capsKnown = false
+        try {
+            readCapabilitiesLocked()
+        } catch (e: Exception) {
+            val kind = classifyError(e)
+            if (kind == ErrorKind.SESSION || kind == ErrorKind.LOGIN_FATAL) throw e
+            // Capacidades no disponibles tras el login: se sigue sin ellas.
+        }
+        if (dataOffPending) {
+            // reattach apagó los datos y la sesión vieja no los encendió.
+            restoreMobileDataLocked()
+        }
+        deviceInfo
+    }
+
+    override suspend fun close() = mutex.withLock { closeLocked() }
+
+    /** No dejar los datos móviles apagados después de un reattach. */
+    private suspend fun restoreMobileDataLocked() {
+        try {
+            requireClient().setMobileDataswitch(1)
+            setDataOffPending(false)
+        } catch (_: Exception) {
+            // No se pudo re-encender: el próximo open()/close() lo reintenta.
+        }
+    }
+
+    private suspend fun closeLocked() {
+        if (dataOffPending && client != null) restoreMobileDataLocked()
+        val connection = client
+        client = null
+        if (connection != null) {
+            try {
+                connection.close()
+            } catch (_: Exception) {
+                // Cierre best-effort.
+            }
+        }
+    }
+
+    private fun requireClient(): RouterClient =
+        client ?: throw java.io.IOException("No hay sesión con el router")
+
+    private fun setDataOffPending(value: Boolean) {
+        dataOffPending = value
+        persistence?.setDataOffPending(value)
+    }
+
+    private suspend fun readCapabilitiesLocked() {
+        if (originalNetMode == null) originalNetMode = readNetModeLocked()
+        val nml = try {
+            requireClient().netModeList()
+        } catch (e: Exception) {
+            if (classifyError(e) == ErrorKind.NETWORK ||
+                classifyError(e) == ErrorKind.SESSION
+            ) throw e
+            return
+        }
+        supportedBands = parseSupportedBands(nml)
+        accessModes = parseAccessModes(nml)
+        capsKnown = accessModes.isNotEmpty() && accessModes.all {
+            it in setOf("00", "01", "02", "03") || "08" in it
+        }
+    }
+
+    // ---- sondeo ----
+
+    /** Señal, PLMN y estado de red frescos; estadística según POLL_EVERY. */
+    override suspend fun fetch(): Map<String, Any?> = mutex.withLock {
+        val c = requireClient()
+        val tickNow = tick
+        tick += 1
+        val before = readNetworkStatusLocked(c)
+        val signal = c.deviceSignal().toMutableMap()
+
+        val optionalGetters: Map<String, suspend () -> Map<String, Any?>> = mapOf(
+            "plmn" to { c.currentPlmn() },
+            "traffic" to { c.trafficStatistics() },
+            "month" to { c.monthStatistics() },
+            "dataswitch" to { c.mobileDataswitch() }
+        )
+        for ((name, getter) in optionalGetters) {
+            if (name in unsupported) continue
+            val every = PollEvery[name] ?: 1
+            val due = name in setOf("plmn", "dataswitch") ||
+                tickNow % every == 0 || name !in cache
+            if (!due) continue
+            try {
+                cache[name] = getter()
+            } catch (e: Exception) {
+                cache.remove(name)
+                if (isUnsupportedEndpoint(e)) {
+                    unsupported.add(name)
+                    continue
+                }
+                val kind = classifyError(e)
+                if (kind == ErrorKind.NETWORK || kind == ErrorKind.SESSION) throw e
+                // Otro error del endpoint opcional: se ignora y se sigue.
+            }
+        }
+
+        val surveyData = mutableMapOf<String, Any?>()
+        if (surveyEnabled && System.currentTimeMillis() >= nextSurveyReadMs) {
+            nextSurveyReadMs = System.currentTimeMillis() + 5000
+            if ("net/cell-info" !in surveyUnsupported) {
+                try {
+                    surveyData["_survey_cells"] = c.cellInfo(1.0)
+                } catch (e: Exception) {
+                    if (classifyError(e) == ErrorKind.SESSION) throw e
+                    surveyData["_survey_error"] = humanizeError(e)
+                    if (isUnsupportedEndpoint(e)) surveyUnsupported.add("net/cell-info")
+                }
+            }
+            val (sources, srcErrors) = extraCellSourcesLocked(c)
+            surveyData["_extra_cells"] = sources
+            surveyData["_extra_cell_errors"] = srcErrors
+        }
+        val after = readNetworkStatusLocked(c)
+        cache["status"] = after
+        val fields = listOf(
+            "ServiceStatus", "ConnectionStatus", "SimStatus", "CurrentNetworkTypeEx"
+        )
+        var uncertain = before.isEmpty() || after.isEmpty() ||
+            fields.any { before[it] != after[it] }
+        val radioPlmn = (signal["plmn"] as? String)?.trim().orEmpty()
+        val networkPlmn = (cache["plmn"]?.get("Numeric") as? String)?.trim().orEmpty()
+        if (radioPlmn.isNotEmpty() && networkPlmn.isNotEmpty() && radioPlmn != networkPlmn) {
+            uncertain = true
+        }
+        val merged = mutableMapOf<String, Any?>()
+        merged.putAll(signal)
+        merged["_network_uncertain"] = uncertain
+        if (uncertain) merged["_observed_plmn"] = radioPlmn
+        for (name in listOf("plmn", "status", "traffic", "month", "dataswitch")) {
+            cache[name]?.let { merged.putAll(it) }
+        }
+        merged.putAll(surveyData)
+        merged
+    }
+
+    /**
+     * Endpoints CPE documentados de solo lectura; el firmware que no
+     * los soporta no se reintenta.
+     * Hardware validation required: device/nbrcellinfo y device/seccellinfo.
+     */
+    private suspend fun extraCellSourcesLocked(
+        c: RouterClient
+    ): Pair<Map<String, Any?>, Map<String, String>> {
+        val data = mutableMapOf<String, Any?>()
+        val errors = mutableMapOf<String, String>()
+        for (endpoint in listOf("device/nbrcellinfo", "device/seccellinfo")) {
+            if (endpoint in surveyUnsupported) continue
+            try {
+                data[endpoint] = c.getEndpoint(endpoint)
+            } catch (e: Exception) {
+                if (classifyError(e) == ErrorKind.SESSION) throw e
+                errors[endpoint] = humanizeError(e)
+                if (isUnsupportedEndpoint(e)) surveyUnsupported.add(endpoint)
+            }
+        }
+        return data to errors
+    }
+
+    private suspend fun readNetworkStatusLocked(c: RouterClient): Map<String, Any?> {
+        if ("status" in unsupported) return emptyMap()
+        return try {
+            c.monitoringStatus()
+        } catch (e: Exception) {
+            if (classifyError(e) == ErrorKind.SESSION) throw e
+            if (isUnsupportedEndpoint(e)) unsupported.add("status")
+            emptyMap()
+        }
+    }
+
+    /**
+     * Búsqueda explícita: algunos firmwares interrumpen los datos
+     * durante la búsqueda de PLMN.
+     */
+    override suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>> =
+        mutex.withLock {
+            val c = requireClient()
+            val dumps = mutableMapOf<String, Any?>()
+            val errors = mutableMapOf<String, String>()
+            try {
+                try {
+                    dumps["plmn_list"] = c.plmnList(60.0)
+                } catch (e: Exception) {
+                    errors["plmn_list"] = humanizeError(e)
+                }
+                try {
+                    dumps["cell_info"] = c.cellInfo(60.0)
+                } catch (e: Exception) {
+                    errors["cell_info"] = humanizeError(e)
+                }
+            } finally {
+                cache.clear()
+            }
+            dumps to errors
+        }
+
+    // ---- ajustes de red ----
+
+    private suspend fun readNetModeLocked(): NetModeSettings? {
+        return try {
+            NetModeSettings.fromResponse(requireClient().netMode())
+        } catch (e: Exception) {
+            if (classifyError(e) == ErrorKind.NETWORK ||
+                classifyError(e) == ErrorKind.SESSION
+            ) throw e
+            null
+        }
+    }
+
+    override suspend fun readNetMode(): NetModeSettings? = mutex.withLock {
+        readNetModeLocked()
+    }
+
+    /**
+     * Ajustes actuales para read-modify-write antes de escribir.
+     * Si el snapshot está incompleto o desactualizado, la escritura
+     * se cancela.
+     */
+    private suspend fun netModeForWrite(): NetModeSettings {
+        val current = mutex.withLock {
+            val c = readNetModeLocked()
+            if (c != null && originalNetMode == null) {
+                // Los ajustes originales se fijan antes de la primera
+                // escritura del programa.
+                originalNetMode = c
+            }
+            c
+        }
+        return current ?: throw NetModeUnavailableException()
+    }
+
+    /** Plan de fijación. Para módems 5G el modo de red no cambia. */
+    override suspend fun planBandLock(bands: Iterable<Int>): BandLockPlan {
+        val current = netModeForWrite()
+        if (!capsKnown) mutex.withLock { readCapabilitiesLocked() }
+        return planLock(
+            current, bands,
+            forceLteOnly = locksLteOnly && "08" !in current.networkMode
+        )
+    }
+
+    override suspend fun planAllBands(): BandLockPlan =
+        planAuto(netModeForWrite(), originalNetMode)
+
+    override suspend fun planRestoreOriginal(): BandLockPlan? =
+        originalNetMode?.let { planRestore(it) }
+
+    /** Escribe el plan y relee los ajustes. true = confirmado. */
+    override suspend fun applyPlan(plan: BandLockPlan): Boolean = mutex.withLock {
+        val c = requireClient()
+        if (plan.expected != null && readNetModeLocked() != plan.expected) {
+            throw NetModeUnavailableException()
+        }
+        c.setNetMode(plan.lteband, plan.networkband, plan.networkmode)
+        val readBack = try {
+            readNetModeLocked()
+        } catch (_: Exception) {
+            // La escritura pasó y la relectura falló: «no confirmado»,
+            // no «el router rechazó el comando».
+            null
+        }
+        verify(plan, readBack, supportedBands)
+    }
+
+    // ---- antena, reinicio, reconexión ----
+
+    /**
+     * Modo actual de antena: el primer getter que devolvió un código 0..3.
+     * Hardware validation required: qué getter responde en B636/B535.
+     */
+    override suspend fun readAntenna(): Int? = mutex.withLock {
+        val c = requireClient()
+        val getters: List<suspend () -> Map<String, Any?>> = listOf(
+            { c.antennaSettings() },
+            { c.antennaType() },
+            { c.antennaStatus() },
+            { c.antennaSetType() }
+        )
+        for (getter in getters) {
+            val res = try {
+                getter()
+            } catch (e: Exception) {
+                if (classifyError(e) == ErrorKind.NETWORK ||
+                    classifyError(e) == ErrorKind.SESSION
+                ) throw e
+                continue
+            }
+            val code = parseAntennaResponse(res)
+            if (code != null) return code
+        }
+        null
+    }
+
+    override suspend fun setAntenna(code: Int) {
+        mutex.withLock { requireClient().setAntennaSettings(code) }
+    }
+
+    override suspend fun applyAntenna(code: Int): Int? {
+        setAntenna(code)
+        return try {
+            readAntenna()
+        } catch (_: Exception) {
+            // Relectura no disponible tras la escritura.
+            null
+        }
+    }
+
+    override suspend fun readConfig(): RouterConfig {
+        val net = readNetMode()
+        return RouterConfig(net, lockedBands(net, supportedBands), readAntenna())
+    }
+
+    override suspend fun reboot() {
+        mutex.withLock { requireClient().setControl(1) }
+    }
+
+    /**
+     * Reconectar los datos móviles sin reiniciar el router.
+     *
+     * Apaga y vuelve a encender los datos: el módem suelta la conexión.
+     * El cambio de celda y la mejora de señal no están garantizados.
+     * El encendido se reintenta hasta tres veces; el flag persistido
+     * garantiza que close() encienda los datos aunque la app se cierre
+     * en la pausa.
+     * Hardware validation required.
+     */
+    override suspend fun reattach(pauseSeconds: Double): Boolean {
+        mutex.withLock {
+            val c = requireClient()
+            // Flag ANTES de la petición: si el router apagó los datos y
+            // la respuesta se perdió, close()/open() los encienden igual.
+            val data = c.mobileDataswitch()
+            val switch = (data["dataswitch"] as? String)?.trim().orEmpty()
+            if (switch == "0") throw MobileDataDisabledException()
+            if (switch != "1") {
+                throw IllegalArgumentException(
+                    "Estado de los datos móviles desconocido. Reconexión cancelada."
+                )
+            }
+            setDataOffPending(true)
+            c.setMobileDataswitch(0)
+        }
+        delay((pauseSeconds * 1000).toLong())
+        repeat(3) {
+            try {
+                mutex.withLock {
+                    requireClient().setMobileDataswitch(1)
+                    setDataOffPending(false)
+                }
+                return true
+            } catch (_: Exception) {
+                delay(1000)
+            }
+        }
+        return false
+    }
+
+    // ---- diagnóstico ----
+
+    /** Respuestas GET crudas para el informe de error (solo lectura). */
+    override suspend fun collectDiagnostics(): Pair<Map<String, Any?>, Map<String, String>> =
+        mutex.withLock {
+            val c = requireClient()
+            val dumps = mutableMapOf<String, Any?>()
+            val errors = mutableMapOf<String, String>()
+            val calls: Map<String, suspend () -> Any?> = mapOf(
+                "device_information" to { c.deviceInformation() },
+                "device_signal" to { c.deviceSignal() },
+                "device_antenna_settings" to { c.antennaSettings() },
+                "net_current_plmn" to { c.currentPlmn() },
+                "net_net_mode" to { c.netMode() },
+                "net_net_mode_list" to { c.netModeList() },
+                "net_cell_info" to { c.cellInfo() },
+                "monitoring_status" to { c.monitoringStatus() },
+                "monitoring_traffic_statistics" to { c.trafficStatistics() },
+                "dialup_mobile_dataswitch" to { c.mobileDataswitch() },
+                "device_nbrcellinfo" to { c.getEndpoint("device/nbrcellinfo") },
+                "device_seccellinfo" to { c.getEndpoint("device/seccellinfo") }
+            )
+            for ((name, fn) in calls) {
+                try {
+                    dumps[name] = fn()
+                } catch (e: Exception) {
+                    errors[name] = "${e.javaClass.simpleName}: ${e.message}"
+                }
+            }
+            dumps to errors
+        }
+}

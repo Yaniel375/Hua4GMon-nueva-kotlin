@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BackButtonWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
@@ -38,11 +39,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * cristal (texto blanco) y Peligro (tinte rojo, texto #FFD7D7).
  * Deshabilitado → alfa 0,45.
  *
- * `Lavender` está DEPRECADO: era lavanda sólido y hoy es un alias del
- * acento esmeralda (la referencia no tiene lavanda). Se elimina en la
- * Etapa 2, cuando se rehaga Red (su único uso, en NetworkScreen).
+ * `fontSize`/`iconSize` permiten las medidas exactas de cada vista:
+ * las cuadrículas de Red usan texto 13 sp e icono 16 dp; el resto
+ * usa los valores por defecto (14 sp / 18 dp).
  */
-enum class ButtonStyle { Primary, Secondary, Lavender, Danger }
+enum class ButtonStyle { Primary, Secondary, Danger }
 
 @Composable
 fun CrystalButton(
@@ -52,6 +53,8 @@ fun CrystalButton(
     height: Dp = ButtonHeight,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    fontSize: TextUnit = FontBody,
+    iconSize: Dp = 18.dp,
     modifier: Modifier = Modifier
 ) {
     // Tinte rojo de peligro de la referencia (fondo rojo .13, borde .45,
@@ -61,8 +64,6 @@ fun CrystalButton(
     val dangerText = DangerText
     val (solidColor, contentColor) = when (style) {
         ButtonStyle.Primary -> Emerald to Black
-        // Alias deprecado: Lavender pinta como Primary (esmeralda).
-        ButtonStyle.Lavender -> Emerald to Black
         ButtonStyle.Secondary -> null to White
         ButtonStyle.Danger -> null to dangerText
     }
@@ -88,8 +89,7 @@ fun CrystalButton(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    // TODO(Fase 2, Etapa 1): token de icono de botón (18 dp).
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(iconSize),
                     tint = contentColor
                 )
                 Spacer(Modifier.width(8.dp))
@@ -99,7 +99,7 @@ fun CrystalButton(
                 color = contentColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = FontBody,
+                fontSize = fontSize,
                 maxLines = 1
             )
         }

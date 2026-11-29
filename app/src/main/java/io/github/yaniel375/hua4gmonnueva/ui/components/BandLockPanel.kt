@@ -1,16 +1,23 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -19,7 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.BandFreqMap
 import io.github.yaniel375.hua4gmonnueva.data.BandLockPlan
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
@@ -28,12 +38,19 @@ import io.github.yaniel375.hua4gmonnueva.data.Snapshot
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.data.lockWarnings
 import io.github.yaniel375.hua4gmonnueva.data.lockableBands
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BandRowHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBandName
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
@@ -81,24 +98,38 @@ class BandLockUiState {
     var selected by mutableStateOf<Set<Int>>(emptySet()); private set
     var locked by mutableStateOf<List<Int>?>(null); private set
     var lockStatus by mutableStateOf("Bandas actuales: sin datos"); private set
-    var counterText by mutableStateOf("Ninguna banda elegida"); private set
+    /** Línea «Estado:» de la vista viva: qué se fijaría al aplicar. */
+    var counterText by mutableStateOf("Estado: automático (todas)"); private set
     var status by mutableStateOf("Sin datos"); private set
     var statusColor by mutableStateOf(SecondaryText); private set
     var busy by mutableStateOf(false); private set
     var lastSnapshot by mutableStateOf<Snapshot?>(null)
     var confirmRequest by mutableStateOf<ConfirmRequest?>(null); private set
+    /**
+     * Aviso (toast) de un solo disparo por operación terminada; el panel
+     * lo muestra y lo consume. La vista viva avisa con toast cada
+     * operación de Red («Band Lock aplicado: B1 + B3», «Bandas en
+     * automático», «Configuración de red restaurada», «Configuración
+     * actualizada.», «Elige al menos una banda.»).
+     */
+    var toastText by mutableStateOf<String?>(null); private set
+
+    fun clearToast() {
+        toastText = null
+    }
 
     fun reset() {
         bands = emptyList()
         selected = emptySet()
         locked = null
         lockStatus = "Bandas actuales: sin datos"
-        counterText = "Ninguna banda elegida"
+        counterText = "Estado: automático (todas)"
         status = "Sin datos"
         statusColor = SecondaryText
         busy = false
         lastSnapshot = null
         confirmRequest = null
+        toastText = null
     }
 
     fun toggle(band: Int) {
@@ -109,22 +140,31 @@ class BandLockUiState {
     private fun refreshCounter() {
         val chosen = selected.sorted()
         counterText = when {
-            chosen.isEmpty() -> "Ninguna banda elegida"
-            chosen.size == 1 -> "1 elegida: B${chosen[0]}"
-            else -> "${chosen.size} elegidas: " + chosen.joinToString("+") { "B$it" }
+            chosen.isEmpty() -> "Estado: automático (todas)"
+            chosen.size == 1 -> "Estado: solo B${chosen[0]}"
+            else -> "Estado: solo " + chosen.joinToString(" + ") { "B$it" }
         }
     }
 
-    /** Lee la configuración real del router y refresca la lista. */
+    /**
+     * Lee la configuración real del router y refresca la lista.
+     * Con `announce = false` (relectura tras aplicar un plan) actualiza
+     * bandas y «Bandas actuales» sin tocar el estado: el resultado de
+     * la operación («Band Lock B1 + B3 aplicado (confirmado).») queda
+     * visible en la línea de estado de la pantalla.
+     */
     fun refreshConfig(
         viewModel: RouterViewModel,
         scope: CoroutineScope,
-        onConfig: ((RouterConfig) -> Unit)? = null
+        onConfig: ((RouterConfig) -> Unit)? = null,
+        announce: Boolean = true
     ) {
         if (busy) return
         busy = true
-        status = "Leyendo configuración del router…"
-        statusColor = SecondaryText
+        if (announce) {
+            status = "Leyendo configuración del router…"
+            statusColor = SecondaryText
+        }
         scope.launch {
             try {
                 val config = viewModel.readConfig()
@@ -137,14 +177,19 @@ class BandLockUiState {
                 lockStatus = when {
                     locked == null -> "Bandas actuales: sin datos"
                     locked!!.isEmpty() -> "Bandas actuales: AUTO (todas)"
-                    else -> "Bandas actuales: " + locked!!.joinToString("+") { "B$it" }
+                    else -> "Bandas actuales: " + locked!!.joinToString(" + ") { "B$it" }
                 }
-                status = "Configuración actualizada."
-                statusColor = Mint
+                if (announce) {
+                    status = "Configuración actualizada."
+                    statusColor = Mint
+                    toastText = "Configuración actualizada."
+                }
                 onConfig?.invoke(config)
             } catch (e: Exception) {
-                status = "Error: ${humanizeError(e)}"
-                statusColor = Red
+                if (announce) {
+                    status = "Error: ${humanizeError(e)}"
+                    statusColor = Red
+                }
             } finally {
                 busy = false
             }
@@ -156,10 +201,11 @@ class BandLockUiState {
         if (chosen.isEmpty()) {
             status = "Elige al menos una banda."
             statusColor = Red
+            toastText = "Elige al menos una banda."
             return
         }
         val warnings = lockWarnings(chosen, lastSnapshot)
-        val label = chosen.joinToString("+") { "B$it" }
+        val label = chosen.joinToString(" + ") { "B$it" }
         var message = "Fijar solo las bandas $label."
         if (warnings.isNotEmpty()) {
             message += "\n\n" + warnings.joinToString("\n") { "• $it" }
@@ -168,7 +214,15 @@ class BandLockUiState {
             title = "Aplicar Band Lock",
             message = message,
             confirmText = "Aplicar",
-            onConfirm = { runPlan(viewModel, scope, { vm -> vm.planBandLock(chosen) }, "Band Lock $label") }
+            onConfirm = {
+                runPlan(
+                    viewModel, scope,
+                    { vm -> vm.planBandLock(chosen) },
+                    "Band Lock $label",
+                    successStatus = "Band Lock $label aplicado (confirmado).",
+                    successToast = "Band Lock aplicado: $label"
+                )
+            }
         )
     }
 
@@ -177,7 +231,15 @@ class BandLockUiState {
             title = "Todas (AUTO)",
             message = "Volver a todas las bandas LTE (modo automático).",
             confirmText = "Aplicar",
-            onConfirm = { runPlan(viewModel, scope, { vm -> vm.planAllBands() }, "AUTO") }
+            onConfirm = {
+                runPlan(
+                    viewModel, scope,
+                    { vm -> vm.planAllBands() },
+                    "AUTO",
+                    successStatus = "AUTO aplicado (confirmado).",
+                    successToast = "Bandas en automático"
+                )
+            }
         )
     }
 
@@ -195,7 +257,9 @@ class BandLockUiState {
                 runPlan(
                     viewModel, scope,
                     { vm -> vm.planRestoreOriginal() ?: throw IllegalStateException("No se pudo planificar el cambio.") },
-                    "Restaurar"
+                    "Restaurar",
+                    successStatus = "Configuración restaurada (confirmado).",
+                    successToast = "Configuración de red restaurada"
                 )
             }
         )
@@ -205,7 +269,9 @@ class BandLockUiState {
         viewModel: RouterViewModel,
         scope: CoroutineScope,
         planFn: suspend (RouterViewModel) -> BandLockPlan,
-        label: String
+        label: String,
+        successStatus: String,
+        successToast: String
     ) {
         if (busy) return
         busy = true
@@ -216,8 +282,9 @@ class BandLockUiState {
                 val plan = planFn(viewModel)
                 val confirmed = viewModel.applyPlan(plan)
                 if (confirmed) {
-                    status = "$label aplicado (confirmado)."
+                    status = successStatus
                     statusColor = Mint
+                    toastText = successToast
                 } else {
                     status = "$label enviado, sin confirmar por el router."
                     statusColor = Amber
@@ -228,7 +295,7 @@ class BandLockUiState {
             } finally {
                 busy = false
             }
-            refreshConfig(viewModel, scope)
+            refreshConfig(viewModel, scope, announce = false)
         }
     }
 
@@ -259,6 +326,22 @@ private fun BandRow(
             .fillMaxWidth()
             .height(BandRowHeight)
             .clip(RoundedCornerShape(RowHighlightRadius))
+            .then(
+                if (selected) {
+                    // Fila marcada de la vista viva: fondo esmeralda 7 %
+                    // + borde interior 16 %.
+                    Modifier
+                        .background(
+                            Emerald.copy(alpha = 0.07f),
+                            RoundedCornerShape(RowHighlightRadius)
+                        )
+                        .border(
+                            BorderWidth,
+                            Emerald.copy(alpha = 0.16f),
+                            RoundedCornerShape(RowHighlightRadius)
+                        )
+                } else Modifier
+            )
             .clickable(enabled = enabled) { onToggle() }
             .padding(horizontal = SpaceXXS),
         verticalAlignment = Alignment.CenterVertically
@@ -281,32 +364,55 @@ private fun BandRow(
                 fontSize = FontBody
             )
         }
-        ToggleSwitch(active = selected, onToggle = onToggle)
+        SmallToggleSwitch(active = selected, onToggle = onToggle)
     }
 }
 
 /**
- * El panel de Band Lock: lista de bandas con interruptores, contador,
- * botones Aplicar / Todas (AUTO) / Restaurar / Actualizar y estado.
- * Lo usan Red y Bandas con el mismo BandLockUiState.
+ * El panel de Band Lock de la vista viva v32: cabecera dentro de la
+ * tarjeta, «Bandas actuales» + instrucción, filas de 46 dp con
+ * interruptor pequeño (42×24 dp), línea «Estado:» y tarjeta interior
+ * «Acciones» 2×2. Lo usan Red y Bandas con el mismo BandLockUiState.
+ *
+ * El estado de la última operación lo muestra la pantalla en su línea
+ * de estado (bajo la cabecera en Red); `showStatus` mantiene la línea
+ * bajo la tarjeta para Bandas hasta que esa pantalla se rehaga.
  */
 @Composable
 fun BandLockPanel(
     state: BandLockUiState,
     viewModel: RouterViewModel,
     onConfig: ((RouterConfig) -> Unit)? = null,
+    showStatus: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    LaunchedEffect(state.toastText) {
+        state.toastText?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            state.clearToast()
+        }
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(SpaceXS)
     ) {
-        SectionHeader("Bloqueo de bandas")
         CrystalCard {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(SpaceXS)
+            ) {
+                CardHeader(icon = AppIcons.Tune, title = "Bloqueo de bandas")
                 Text(
                     text = state.lockStatus,
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = FontBody
+                )
+                Text(
+                    text = "Toca las bandas para elegirlas y pulsa «Aplicar Band Lock». " +
+                        "Sin ninguna marcada, la red elige automáticamente.",
                     color = SecondaryText,
                     fontFamily = Inter,
                     fontSize = FontBody
@@ -340,44 +446,85 @@ fun BandLockPanel(
                     fontFamily = Inter,
                     fontSize = FontBody
                 )
-                Text(
-                    text = "Toca el interruptor de cada banda y pulsa Aplicar.",
-                    color = SecondaryText,
-                    fontFamily = Inter,
-                    fontSize = FontBody
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                    CrystalButton(
-                        text = "Aplicar Band Lock",
-                        onClick = { state.requestApply(viewModel, scope) },
-                        style = ButtonStyle.Primary,
-                        enabled = !state.busy,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CrystalButton(
-                        text = "Todas (AUTO)",
-                        onClick = { state.requestAuto(viewModel, scope) },
-                        enabled = !state.busy,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                    CrystalButton(
-                        text = "Restaurar",
-                        onClick = { state.requestRestore(viewModel, scope) },
-                        enabled = !state.busy,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CrystalButton(
-                        text = "Actualizar",
-                        onClick = { state.refreshConfig(viewModel, scope, onConfig) },
-                        enabled = !state.busy,
-                        modifier = Modifier.weight(1f)
-                    )
+                // Tarjeta interior «Acciones» (radio 16 dp, relleno 12 dp).
+                CrystalCard(compact = true) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(SpaceXS)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .glassSurface(RoundedCornerShape(8.dp))
+                                    .border(BorderWidth, GlassBorder, RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Bolt,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp),
+                                    tint = Emerald
+                                )
+                            }
+                            Text(
+                                text = "Acciones",
+                                color = Emerald,
+                                fontFamily = Inter,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = FontChip,
+                                modifier = Modifier.padding(start = SpaceXS)
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                            CrystalButton(
+                                text = "Aplicar Band Lock",
+                                onClick = { state.requestApply(viewModel, scope) },
+                                style = ButtonStyle.Primary,
+                                enabled = !state.busy,
+                                icon = AppIcons.Lock,
+                                fontSize = FontChip,
+                                iconSize = 16.dp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            CrystalButton(
+                                text = "Todas (AUTO)",
+                                onClick = { state.requestAuto(viewModel, scope) },
+                                enabled = !state.busy,
+                                icon = AppIcons.Network,
+                                fontSize = FontChip,
+                                iconSize = 16.dp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                            CrystalButton(
+                                text = "Restaurar",
+                                onClick = { state.requestRestore(viewModel, scope) },
+                                enabled = !state.busy,
+                                icon = AppIcons.Restore,
+                                fontSize = FontChip,
+                                iconSize = 16.dp,
+                                modifier = Modifier.weight(1f)
+                            )
+                            CrystalButton(
+                                text = "Actualizar",
+                                onClick = { state.refreshConfig(viewModel, scope, onConfig) },
+                                enabled = !state.busy,
+                                icon = AppIcons.Refresh,
+                                fontSize = FontChip,
+                                iconSize = 16.dp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
             }
         }
-        StatusText(text = state.status, color = state.statusColor)
+        if (showStatus) {
+            StatusText(text = state.status, color = state.statusColor)
+        }
     }
     state.confirmRequest?.let { req ->
         ConfirmDialog(
@@ -390,6 +537,39 @@ fun BandLockPanel(
                 action()
             },
             onDismiss = { state.dismissConfirm() }
+        )
+    }
+}
+
+/** Cabecera interior de tarjeta: baldosa 36 dp + título 15 px negrita. */
+@Composable
+private fun CardHeader(
+    icon: ImageVector,
+    title: String
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(IconTileSize)
+                .clip(RoundedCornerShape(11.dp))
+                .glassSurface(RoundedCornerShape(11.dp))
+                .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(IconTileIconSize),
+                tint = Emerald
+            )
+        }
+        Text(
+            text = title,
+            color = White,
+            fontFamily = Inter,
+            fontWeight = FontWeight.Bold,
+            fontSize = FontSectionTitle,
+            modifier = Modifier.padding(start = SpaceXS)
         )
     }
 }

@@ -2,12 +2,17 @@ package io.github.yaniel375.hua4gmonnueva.ui.navigation
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.CallSplit
 import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.Logout
@@ -15,14 +20,19 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Waves
@@ -66,4 +76,21 @@ object AppIcons {
     val Flask: ImageVector = Icons.Outlined.Science
     val Login: ImageVector = Icons.Outlined.Login
     val Help: ImageVector = Icons.Outlined.HelpOutline
+    /**
+     * Red: deslizadores (Bloqueo de bandas), rayo (Acciones), flecha
+     * circular (Restaurar), enlace (Reconectar enlace), encendido
+     * (Reiniciar router), portapapeles (Copiar diagnóstico), escudo con
+     * check (Listas blancas), y los cuatro modos de antena (Auto,
+     * Interna, Externa, Mixta).
+     */
+    val Tune: ImageVector = Icons.Outlined.Tune
+    val Bolt: ImageVector = Icons.Outlined.Bolt
+    val Restore: ImageVector = Icons.Outlined.Restore
+    val Link: ImageVector = Icons.Outlined.Link
+    val Power: ImageVector = Icons.Outlined.PowerSettingsNew
+    val Paste: ImageVector = Icons.Outlined.ContentPaste
+    val ShieldCheck: ImageVector = Icons.Outlined.VerifiedUser
+    val Autorenew: ImageVector = Icons.Outlined.Autorenew
+    val Router: ImageVector = Icons.Outlined.Router
+    val CallSplit: ImageVector = Icons.Outlined.CallSplit
 }

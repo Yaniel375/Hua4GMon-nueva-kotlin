@@ -42,7 +42,11 @@ val FontHeaderSubtitle = 13.5.sp
 
 /** Tamaños que en la app Python estaban escritos a mano por pantalla. */
 val FontField = 16.sp
-val FontBandName = 21.sp
+/**
+ * Nombre de banda de las filas de Band Lock (46 dp, dos líneas):
+ * 21 sp no cabe junto al subtítulo, así que la vista viva usa 15 sp.
+ */
+val FontBandName = 15.sp
 val FontMetricHome = 18.sp
 val FontConnBw = 24.sp
 val FontHealthPct = 22.sp

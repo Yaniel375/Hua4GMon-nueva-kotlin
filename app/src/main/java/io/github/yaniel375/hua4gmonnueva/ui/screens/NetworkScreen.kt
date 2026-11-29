@@ -1,10 +1,26 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -13,11 +29,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.yaniel375.hua4gmonnueva.data.AntennaMode
+import io.github.yaniel375.hua4gmonnueva.data.ControlHostsNeutral
+import io.github.yaniel375.hua4gmonnueva.data.ProbeResult
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
+import io.github.yaniel375.hua4gmonnueva.data.WhitelistHostsRu
+import io.github.yaniel375.hua4gmonnueva.data.WhitelistReport
 import io.github.yaniel375.hua4gmonnueva.data.diagnosticsJson
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.components.BandLockPanel
@@ -26,27 +55,53 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
-import io.github.yaniel375.hua4gmonnueva.ui.components.InfoDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
-import io.github.yaniel375.hua4gmonnueva.ui.components.SectionHeader
-import io.github.yaniel375.hua4gmonnueva.ui.components.StatusText
+import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
+import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
+import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.qualityColor
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
+import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Texto del modo de antena activo (#C9FFE7 de la vista viva). */
+private val AntennaActiveText = Color(0xFFC9FFE7)
+
 /**
- * Red (ui/network.py): bloqueo de bandas (mismo panel que Bandas),
- * antena, gestión del router (Reconectar, Reiniciar, Copiar
- * diagnóstico enmascarado) y listas blancas.
+ * Red de la vista viva v32 (ui/network.py): cabecera «Red» +
+ * «Bandas, antena y router» + una sola línea de estado («Sin datos»
+ * al inicio; verde al ir bien, rojo al fallar, ámbar para avisos),
+ * Bloqueo de bandas con tarjeta interior «Acciones» 2×2, Antena en
+ * fila de 4 modos, y Gestión del router 2×2 con Listas blancas.
+ * Sin botón de actualizar, sin píldora técnica y sin aviso DEMO.
+ *
+ * Todas las operaciones son reales del núcleo: nada de lo que la
+ * vista simula (tiempos ~700–1100 ms, resultados «TCP ✓ · TLS ✓ · OK»
+ * prefijados, veredicto «Sin filtro», plantilla «Huawei B311-221»)
+ * se reproduce como dato. La hoja de listas blancas muestra los
+ * resultados reales del núcleo, revelados fila a fila como en la vista.
  */
 @Composable
 fun NetworkScreen(
@@ -56,42 +111,63 @@ fun NetworkScreen(
 ) {
     val snap by viewModel.snapshot.collectAsState()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
+    // Línea de estado única de la pantalla (vista v32).
+    var screenStatus by remember { mutableStateOf("Sin datos") }
+    var screenStatusColor by remember { mutableStateOf(SecondaryText) }
+    // El estado del panel de Band Lock es la fuente de esa línea para
+    // las operaciones de bandas.
+    LaunchedEffect(bandLockState.status, bandLockState.statusColor) {
+        screenStatus = bandLockState.status
+        screenStatusColor = bandLockState.statusColor
+    }
+
     var antennaCode by remember { mutableStateOf<Int?>(null) }
-    var antennaStatus by remember { mutableStateOf("Sin datos") }
-    var antennaStatusColor by remember { mutableStateOf(SecondaryText) }
     var antennaBusy by remember { mutableStateOf(false) }
-    var mgmtStatus by remember { mutableStateOf("") }
-    var mgmtStatusColor by remember { mutableStateOf(SecondaryText) }
+    var pendingAntenna by remember { mutableStateOf<AntennaMode?>(null) }
     var mgmtBusy by remember { mutableStateOf(false) }
     var showReattach by remember { mutableStateOf(false) }
     var showReboot by remember { mutableStateOf(false) }
-    var whitelistText by remember { mutableStateOf<String?>(null) }
-    var whitelistTitle by remember { mutableStateOf("") }
+    var showWhitelist by remember { mutableStateOf(false) }
+    var whitelistReport by remember { mutableStateOf<WhitelistReport?>(null) }
+    var whitelistError by remember { mutableStateOf<String?>(null) }
+
+    fun toast(text: String) {
+        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+    }
+
+    // Mientras hay una operación en curso, los 8 botones de Red
+    // (4 de Acciones + 4 de Gestión) quedan deshabilitados.
+    val busy = bandLockState.busy || mgmtBusy
+
+    val antennaMode = AntennaMode.fromCode(antennaCode)
+    val antennaHeaderText = when {
+        antennaBusy -> "Aplicando…"
+        antennaMode != null -> "Antena actual: ${antennaAdjective(antennaMode)}"
+        else -> "Antena actual: —"
+    }
 
     // El panel necesita el snapshot para las advertencias de Band Lock.
     LaunchedEffect(snap) { bandLockState.lastSnapshot = snap }
 
-    fun applyAntenna(code: Int) {
+    fun applyAntenna(mode: AntennaMode) {
         if (antennaBusy) return
         antennaBusy = true
-        antennaStatus = "Aplicando antena…"
-        antennaStatusColor = SecondaryText
         scope.launch {
             try {
-                val applied = viewModel.applyAntenna(code)
+                val applied = viewModel.applyAntenna(mode.code)
                 if (applied != null) {
                     antennaCode = applied
-                    antennaStatus = if (applied == 0) "Antena interna aplicada." else "Antena externa aplicada."
-                    antennaStatusColor = Mint
+                    AntennaMode.fromCode(applied)?.let { toast("Antena: ${it.labelEs}") }
                 } else {
-                    antennaStatus = "No se pudo aplicar la antena."
-                    antennaStatusColor = Red
+                    screenStatus = "No se pudo aplicar la antena."
+                    screenStatusColor = Red
                 }
             } catch (e: Exception) {
-                antennaStatus = "Error: ${humanizeError(e)}"
-                antennaStatusColor = Red
+                screenStatus = "Error: ${humanizeError(e)}"
+                screenStatusColor = Red
             } finally {
                 antennaBusy = false
             }
@@ -101,16 +177,22 @@ fun NetworkScreen(
     fun doReattach() {
         if (mgmtBusy) return
         mgmtBusy = true
-        mgmtStatus = "Reconectando…"
-        mgmtStatusColor = SecondaryText
+        screenStatus = "Reconectando…"
+        screenStatusColor = SecondaryText
         scope.launch {
             try {
                 val ok = viewModel.reattach()
-                mgmtStatus = if (ok) "Reconectado." else "Reconectar enviado, sin confirmar."
-                mgmtStatusColor = if (ok) Mint else Amber
+                if (ok) {
+                    screenStatus = "Enlace reconectado."
+                    screenStatusColor = Mint
+                    toast("Enlace reconectado.")
+                } else {
+                    screenStatus = "Reconectar enviado, sin confirmar."
+                    screenStatusColor = Amber
+                }
             } catch (e: Exception) {
-                mgmtStatus = "Error: ${humanizeError(e)}"
-                mgmtStatusColor = Red
+                screenStatus = "Error: ${humanizeError(e)}"
+                screenStatusColor = Red
             } finally {
                 mgmtBusy = false
             }
@@ -120,16 +202,16 @@ fun NetworkScreen(
     fun doReboot() {
         if (mgmtBusy) return
         mgmtBusy = true
-        mgmtStatus = "Reiniciando el router…"
-        mgmtStatusColor = SecondaryText
+        screenStatus = "Reiniciando el router…"
+        screenStatusColor = Amber
         scope.launch {
             try {
                 viewModel.reboot()
-                mgmtStatus = "Reinicio enviado."
-                mgmtStatusColor = Mint
+                // La vista no tiene más estado: el router está reiniciando.
+                toast("Reiniciando el router…")
             } catch (e: Exception) {
-                mgmtStatus = "Error: ${humanizeError(e)}"
-                mgmtStatusColor = Red
+                screenStatus = "Error: ${humanizeError(e)}"
+                screenStatusColor = Red
             } finally {
                 mgmtBusy = false
             }
@@ -139,17 +221,17 @@ fun NetworkScreen(
     fun copyDiagnostics() {
         if (mgmtBusy) return
         mgmtBusy = true
-        mgmtStatus = "Copiando diagnóstico…"
-        mgmtStatusColor = SecondaryText
+        screenStatus = "Recogiendo diagnóstico…"
+        screenStatusColor = SecondaryText
         scope.launch {
             try {
                 val report = viewModel.collectDiagnosticsReport()
                 clipboard.setText(AnnotatedString(diagnosticsJson(report)))
-                mgmtStatus = "Diagnóstico copiado (identificadores enmascarados)."
-                mgmtStatusColor = Mint
+                screenStatus = "Diagnóstico copiado al portapapeles."
+                screenStatusColor = Mint
             } catch (e: Exception) {
-                mgmtStatus = "Error: ${humanizeError(e)}"
-                mgmtStatusColor = Red
+                screenStatus = "No se pudo copiar al portapapeles."
+                screenStatusColor = Red
             } finally {
                 mgmtBusy = false
             }
@@ -159,25 +241,21 @@ fun NetworkScreen(
     fun runWhitelist() {
         if (mgmtBusy) return
         mgmtBusy = true
-        mgmtStatus = "Comprobando listas blancas…"
-        mgmtStatusColor = SecondaryText
+        showWhitelist = true
+        whitelistReport = null
+        whitelistError = null
+        screenStatus = "Comprobando listas blancas…"
+        screenStatusColor = SecondaryText
         scope.launch {
             try {
                 val report = viewModel.checkWhitelist()
-                val lines = mutableListOf(report.detail)
-                for (entry in report.white) {
-                    lines.add("${entry.host}: ${if (entry.ok) "OK" else entry.detail}")
-                }
-                for (entry in report.neutral) {
-                    lines.add("${entry.host}: ${if (entry.ok) "OK" else entry.detail}")
-                }
-                whitelistTitle = report.title
-                whitelistText = lines.joinToString("\n")
-                mgmtStatus = report.title
-                mgmtStatusColor = qualityColor(report.colorHex)
+                whitelistReport = report
+                screenStatus = "Listas blancas: ${report.title}"
+                screenStatusColor = qualityColor(report.colorHex)
             } catch (e: Exception) {
-                mgmtStatus = "Error: ${humanizeError(e)}"
-                mgmtStatusColor = Red
+                whitelistError = humanizeError(e)
+                screenStatus = "Error: ${humanizeError(e)}"
+                screenStatusColor = Red
             } finally {
                 mgmtBusy = false
             }
@@ -186,101 +264,134 @@ fun NetworkScreen(
 
     ScreenScaffold(
         isDemo = isDemo,
+        showDemoPill = false,
         glowColor = Mint,
         glowAlpha = GlowAlpha,
-        header = { ScreenTitle(text = "Red") }
+        header = {
+            Column(verticalArrangement = Arrangement.spacedBy(SpaceXXS)) {
+                ScreenTitle(text = "Red")
+                Text(
+                    text = "Bandas, antena y router",
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = FontHeaderSubtitle
+                )
+                Text(
+                    text = screenStatus,
+                    color = screenStatusColor,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = FontHeaderSubtitle
+                )
+            }
+        }
     ) {
         BandLockPanel(
             state = bandLockState,
             viewModel = viewModel,
-            onConfig = { config -> antennaCode = config.antenna }
+            onConfig = { config -> antennaCode = config.antenna },
+            showStatus = false
         )
-        // Antena.
-        SectionHeader("Antena")
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                Text(
-                    text = when (antennaCode) {
-                        0 -> "Antena interna"
-                        1 -> "Antena externa"
-                        else -> "Sin datos de antena"
-                    },
-                    color = White,
-                    fontFamily = Inter,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = FontBody
+        // Antena (relleno 12×16 px de la vista viva).
+        CrystalCard(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(SpaceXS)
+            ) {
+                CardHeaderRow(
+                    icon = AppIcons.Waves,
+                    title = "Antena",
+                    rightText = antennaHeaderText
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                    CrystalButton(
-                        text = "Interna",
-                        onClick = { applyAntenna(0) },
-                        style = if (antennaCode == 0) ButtonStyle.Primary else ButtonStyle.Secondary,
-                        enabled = !antennaBusy,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CrystalButton(
-                        text = "Externa",
-                        onClick = { applyAntenna(1) },
-                        style = if (antennaCode == 1) ButtonStyle.Primary else ButtonStyle.Secondary,
-                        enabled = !antennaBusy,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                StatusText(text = antennaStatus, color = antennaStatusColor)
-            }
-        }
-        // Gestión del router.
-        SectionHeader("Gestión del router")
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                CrystalButton(
-                    text = "Reconectar",
-                    onClick = { showReattach = true },
-                    enabled = !mgmtBusy,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                CrystalButton(
-                    text = "Reiniciar",
-                    onClick = { showReboot = true },
-                    enabled = !mgmtBusy,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                CrystalButton(
-                    text = "Copiar diagnóstico",
-                    onClick = { copyDiagnostics() },
-                    enabled = !mgmtBusy,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (mgmtStatus.isNotEmpty()) {
-                    StatusText(text = mgmtStatus, color = mgmtStatusColor)
+                    for (mode in listOf(
+                        AntennaMode.AUTO,
+                        AntennaMode.INTERNAL,
+                        AntennaMode.EXTERNAL_BOTH,
+                        AntennaMode.EXTERNAL_1
+                    )) {
+                        AntennaModeButton(
+                            mode = mode,
+                            active = antennaMode == mode,
+                            enabled = !antennaBusy,
+                            onClick = { if (antennaMode != mode) pendingAntenna = mode },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
-        // Listas blancas.
-        SectionHeader("Listas blancas")
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+        // Gestión del router (radio 16 px, relleno 12 px, igual que Acciones).
+        CrystalCard(
+            compact = true,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(SpaceXS)
+            ) {
+                CardHeaderRow(icon = AppIcons.Router, title = "Gestión del router")
+                Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                    CrystalButton(
+                        text = "Reconectar enlace",
+                        onClick = { showReattach = true },
+                        enabled = !busy,
+                        icon = AppIcons.Link,
+                        fontSize = FontChip,
+                        iconSize = 16.dp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CrystalButton(
+                        text = "Reiniciar router",
+                        onClick = { showReboot = true },
+                        style = ButtonStyle.Danger,
+                        enabled = !busy,
+                        icon = AppIcons.Power,
+                        fontSize = FontChip,
+                        iconSize = 16.dp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                    CrystalButton(
+                        text = "Copiar diagnóstico",
+                        onClick = { copyDiagnostics() },
+                        enabled = !busy,
+                        icon = AppIcons.Paste,
+                        fontSize = FontChip,
+                        iconSize = 16.dp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CrystalButton(
+                        text = "Listas blancas",
+                        onClick = { runWhitelist() },
+                        style = ButtonStyle.Primary,
+                        enabled = !busy,
+                        icon = AppIcons.ShieldCheck,
+                        fontSize = FontChip,
+                        iconSize = 16.dp,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 Text(
-                    text = "Comprueba si el router alcanza los servicios de la lista blanca.",
+                    text = "«Listas blancas» comprueba si el operador está filtrando internet: " +
+                        "prueba TCP + TLS contra sitios de la lista blanca y sitios neutrales de control.",
                     color = SecondaryText,
                     fontFamily = Inter,
                     fontSize = FontBody
-                )
-                CrystalButton(
-                    text = "Comprobar listas blancas",
-                    onClick = { runWhitelist() },
-                    style = ButtonStyle.Lavender,
-                    enabled = !mgmtBusy,
-                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
     }
     if (showReattach) {
         ConfirmDialog(
-            title = "Reconectar",
-            message = "Apagar los datos móviles 3 segundos y volver a conectar. " +
-                "Si la app se cierra en esos 3 segundos, los datos se restauran solos al abrirla.",
+            title = "Reconectar enlace",
+            message = "Apaga y vuelve a encender los datos móviles del router. " +
+                "Internet se cortará unos segundos.",
             confirmText = "Reconectar",
             onConfirm = {
                 showReattach = false
@@ -291,9 +402,11 @@ fun NetworkScreen(
     }
     if (showReboot) {
         ConfirmDialog(
-            title = "Reiniciar",
-            message = "Reiniciar el router. La conexión se perderá unos minutos.",
+            title = "Reiniciar el router",
+            message = "La conexión se cortará durante aproximadamente un minuto " +
+                "mientras el router vuelve a arrancar.",
             confirmText = "Reiniciar",
+            confirmDanger = true,
             onConfirm = {
                 showReboot = false
                 doReboot()
@@ -301,11 +414,287 @@ fun NetworkScreen(
             onDismiss = { showReboot = false }
         )
     }
-    whitelistText?.let { text ->
-        InfoDialog(
-            title = whitelistTitle,
-            message = text,
-            onDismiss = { whitelistText = null }
+    pendingAntenna?.let { mode ->
+        ConfirmDialog(
+            title = "Cambio de antena",
+            message = "Cambiar la antena a «${mode.labelEs}».",
+            confirmText = "Cambiar",
+            onConfirm = {
+                pendingAntenna = null
+                applyAntenna(mode)
+            },
+            onDismiss = { pendingAntenna = null }
         )
     }
+    if (showWhitelist) {
+        WhitelistSheet(
+            report = whitelistReport,
+            error = whitelistError,
+            busy = mgmtBusy,
+            onRepeat = { runWhitelist() },
+            onDismiss = { showWhitelist = false }
+        )
+    }
+}
+
+/** «Automática» para el modo Auto; el resto usa su etiqueta. */
+private fun antennaAdjective(mode: AntennaMode): String =
+    if (mode == AntennaMode.AUTO) "Automática" else mode.labelEs
+
+private fun antennaIcon(mode: AntennaMode): ImageVector = when (mode) {
+    AntennaMode.AUTO -> AppIcons.Autorenew
+    AntennaMode.INTERNAL -> AppIcons.Router
+    AntennaMode.EXTERNAL_BOTH -> AppIcons.CellTower
+    AntennaMode.EXTERNAL_1 -> AppIcons.CallSplit
+}
+
+/**
+ * Cabecera interior de tarjeta de Red: baldosa 30 dp + título 14 px
+ * negrita, con texto opcional a la derecha (Antena actual).
+ */
+@Composable
+private fun CardHeaderRow(
+    icon: ImageVector,
+    title: String,
+    rightText: String? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .glassSurface(RoundedCornerShape(9.dp))
+                .border(BorderWidth, GlassBorder, RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = Emerald
+            )
+        }
+        Text(
+            text = title,
+            color = White,
+            fontFamily = Inter,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            modifier = Modifier.padding(start = SpaceXS)
+        )
+        if (rightText != null) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = rightText,
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontSize = FontHeaderSubtitle
+            )
+        }
+    }
+}
+
+/**
+ * Botón de modo de antena de la vista viva: 48 dp, texto 12,5 sp,
+ * icono 15 dp. Activo: fondo esmeralda 15 %, borde 48 %, texto
+ * #C9FFE7. Inactivo: cristal, texto blanco.
+ */
+@Composable
+private fun AntennaModeButton(
+    mode: AntennaMode,
+    active: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = PillShape
+    Box(
+        modifier = modifier
+            .height(ButtonHeight)
+            .clip(shape)
+            .then(
+                if (active) {
+                    Modifier
+                        .background(Emerald.copy(alpha = 0.15f), shape)
+                        .border(BorderWidth, Emerald.copy(alpha = 0.48f), shape)
+                } else Modifier.glassSurface(shape)
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.45f),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = antennaIcon(mode),
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+                tint = if (active) AntennaActiveText else White
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = mode.labelEs,
+                color = if (active) AntennaActiveText else White,
+                fontFamily = Inter,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.5.sp,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
+ * Hoja de listas blancas de la vista viva: se abre al pulsar el
+ * botón y ejecuta la prueba real; cada fila pasa de «Probando…» a
+ * su resultado real («TCP ✓ · TLS ✓ · OK» o el error), una cada
+ * ~280 ms, y el veredicto queda dentro de la hoja. Nada de esto se
+ * simula: los resultados y el veredicto vienen del núcleo.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WhitelistSheet(
+    report: WhitelistReport?,
+    error: String?,
+    busy: Boolean,
+    onRepeat: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var revealed by remember { mutableStateOf(0) }
+    LaunchedEffect(report) {
+        revealed = 0
+        if (report != null) {
+            val total = report.white.size + report.neutral.size
+            repeat(total) {
+                delay(280)
+                revealed++
+            }
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.Transparent,
+        scrimColor = Color.Black.copy(alpha = 0.55f),
+        dragHandle = null,
+        content = {
+            SheetCard {
+                SheetTitle("Listas blancas")
+                Spacer(Modifier.height(SpaceXS))
+                WhitelistGroup(
+                    label = "En la lista blanca del operador",
+                    hosts = WhitelistHostsRu,
+                    results = report?.white ?: emptyList(),
+                    revealed = revealed,
+                    offset = 0
+                )
+                Spacer(Modifier.height(SpaceXS))
+                WhitelistGroup(
+                    label = "Control · sitios neutrales",
+                    hosts = ControlHostsNeutral,
+                    results = report?.neutral ?: emptyList(),
+                    revealed = revealed,
+                    offset = report?.white?.size ?: WhitelistHostsRu.size
+                )
+                if (report != null) {
+                    Spacer(Modifier.height(SpaceS))
+                    Text(
+                        text = report.title,
+                        color = White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = FontSectionTitle
+                    )
+                    Text(
+                        text = report.detail,
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontBody
+                    )
+                }
+                if (error != null) {
+                    Spacer(Modifier.height(SpaceS))
+                    Text(
+                        text = error,
+                        color = Red,
+                        fontFamily = Inter,
+                        fontSize = FontBody
+                    )
+                }
+                Spacer(Modifier.height(SpaceS))
+                Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                    CrystalButton(
+                        text = "Repetir prueba",
+                        onClick = onRepeat,
+                        style = ButtonStyle.Primary,
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CrystalButton(
+                        text = "Cerrar",
+                        onClick = onDismiss,
+                        enabled = !busy,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    )
+}
+
+/** Grupo de destinos de la hoja: nombre a la izquierda, resultado a la derecha. */
+@Composable
+private fun WhitelistGroup(
+    label: String,
+    hosts: List<Pair<String, Int>>,
+    results: List<ProbeResult>,
+    revealed: Int,
+    offset: Int
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpaceXXS)) {
+        Text(
+            text = label,
+            color = SecondaryText,
+            fontFamily = Inter,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = FontLabel
+        )
+        hosts.forEachIndexed { index, (host, _) ->
+            val result = results.getOrNull(index)
+            val shown = result != null && index + offset < revealed
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = host,
+                    color = White,
+                    fontFamily = Inter,
+                    fontSize = FontBody,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = probeResultText(result, shown),
+                    color = probeResultColor(result, shown),
+                    fontFamily = Inter,
+                    fontSize = FontHeaderSubtitle
+                )
+            }
+        }
+    }
+}
+
+private fun probeResultText(result: ProbeResult?, shown: Boolean): String = when {
+    result == null || !shown -> "Probando…"
+    result.ok -> "TCP ✓ · TLS ✓ · OK"
+    result.tcpOk -> "TCP ✓ · TLS ✗ · ${result.detail}"
+    else -> "TCP ✗ · ${result.detail}"
+}
+
+private fun probeResultColor(result: ProbeResult?, shown: Boolean): Color = when {
+    result == null || !shown -> SecondaryText
+    result.ok -> Mint
+    else -> Red
 }

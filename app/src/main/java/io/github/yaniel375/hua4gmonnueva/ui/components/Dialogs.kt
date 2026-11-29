@@ -53,7 +53,9 @@ fun ConfirmDialog(
     message: String,
     confirmText: String,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Confirmar en peligro (rojo): lo usa «Reiniciar el router» en Red. */
+    confirmDanger: Boolean = false
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -80,7 +82,7 @@ fun ConfirmDialog(
                     CrystalButton(
                         text = confirmText,
                         onClick = onConfirm,
-                        style = ButtonStyle.Primary,
+                        style = if (confirmDanger) ButtonStyle.Danger else ButtonStyle.Primary,
                         height = ButtonHeight,
                         modifier = Modifier.weight(1f)
                     )
@@ -123,9 +125,13 @@ fun InfoDialog(
     )
 }
 
-/** Tarjeta de cristal de la hoja: radio 24 dp, márgenes 20 dp. */
+/**
+ * Tarjeta de cristal de la hoja: radio 24 dp, márgenes 20 dp.
+ * Pública para las hojas propias de cada pantalla (p. ej. la de
+ * listas blancas en Red, que no es un diálogo genérico).
+ */
 @Composable
-private fun SheetCard(content: @Composable () -> Unit) {
+fun SheetCard(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -139,7 +145,7 @@ private fun SheetCard(content: @Composable () -> Unit) {
 
 /** Título de hoja (19 sp, negrita, como el `h3` de la referencia). */
 @Composable
-private fun SheetTitle(text: String) {
+fun SheetTitle(text: String) {
     Text(
         text = text,
         color = White,
@@ -152,7 +158,7 @@ private fun SheetTitle(text: String) {
 
 /** Mensaje de hoja, con scroll si es largo. */
 @Composable
-private fun SheetMessage(text: String) {
+fun SheetMessage(text: String) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(
             text = text,

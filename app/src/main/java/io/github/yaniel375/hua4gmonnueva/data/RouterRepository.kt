@@ -349,16 +349,27 @@ class RouterViewModelFactory(
 
 /** Construye la sesión real o la DEMO (la fuente de datos del repositorio). */
 object RouterRepositoryProvider {
-    /** Sesión real contra el router (con amarre a su Wi-Fi si aplica). */
-    fun createRealSession(context: Context, ip: String, password: String): RouterSession {
+    /**
+     * Sesión real contra el router (con amarre a su Wi-Fi si aplica).
+     * Si el tráfico no se puede amarrar a la Wi-Fi del router, no se
+     * intenta la conexión a ciegas: se lanza WifiBindException con el
+     * motivo, que Conexión muestra en vez de «El router no responde».
+     */
+    suspend fun createRealSession(context: Context, ip: String, password: String): RouterSession {
         val appContext = context.applicationContext
         val binder = RouterSocketBinder(appContext)
         val persistence = SharedPreferencesDataOffPersistence(appContext)
+        val factory = binder.socketFactoryForHost(ip)
+            ?: throw WifiBindException(
+                binder.lastBindError
+                    ?: "No se pudo usar la Wi-Fi del router. Conéctate a su Wi-Fi y vuelve a intentarlo."
+            )
         return RouterSession(
             ip = ip,
             password = password,
-            socketFactory = binder.socketFactory(ip),
-            dataOffPersistence = persistence
+            socketFactory = factory,
+            dataOffPersistence = persistence,
+            wifiBinder = binder
         )
     }
 

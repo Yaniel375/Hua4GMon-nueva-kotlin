@@ -45,6 +45,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.android)
@@ -61,6 +62,8 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     // Cliente HTTP para la lógica del router (Fase 1).
     implementation(libs.okhttp)
+    // JavaNetCookieJar (cookie SessionID del router): vive aquí, no en okhttp.
+    implementation(libs.okhttp.urlconnection)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

@@ -4,9 +4,14 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.InetAddress
 import java.net.Socket
 import javax.net.SocketFactory
+import kotlin.coroutines.resume
 
 /**
  * Enrutado por socket hacia el router local, portado de
@@ -74,35 +79,58 @@ private fun selectLocalNetwork(
  * Amarre de sockets a la red Wi-Fi del router.
  * Hardware validation required: Android con datos móviles + Wi-Fi
  * del router sin salida (igual que en el original).
+ *
+ * El amarre se hace por socket con Network.getSocketFactory() (lo que
+ * prefiere la documentación oficial frente a bindProcessToNetwork):
+ * solo el tráfico hacia el router va por la Wi-Fi; el resto del
+ * teléfono sigue usando los datos móviles. Si el amarre falla, queda
+ * registrado en lastBindError y la conexión no se intenta a ciegas:
+ * el usuario ve el motivo en vez de «El router no responde».
  */
 class RouterSocketBinder(context: Context) {
     private val connectivityManager =
         context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+    /** Red Wi-Fi a la que van atados los sockets (la del router). */
+    @Volatile
+    private var boundNetwork: Network? = null
+
+    /** Callback de red activo (petición o seguimiento Wi-Fi). */
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    /** Por qué falló el último intento de amarre, en español. */
+    var lastBindError: String? = null
+        private set
 
     /** Red local que alcanza al router, por su dirección (no por un destino externo). */
     fun networkForHost(host: String): Network? {
         val candidates = mutableListOf<Pair<Network, List<String>>>()
         for (network in connectivityManager.allNetworks) {
             val caps = connectivityManager.getNetworkCapabilities(network) ?: continue
-            val links = connectivityManager.getLinkProperties(network) ?: continue
             if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
                 !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
             ) continue
-            val subnets = mutableListOf<String>()
-            for (link in links.linkAddresses) {
-                val addr = link.address.hostAddress ?: continue
-                if (':' in addr) continue // Solo IPv4.
-                subnets.add("$addr/${link.prefixLength}")
-            }
-            for (route in links.routes) {
-                val dest = route.destination ?: continue
-                val addr = dest.address.hostAddress ?: continue
-                if (':' in addr) continue
-                subnets.add("$addr/${dest.prefixLength}")
-            }
-            candidates.add(network to subnets)
+            candidates.add(network to subnetsOf(network))
         }
         return selectLocalNetwork(host, candidates)
+    }
+
+    /** Subredes IPv4 de una red (direcciones propias + rutas). */
+    private fun subnetsOf(network: Network): List<String> {
+        val links = connectivityManager.getLinkProperties(network) ?: return emptyList()
+        val subnets = mutableListOf<String>()
+        for (link in links.linkAddresses) {
+            val addr = link.address.hostAddress ?: continue
+            if (':' in addr) continue // Solo IPv4.
+            subnets.add("$addr/${link.prefixLength}")
+        }
+        for (route in links.routes) {
+            val dest = route.destination ?: continue
+            val addr = dest.address.hostAddress ?: continue
+            if (':' in addr) continue
+            subnets.add("$addr/${dest.prefixLength}")
+        }
+        return subnets
     }
 
     /** Ata un socket a la red del router. false si no se pudo (degradación segura). */
@@ -117,45 +145,173 @@ class RouterSocketBinder(context: Context) {
     }
 
     /** SocketFactory para OkHttp: crea sockets ya amarrados a la red del router.
-     * null si no hay red local para el host (OkHttp usa su fábrica por defecto). */
+     * null si no hay red local para el host (ver lastBindError). */
     fun socketFactory(host: String): SocketFactory? {
-        val network = networkForHost(host) ?: return null
-        return object : SocketFactory() {
-            override fun createSocket(): Socket {
-                val socket = Socket()
+        val network = networkForHost(host)
+        if (network == null) {
+            lastBindError = "No hay ninguna red Wi-Fi o Ethernet con la subred del router ($host). " +
+                "Conéctate a la Wi-Fi del router y vuelve a intentarlo."
+            return null
+        }
+        boundNetwork = network
+        startTracking()
+        return boundSocketFactory()
+    }
+
+    /**
+     * Pide la red Wi-Fi al sistema y espera a que esté disponible.
+     * Sin exigir internet ni validación: un Wi-Fi sin internet nunca
+     * las tiene y onAvailable no llegaría nunca. La petición se
+     * mantiene mientras dure la sesión (liberarla con
+     * releaseWifiRequest). Null si no llegó a tiempo o no hay Wi-Fi.
+     */
+    suspend fun requestWifiNetwork(timeoutMs: Long = REQUEST_TIMEOUT_MS): Network? {
+        boundNetwork?.let { return it }
+        return withTimeoutOrNull(timeoutMs) {
+            if (networkCallback != null) {
+                // Ya hay una petición activa: esperar a que llegue la red.
+                while (boundNetwork == null) delay(100)
+                return@withTimeoutOrNull boundNetwork
+            }
+            try {
+                suspendCancellableCoroutine { cont ->
+                    val request = NetworkRequest.Builder()
+                        .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                        .build()
+                    val callback = object : ConnectivityManager.NetworkCallback() {
+                        override fun onAvailable(network: Network) {
+                            boundNetwork = network
+                            if (cont.isActive) cont.resume(network)
+                        }
+
+                        override fun onUnavailable() {
+                            lastBindError = "No hay ninguna red Wi-Fi disponible " +
+                                "para alcanzar el router."
+                            if (cont.isActive) cont.resume(null)
+                        }
+
+                        override fun onLost(network: Network) {
+                            if (boundNetwork == network) boundNetwork = null
+                        }
+                    }
+                    networkCallback = callback
+                    connectivityManager.requestNetwork(request, callback)
+                    cont.invokeOnCancellation { unregisterQuietly() }
+                }
+            } catch (e: SecurityException) {
+                lastBindError = "Falta el permiso para pedir la red Wi-Fi " +
+                    "(CHANGE_NETWORK_STATE)."
+                unregisterQuietly()
+                null
+            }
+        }
+    }
+
+    /**
+     * SocketFactory para OkHttp con amarre a la Wi-Fi del router:
+     * primero la red ya conectada; si no hay, se pide al sistema.
+     * null si no se pudo amarrar (ver lastBindError).
+     */
+    suspend fun socketFactoryForHost(host: String): SocketFactory? {
+        socketFactory(host)?.let { return it }
+        val network = requestWifiNetwork()
+        if (network == null) {
+            if (lastBindError == null) {
+                lastBindError = "No se encontró la red Wi-Fi del router a tiempo. " +
+                    "Conéctate a su Wi-Fi y vuelve a intentarlo."
+            }
+            return null
+        }
+        // La Wi-Fi que devolvió el sistema debe ser la del router:
+        // su subred tiene que contener al host.
+        val hostInt = parseIpv4(host)
+        val isRouterWifi = hostInt != null &&
+            subnetsOf(network).any { parseSubnet(it)?.contains(hostInt) == true }
+        if (!isRouterWifi) {
+            lastBindError = "La Wi-Fi conectada no es la del router. " +
+                "Conéctate a la Wi-Fi del router y vuelve a intentarlo."
+            return null
+        }
+        boundNetwork = network
+        return boundSocketFactory()
+    }
+
+    /** Libera la petición o el seguimiento de red Wi-Fi (al cerrar la sesión). */
+    fun releaseWifiRequest() = unregisterQuietly()
+
+    private fun unregisterQuietly() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        boundNetwork = null
+        try {
+            connectivityManager.unregisterNetworkCallback(callback)
+        } catch (_: Exception) {
+            // Ya liberada o nunca registrada.
+        }
+    }
+
+    /** Sigue los cambios de la Wi-Fi para que el amarre no se quede obsoleto. */
+    private fun startTracking() {
+        if (networkCallback != null) return
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .build()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                boundNetwork = network
+            }
+
+            override fun onLost(network: Network) {
+                if (boundNetwork == network) boundNetwork = null
+            }
+        }
+        networkCallback = callback
+        try {
+            connectivityManager.registerNetworkCallback(request, callback)
+        } catch (_: Exception) {
+            networkCallback = null
+        }
+    }
+
+    /** SocketFactory que ata cada socket a la red Wi-Fi actual del router. */
+    private fun boundSocketFactory(): SocketFactory = object : SocketFactory() {
+        override fun createSocket(): Socket {
+            val socket = Socket()
+            val network = boundNetwork
+            if (network != null) {
                 try {
                     network.bindSocket(socket)
                 } catch (_: Exception) {
                     // Degradación segura: el socket sigue sin amarrar.
                 }
-                return socket
             }
+            return socket
+        }
 
-            override fun createSocket(host: String?, port: Int): Socket {
-                val socket = createSocket()
-                socket.connect(java.net.InetSocketAddress(host, port))
-                return socket
-            }
+        override fun createSocket(host: String?, port: Int): Socket {
+            val socket = createSocket()
+            socket.connect(java.net.InetSocketAddress(host, port))
+            return socket
+        }
 
-            override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket {
-                val socket = createSocket()
-                if (localHost != null) socket.bind(java.net.InetSocketAddress(localHost, localPort))
-                socket.connect(java.net.InetSocketAddress(host, port))
-                return socket
-            }
+        override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket {
+            val socket = createSocket()
+            if (localHost != null) socket.bind(java.net.InetSocketAddress(localHost, localPort))
+            socket.connect(java.net.InetSocketAddress(host, port))
+            return socket
+        }
 
-            override fun createSocket(host: InetAddress?, port: Int): Socket {
-                val socket = createSocket()
-                socket.connect(java.net.InetSocketAddress(host, port))
-                return socket
-            }
+        override fun createSocket(host: InetAddress?, port: Int): Socket {
+            val socket = createSocket()
+            socket.connect(java.net.InetSocketAddress(host, port))
+            return socket
+        }
 
-            override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket {
-                val socket = createSocket()
-                if (localAddress != null) socket.bind(java.net.InetSocketAddress(localAddress, localPort))
-                socket.connect(java.net.InetSocketAddress(address, port))
-                return socket
-            }
+        override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket {
+            val socket = createSocket()
+            if (localAddress != null) socket.bind(java.net.InetSocketAddress(localAddress, localPort))
+            socket.connect(java.net.InetSocketAddress(address, port))
+            return socket
         }
     }
 
@@ -171,5 +327,10 @@ class RouterSocketBinder(context: Context) {
         } catch (_: Exception) {
             null
         }
+    }
+
+    companion object {
+        /** Tiempo máximo esperando a que el sistema traiga la Wi-Fi. */
+        private const val REQUEST_TIMEOUT_MS = 5000L
     }
 }

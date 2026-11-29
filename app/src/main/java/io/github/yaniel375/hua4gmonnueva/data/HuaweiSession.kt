@@ -3,11 +3,14 @@ package io.github.yaniel375.hua4gmonnueva.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okhttp3.JavaNetCookieJar
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.math.BigInteger
+import java.net.CookieManager
+import java.net.CookiePolicy
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.spec.RSAPublicKeySpec
@@ -51,6 +54,13 @@ class HuaweiSession(
         .connectTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
         .readTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
         .writeTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
+        // La cookie SessionID del router vive aquí: sin CookieJar OkHttp
+        // descarta cada Set-Cookie y el login va sin sesión (125002).
+        // Cada sesión tiene su propio jar en memoria (no se filtra
+        // SessionID entre sesiones); los clientes derivados lo heredan.
+        // JavaNetCookieJar NO viene en el artefacto principal de OkHttp
+        // 4.12.0: está en okhttp-urlconnection (ver build.gradle.kts).
+        .cookieJar(JavaNetCookieJar(CookieManager(null, CookiePolicy.ACCEPT_ALL)))
         .apply { if (socketFactory != null) socketFactory(socketFactory) }
         .build()
 
@@ -70,6 +80,9 @@ class HuaweiSession(
 
     /** GET / → CSRF del HTML; si no hay, token/SesTokInfo (como la librería). */
     suspend fun initialize() {
+        // Autoprueba de cifrado: si el SHA256/RSA de esta build está
+        // roto, se detecta aquí en vez de fallar el login con un 108006.
+        cryptoSelfTest()
         csrfTokens.clear()
         val home = withContext(Dispatchers.IO) {
             val request = Request.Builder().url(baseUrl).get().build()
@@ -162,12 +175,14 @@ class HuaweiSession(
         if (passwordType == 4) { // SHA256
             val sha = MessageDigest.getInstance("SHA-256")
             val passHashHex = sha.digest(pass.toByteArray(Charsets.UTF_8))
-                .joinToString("") { "%02x".format(it) }
+                // Byte con signo: "%02x" directo extiende el signo
+                // (0xFF → "ffffffff") y el hash sale mal.
+                .joinToString("") { "%02x".format(it.toInt() and 0xFF) }
             val concentrated = user.toByteArray(Charsets.UTF_8) +
                 Base64.getEncoder().encode(passHashHex.toByteArray(Charsets.US_ASCII)) +
                 (csrfTokens.firstOrNull() ?: "").toByteArray(Charsets.UTF_8)
             val finalHex = sha.digest(concentrated)
-                .joinToString("") { "%02x".format(it) }
+                .joinToString("") { "%02x".format(it.toInt() and 0xFF) }
             return Base64.getEncoder().encodeToString(finalHex.toByteArray(Charsets.US_ASCII))
         }
         return Base64.getEncoder().encodeToString(pass.toByteArray(Charsets.UTF_8))
@@ -365,7 +380,7 @@ class HuaweiSession(
         var offset = 0
         while (offset < b64.size) {
             val chunk = b64.copyOfRange(offset, minOf(offset + blockSize, b64.size))
-            out.append(cipher.doFinal(chunk).joinToString("") { "%02x".format(it) })
+            out.append(cipher.doFinal(chunk).joinToString("") { "%02x".format(it.toInt() and 0xFF) })
             offset += blockSize
         }
         var hex = out.toString()

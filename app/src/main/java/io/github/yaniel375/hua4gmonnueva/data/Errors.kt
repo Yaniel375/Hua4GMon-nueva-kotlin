@@ -21,6 +21,9 @@ class MobileDataDisabledException : Exception(
         "web del router antes de reconectar."
 )
 
+/** No se pudo amarrar el tráfico a la Wi-Fi del router. */
+class WifiBindException(message: String) : Exception(message)
+
 /** Error del API Huawei con su código numérico (como ResponseErrorException.code). */
 class RouterApiException(message: String, val code: Int) : Exception(message) {
     constructor(code: Int, message: String = "") : this(
@@ -76,6 +79,7 @@ fun classifyError(exc: Throwable): ErrorKind {
 /** Mensaje corto y comprensible, en español. */
 fun humanizeError(exc: Throwable): String {
     if (exc is MobileDataDisabledException) return exc.message ?: ""
+    if (exc is WifiBindException) return exc.message ?: ""
     val code = (exc as? RouterApiException)?.code
     if (code != null && code in MessagesByCode) return MessagesByCode[code]!!
     if (exc is NetModeUnavailableException) return exc.message ?: ""

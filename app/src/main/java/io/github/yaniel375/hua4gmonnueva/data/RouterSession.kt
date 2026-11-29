@@ -191,7 +191,9 @@ class RouterSession(
     val timeoutSeconds: Double = DefaultTimeoutSeconds,
     private val factory: RouterClientFactory = ::huaweiClientFactory,
     private val socketFactory: SocketFactory? = null,
-    dataOffPersistence: DataOffPersistence? = null
+    dataOffPersistence: DataOffPersistence? = null,
+    /** Amarre a la Wi-Fi del router: se libera al cerrar la sesión. */
+    private val wifiBinder: RouterSocketBinder? = null
 ) : RouterDataSource {
 
     val url: String = "http://$ip"
@@ -200,6 +202,8 @@ class RouterSession(
     private var client: RouterClient? = null
     private val persistence = dataOffPersistence
     private var dataOffPending: Boolean = dataOffPersistence?.isDataOffPending() ?: false
+    /** La sesión llegó a abrirse: solo entonces se libera el amarre al cerrar. */
+    private var wasOpened = false
 
     override var surveyEnabled: Boolean = false
     private var nextSurveyReadMs: Long = 0L
@@ -250,6 +254,7 @@ class RouterSession(
             throw e
         }
         client = newClient
+        wasOpened = true
         deviceInfo = info
         tick = 0
         cache.clear()
@@ -273,7 +278,13 @@ class RouterSession(
         deviceInfo
     }
 
-    override suspend fun close() = mutex.withLock { closeLocked() }
+    override suspend fun close() = mutex.withLock {
+        closeLocked()
+        // Solo si la sesión llegó a abrirse: si close() corre por la
+        // cancelación de un Conectar anterior (cambio de fuente), la
+        // sesión nueva aún no abrió y su amarre no se toca.
+        if (wasOpened) wifiBinder?.releaseWifiRequest()
+    }
 
     /** No dejar los datos móviles apagados después de un reattach. */
     private suspend fun restoreMobileDataLocked() {

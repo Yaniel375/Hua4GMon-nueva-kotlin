@@ -3,8 +3,11 @@ package io.github.yaniel375.hua4gmonnueva.data
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import okhttp3.JavaNetCookieJar
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.net.CookieManager
+import java.net.CookiePolicy
 import java.util.concurrent.TimeUnit
 import javax.net.SocketFactory
 
@@ -29,6 +32,8 @@ private fun buildProbeClient(timeoutSeconds: Double, socketFactory: SocketFactor
     OkHttpClient.Builder()
         .connectTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
         .readTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
+        // Igual que HuaweiSession: la cookie SessionID del router.
+        .cookieJar(JavaNetCookieJar(CookieManager(null, CookiePolicy.ACCEPT_ALL)))
         .apply { if (socketFactory != null) socketFactory(socketFactory) }
         .build()
 

@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -50,6 +51,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Hua4GMonTheme
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import java.io.File
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     companion object {
@@ -154,16 +156,22 @@ class MainActivity : ComponentActivity() {
         settings.saveCredentials(host, username, password, remember)
         isDemo = false
         settings.saveDemoMode(false)
-        try {
-            val session = RouterRepositoryProvider.createRealSession(this, host, password)
-            currentViewModel?.swapDataSource(session)
-        } catch (e: Exception) {
-            // No se pudo ni construir la sesión: se muestra el
-            // error en Conexión en vez de cerrar la app.
-            currentViewModel?.setFatal(e)
-            return
+        // La creación de la sesión pide la red Wi-Fi al sistema
+        // (puede esperar unos segundos): fuera del hilo principal.
+        lifecycleScope.launch {
+            try {
+                val session = RouterRepositoryProvider.createRealSession(
+                    this@MainActivity, host, password
+                )
+                currentViewModel?.swapDataSource(session)
+            } catch (e: Exception) {
+                // No se pudo ni construir la sesión: se muestra el
+                // error en Conexión en vez de cerrar la app.
+                currentViewModel?.setFatal(e)
+                return@launch
+            }
+            currentViewModel?.connect()
         }
-        currentViewModel?.connect()
     }
 
     /** Usar el modo DEMO (datos simulados, sin router). */

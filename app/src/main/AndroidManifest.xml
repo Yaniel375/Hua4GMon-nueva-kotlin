@@ -4,6 +4,9 @@
     <!-- Mismos permisos mínimos que la app Python: solo red. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Pedir la red Wi-Fi del router (requestNetwork): permiso normal,
+         se concede al instalar, sin diálogo. -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
     <application
         android:allowBackup="false"

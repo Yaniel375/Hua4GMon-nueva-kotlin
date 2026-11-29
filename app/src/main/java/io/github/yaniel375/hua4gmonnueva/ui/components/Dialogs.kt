@@ -96,7 +96,8 @@ fun ConfirmDialog(
 fun InfoDialog(
     title: String,
     message: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    confirmText: String = "Cerrar"
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -111,7 +112,7 @@ fun InfoDialog(
                 SheetMessage(message)
                 Spacer(Modifier.height(SpaceS))
                 CrystalButton(
-                    text = "Cerrar",
+                    text = confirmText,
                     onClick = onDismiss,
                     style = ButtonStyle.Primary,
                     height = ButtonHeight,

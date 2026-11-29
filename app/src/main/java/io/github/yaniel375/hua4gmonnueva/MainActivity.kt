@@ -70,6 +70,20 @@ class MainActivity : ComponentActivity() {
     var isDemo: Boolean by mutableStateOf(true)
         private set
 
+    /** Aviso que se muestra en Conexión al volver (p. ej. tras Desconectar). */
+    var connectionNotice: String? by mutableStateOf(null)
+        private set
+
+    /** Muestra un aviso en Conexión (al desconectar desde el Menú). */
+    fun showConnectionNotice(text: String) {
+        connectionNotice = text
+    }
+
+    /** Limpia el aviso de Conexión (al intentar conectar de nuevo). */
+    fun clearConnectionNotice() {
+        connectionNotice = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashHandler()
@@ -270,6 +284,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         isDemo = activity.isDemo,
                         onDisconnect = {
                             activity.disconnect()
+                            activity.showConnectionNotice(
+                                "Sesión cerrada · inicia sesión de nuevo"
+                            )
                             navController.navigate(NavDestination.Connection.route) {
                                 popUpTo(NavDestination.Home.route) { inclusive = true }
                             }
@@ -295,6 +312,8 @@ fun Hua4GMonApp(activity: MainActivity) {
                         viewModel = viewModel,
                         settings = activity.settings,
                         isDemo = activity.isDemo,
+                        notice = activity.connectionNotice,
+                        onClearNotice = { activity.clearConnectionNotice() },
                         onConnectReal = { host, username, password, remember ->
                             activity.connectReal(host, username, password, remember)
                         },

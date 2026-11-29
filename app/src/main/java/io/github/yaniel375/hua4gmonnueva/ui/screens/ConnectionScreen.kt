@@ -1,15 +1,19 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
+import android.widget.Toast
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,12 +21,21 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
+import io.github.yaniel375.hua4gmonnueva.data.RouterSocketBinder
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
+import io.github.yaniel375.hua4gmonnueva.data.discoverRouter
+import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.AppSettings
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
@@ -32,23 +45,38 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.InfoDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
-import io.github.yaniel375.hua4gmonnueva.ui.components.StatusText
-import io.github.yaniel375.hua4gmonnueva.ui.connectionStatusText
+import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
-import io.github.yaniel375.hua4gmonnueva.ui.theme.IconSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
-import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import kotlinx.coroutines.launch
 
 /**
- * Conexión (ui/connection.py): formulario host / usuario / contraseña,
- * botón Conectar, estado y modo DEMO. El selector de idioma está
- * ELIMINADO: la app es solo español (decisión del usuario).
+ * Conexión (vista viva v32, `#scr-conexion`): pantalla inicial sin
+ * barra inferior; cabecera «Conexión» + «Inicia sesión en tu router
+ * Huawei» + baldosa de Wi-Fi; una tarjeta con host + «Buscar»,
+ * usuario y contraseña (vacía al arrancar); «Conectar» esmeralda y
+ * fila «Modo de prueba» + «Ayuda».
+ *
+ * El error es un solo texto rojo dentro de la tarjeta, bajo la
+ * contraseña: validación de campos vacíos (en orden, con focus al
+ * campo) o el error real de la conexión (red, credenciales, sesión).
+ * La vista no tiene estado «conectando» ni error de credenciales/red:
+ * la app real añade el conectando (botón deshabilitado + «Conectando…»)
+ * y los errores reales en ese mismo sitio. «Buscar» es búsqueda real
+ * (Discovery.kt, con amarre a la Wi-Fi); si no aparece el router,
+ * error en el mismo sitio. «Modo de prueba» activa el modo DEMO
+ * (mismo estado que el interruptor «Modo demo» del Menú, que llega
+ * con la pantalla Menú) y va a Inicio con datos simulados.
  *
  * La sesión Kotlin solo usa host y contraseña (createReal): el
  * usuario es siempre «admin» en el E8372h-153; el campo se guarda
@@ -59,20 +87,28 @@ fun ConnectionScreen(
     viewModel: RouterViewModel,
     settings: AppSettings,
     isDemo: Boolean,
+    notice: String?,
+    onClearNotice: () -> Unit,
     onConnectReal: (host: String, username: String, password: String, remember: Boolean) -> Unit,
     onUseDemo: () -> Unit,
     onConnected: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var host by remember { mutableStateOf(settings.host) }
     var username by remember { mutableStateOf(settings.username) }
-    var password by remember { mutableStateOf(settings.password) }
-    var rememberMe by remember { mutableStateOf(settings.remember) }
+    var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
-    var awaitingConnection by remember { mutableStateOf(false) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var searching by remember { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
+    var awaitingConnection by remember { mutableStateOf(false) }
+    var pendingDemo by remember { mutableStateOf(false) }
+    val hostFocus = remember { FocusRequester() }
+    val userFocus = remember { FocusRequester() }
+    val passFocus = remember { FocusRequester() }
 
     val status by viewModel.status.collectAsState()
-    val (statusText, statusColor) = connectionStatusText(status)
     val busy = status is ConnectionStatus.Connecting ||
         status is ConnectionStatus.Reconnecting
 
@@ -82,28 +118,106 @@ fun ConnectionScreen(
         when (status) {
             ConnectionStatus.Connected -> {
                 awaitingConnection = false
+                if (!pendingDemo) {
+                    Toast.makeText(
+                        context,
+                        "Conectado al router ${host.trim()}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                pendingDemo = false
                 onConnected()
             }
             is ConnectionStatus.Fatal -> {
                 awaitingConnection = false
+                pendingDemo = false
+                errorText = humanizeError(status.error)
             }
             else -> {}
         }
     }
 
+    /** Validación de campos vacíos, en orden, con focus al campo. */
+    fun validate(): Boolean {
+        return when {
+            host.isBlank() -> {
+                errorText = "Escribe la IP o el host del router."
+                hostFocus.requestFocus()
+                false
+            }
+            username.isBlank() -> {
+                errorText = "Escribe el usuario del router."
+                userFocus.requestFocus()
+                false
+            }
+            password.isBlank() -> {
+                errorText = "Escribe la contraseña del router."
+                passFocus.requestFocus()
+                false
+            }
+            else -> {
+                errorText = null
+                true
+            }
+        }
+    }
+
+    /** Búsqueda real del router en la red local (Discovery.kt). */
+    fun searchRouter() {
+        if (searching || busy) return
+        searching = true
+        errorText = null
+        onClearNotice()
+        scope.launch {
+            val bindHost = host.trim().ifEmpty { "192.168.8.1" }
+            val binder = RouterSocketBinder(context)
+            val factory = runCatching { binder.socketFactory(bindHost) }.getOrNull()
+            val found = runCatching { discoverRouter(socketFactory = factory) }.getOrNull()
+            binder.releaseWifiRequest()
+            searching = false
+            if (found != null) {
+                host = found.ip
+                Toast.makeText(
+                    context,
+                    "Router encontrado en ${found.ip}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } else {
+                errorText = "No se encontró ningún router Huawei en tu red."
+            }
+        }
+    }
+
     ScreenScaffold(
         isDemo = isDemo,
+        showDemoPill = false,
         glowColor = Mint,
         glowAlpha = GlowAlpha,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ScreenTitle(text = "Conexión", modifier = Modifier.weight(1f))
-                IconButton(onClick = { showHelp = true }) {
+                Column(modifier = Modifier.weight(1f)) {
+                    ScreenTitle(text = "Conexión")
+                    Text(
+                        text = "Inicia sesión en tu router Huawei",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = FontHeaderSubtitle
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .glassSurface(RoundedCornerShape(16.dp))
+                        .border(BorderWidth, GlassBorder, RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        imageVector = AppIcons.Info,
-                        contentDescription = "Ayuda",
-                        modifier = Modifier.size(IconSize),
-                        tint = SecondaryText
+                        imageVector = AppIcons.Wifi,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = Emerald
                     )
                 }
             }
@@ -111,96 +225,125 @@ fun ConnectionScreen(
     ) {
         CrystalCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                FieldLabel("Dirección del router")
-                CrystalTextField(
-                    value = host,
-                    onValueChange = { host = it },
-                    hint = "192.168.8.1",
-                    keyboardType = KeyboardType.Uri,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                FieldLabel("IP o host del router")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CrystalTextField(
+                        value = host,
+                        onValueChange = { host = it; errorText = null },
+                        hint = "192.168.8.1",
+                        keyboardType = KeyboardType.Uri,
+                        leadingIcon = AppIcons.Network,
+                        focusRequester = hostFocus,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(SpaceXS))
+                    CrystalButton(
+                        text = if (searching) "Buscando…" else "Buscar",
+                        icon = AppIcons.Search,
+                        onClick = { searchRouter() },
+                        enabled = !busy && !searching
+                    )
+                }
                 FieldLabel("Usuario")
                 CrystalTextField(
                     value = username,
-                    onValueChange = { username = it },
+                    onValueChange = { username = it; errorText = null },
                     hint = "admin",
+                    leadingIcon = AppIcons.Person,
+                    focusRequester = userFocus,
                     modifier = Modifier.fillMaxWidth()
                 )
                 FieldLabel("Contraseña")
                 CrystalTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = { password = it; errorText = null },
                     hint = "Contraseña del router",
                     password = !showPassword,
+                    leadingIcon = AppIcons.Lock,
+                    focusRequester = passFocus,
                     trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                imageVector = if (showPassword) AppIcons.HidePassword else AppIcons.ShowPassword,
-                                contentDescription = if (showPassword) "Ocultar contraseña" else "Mostrar contraseña",
-                                modifier = Modifier.size(IconSize),
-                                tint = SecondaryText
-                            )
-                        }
+                        Text(
+                            text = if (showPassword) "Ocultar" else "Mostrar",
+                            color = SecondaryText,
+                            fontFamily = Inter,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = FontBody,
+                            modifier = Modifier
+                                .clickable { showPassword = !showPassword }
+                                .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                        )
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = rememberMe,
-                        onCheckedChange = { rememberMe = it },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = Mint,
-                            uncheckedColor = SecondaryText,
-                            checkmarkColor = Black
-                        )
-                    )
+                if (errorText != null) {
                     Text(
-                        text = "Recordar contraseña",
-                        color = White,
+                        text = errorText!!,
+                        color = Red,
                         fontFamily = Inter,
-                        fontSize = FontBody
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = FontBody,
+                        modifier = Modifier.padding(top = SpaceXS)
                     )
                 }
             }
         }
-        StatusText(text = statusText, color = statusColor)
+        if (notice != null) {
+            Text(
+                text = notice,
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontSize = FontBody
+            )
+        }
         CrystalButton(
             text = if (busy) "Conectando…" else "Conectar",
+            icon = AppIcons.Login,
             onClick = {
+                errorText = null
+                onClearNotice()
+                if (!validate()) return@CrystalButton
+                pendingDemo = false
                 awaitingConnection = true
-                onConnectReal(host.trim(), username.trim(), password, rememberMe)
+                onConnectReal(host.trim(), username.trim(), password, settings.remember)
             },
             style = ButtonStyle.Primary,
-            enabled = !busy && host.isNotBlank(),
+            enabled = !busy && !searching,
             modifier = Modifier.fillMaxWidth()
         )
-        CrystalButton(
-            text = "Usar modo DEMO",
-            onClick = {
-                awaitingConnection = true
-                onUseDemo()
-            },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Text(
-            text = "El modo DEMO usa datos simulados, sin router. " +
-                "Conéctate al Wi-Fi del router y escribe su dirección " +
-                "para ver los datos reales.",
-            modifier = Modifier.padding(top = SpaceXS),
-            color = SecondaryText,
-            fontFamily = Inter,
-            fontSize = FontBody
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+            CrystalButton(
+                text = "Modo de prueba",
+                icon = AppIcons.Flask,
+                onClick = {
+                    errorText = null
+                    onClearNotice()
+                    pendingDemo = true
+                    awaitingConnection = true
+                    Toast.makeText(
+                        context,
+                        "Modo de prueba · datos simulados",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    onUseDemo()
+                },
+                enabled = !busy && !searching,
+                modifier = Modifier.weight(1f)
+            )
+            CrystalButton(
+                text = "Ayuda",
+                icon = AppIcons.Help,
+                onClick = { showHelp = true }
+            )
+        }
     }
     if (showHelp) {
         InfoDialog(
             title = "Ayuda de conexión",
-            message = "Conéctate al Wi-Fi del router Huawei (normalmente " +
-                "192.168.8.1) y escribe la contraseña de administrador " +
-                "del router (por defecto, «admin»).\n\n" +
-                "Si no tienes el router a mano, usa el modo DEMO: " +
-                "los datos son simulados, pero la interfaz es la misma.",
+            message = "1. Conéctate primero a la red Wi-Fi del router.\n\n" +
+                "2. La dirección habitual del router es 192.168.8.1; con «Buscar» la app la localiza en tu red.\n\n" +
+                "3. El usuario habitual es admin y la contraseña es la de administración del router: la de su pegatina o la que pusiste en su panel web.\n\n" +
+                "«Modo de prueba» abre la app con datos simulados, sin conectar con el router.",
+            confirmText = "Entendido",
             onDismiss = { showHelp = false }
         )
     }

@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,6 +39,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * El ÚNICO campo de texto de la app (Conexión y Celda). Radio 16 dp,
  * alto 48 dp, icono principal opcional de 20 dp en esmeralda; al
  * enfocar, borde esmeralda 55 % + anillo de foco de 3 dp esmeralda 18 %.
+ * `focusRequester` permite llevar el focus al campo (validación de
+ * Conexión: el primer campo vacío recibe el focus).
  */
 @Composable
 fun CrystalTextField(
@@ -47,6 +51,7 @@ fun CrystalTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     trailingIcon: @Composable (() -> Unit)? = null,
     leadingIcon: ImageVector? = null,
+    focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -67,7 +72,14 @@ fun CrystalTextField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(ButtonHeight),
+                .height(ButtonHeight)
+                .then(
+                    if (focusRequester != null) {
+                        Modifier.focusRequester(focusRequester)
+                    } else {
+                        Modifier
+                    }
+                ),
             placeholder = {
                 Text(
                     text = hint,

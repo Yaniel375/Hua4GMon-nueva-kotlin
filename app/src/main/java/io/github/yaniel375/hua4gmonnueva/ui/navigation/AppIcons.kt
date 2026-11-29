@@ -5,16 +5,20 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.GpsFixed
+import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.SimCard
@@ -57,4 +61,9 @@ object AppIcons {
     val Speed: ImageVector = Icons.Outlined.Speed
     /** SIM de la tarjeta «SIM y dispositivo» de Información. */
     val SimCard: ImageVector = Icons.Outlined.SimCard
+    /** Persona (usuario), matraz (Modo de prueba), entrar (Conectar) y ayuda de Conexión. */
+    val Person: ImageVector = Icons.Outlined.Person
+    val Flask: ImageVector = Icons.Outlined.Science
+    val Login: ImageVector = Icons.Outlined.Login
+    val Help: ImageVector = Icons.Outlined.HelpOutline
 }

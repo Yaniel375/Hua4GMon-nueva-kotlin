@@ -136,7 +136,7 @@ data class Snapshot(
             if (cellId == null && earfcn == null && (nci != null || nrArfcn != null)) {
                 return CellKey(nrArfcn, nrPci, nci, nr = true)
             }
-            return CellKey(earfcn, pci, cellId)
+            return CellKey(earfcn, pci, cellId?.toLong())
         }
 
     val hasNr: Boolean
@@ -236,7 +236,7 @@ data class NetModeSettings(
     val complete: Boolean
         get() = parseHexMask(lteBand) != null &&
             parseHexMask(networkBand) != null &&
-            networkMode.all { it.isAscii() } &&
+            networkMode.all { it.code in 0..127 } &&
             networkMode.all { it.isDigit() } &&
             networkMode.isNotEmpty()
 

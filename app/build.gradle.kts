@@ -53,6 +53,10 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    // Tema XML de la ventana: themes.xml usa Theme.Material3.DayNight.NoActionBar,
+    // que viene de la librería Material Components (no de Compose material3).
+    // Versión fijada: 1.12.0.
+    implementation("com.google.android.material:material:1.12.0")
     // Única familia de iconos de la app (Material Icons de Compose).
     implementation(libs.androidx.compose.material.icons.extended)
     // Cliente HTTP para la lógica del router (Fase 1).

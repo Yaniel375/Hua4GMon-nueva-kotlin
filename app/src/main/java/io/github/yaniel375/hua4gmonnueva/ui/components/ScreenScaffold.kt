@@ -27,11 +27,13 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ScreenBottomPadding
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceL
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceScreenMargin
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 
 /**
- * Título de pantalla (28 sp, blanco, negrita).
+ * Título de pantalla (24 sp, blanco, negrita).
  */
 @Composable
 fun ScreenTitle(
@@ -116,12 +118,12 @@ fun ScreenScaffold(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    start = SpaceS,
-                    end = SpaceS,
-                    top = SpaceS,
+                    start = SpaceScreenMargin,
+                    end = SpaceScreenMargin,
+                    top = SpaceL,
                     bottom = ScreenBottomPadding
                 ),
-            verticalArrangement = Arrangement.spacedBy(SpaceS, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(SpaceCardGap, Alignment.CenterVertically)
         ) {
             header()
             if (isDemo) {

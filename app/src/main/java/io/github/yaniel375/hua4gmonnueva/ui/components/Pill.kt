@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -54,6 +55,7 @@ fun Pill(
     height: Dp = PillHeight,
     fontSize: TextUnit = FontChip,
     textColor: Color? = null,
+    fontFamily: FontFamily = Inter,
     modifier: Modifier = Modifier
 ) {
     val (fill, border, color) = when {
@@ -81,7 +83,7 @@ fun Pill(
         Text(
             text = text,
             color = textColor ?: color,
-            fontFamily = Inter,
+            fontFamily = fontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = fontSize,
             maxLines = 1

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hua4GMon-nueva</string>
+    <string name="tab_home">Inicio</string>
+    <string name="tab_signal">Señal</string>
+    <string name="tab_info">Información</string>
+    <string name="tab_network">Red</string>
+    <string name="tab_menu">Menú</string>
+    <string name="home_title">Hua4GMon</string>
+    <string name="home_subtitle">Monitor LTE / 5G</string>
+    <string name="connect">Conectar</string>
+    <string name="back">Atrás</string>
+    <string name="placeholder_phase">Fase 0 — esta pantalla se construye en la Fase 2</string>
+</resources>

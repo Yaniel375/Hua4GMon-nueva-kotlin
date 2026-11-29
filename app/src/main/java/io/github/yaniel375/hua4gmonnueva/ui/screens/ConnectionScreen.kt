@@ -113,9 +113,12 @@ fun ConnectionScreen(
         status is ConnectionStatus.Reconnecting
 
     // Al conectar (real o DEMO) se espera a Connected para entrar.
+    // `status` es una propiedad delegada y el smart cast no aplica
+    // sobre ella: se copia a una variable local antes del when.
     LaunchedEffect(status, awaitingConnection) {
         if (!awaitingConnection) return@LaunchedEffect
-        when (status) {
+        val currentStatus = status
+        when (currentStatus) {
             ConnectionStatus.Connected -> {
                 awaitingConnection = false
                 if (!pendingDemo) {
@@ -131,7 +134,7 @@ fun ConnectionScreen(
             is ConnectionStatus.Fatal -> {
                 awaitingConnection = false
                 pendingDemo = false
-                errorText = humanizeError(status.error)
+                errorText = humanizeError(currentStatus.error)
             }
             else -> {}
         }

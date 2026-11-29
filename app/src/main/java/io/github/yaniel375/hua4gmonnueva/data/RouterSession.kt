@@ -123,7 +123,7 @@ suspend fun huaweiClientFactory(
             throw RouterApiException(108006, "Usuario o contraseña incorrectos.")
         }
     } catch (e: Exception) {
-        session.close()
+        runCatching { session.close() }
         throw e
     }
     return HuaweiRouterClient(session)

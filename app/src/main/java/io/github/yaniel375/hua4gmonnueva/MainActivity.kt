@@ -78,9 +78,16 @@ class MainActivity : ComponentActivity() {
         isDemo = false
         // Pantalla encendida mientras se usa la app (Fase 2 de la auditoría).
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Repositorio en espera (sin conectar): Conexión necesita un
-        // ViewModel, pero no se arranca DEMO hasta que se elija.
-        currentViewModel = swapRepository(RouterRepositoryProvider.createDemo())
+        // Un solo ViewModel para toda la vida de la actividad: las
+        // pantallas observan siempre el mismo. El NavHost recuerda
+        // el primer grafo y un ViewModel nuevo nunca les llegaba,
+        // así que Conectar no navegaba nunca a Inicio.
+        currentViewModel = ViewModelProvider(
+            this,
+            RouterViewModelFactory(
+                RouterRepository(RouterRepositoryProvider.createDemoSession())
+            )
+        ).get(RouterViewModel::class.java)
         enableEdgeToEdge()
         setContent {
             Hua4GMonTheme {
@@ -97,14 +104,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         currentViewModel?.resumePolling()
-    }
-
-    /** Cambia el repositorio (real o DEMO) y devuelve su ViewModel. */
-    private fun swapRepository(repo: RouterRepository): RouterViewModel {
-        // Clave única por repositorio: no se destruye el ViewModel
-        // que la pantalla está usando (eso cerraba la app al conectar).
-        return ViewModelProvider(this, RouterViewModelFactory(repo))
-            .get("repo-${System.nanoTime()}", RouterViewModel::class.java)
     }
 
     /**
@@ -132,6 +131,8 @@ class MainActivity : ComponentActivity() {
         val file = File(filesDir, "crash.log")
         if (!file.exists()) return
         val trace = runCatching { file.readText() }.getOrNull() ?: return
+        // Borrarlo al leerlo: si no, el diálogo saldría en cada arranque.
+        file.delete()
         AlertDialog.Builder(this)
             .setTitle("La app se cerró: error guardado")
             .setMessage(trace)
@@ -151,19 +152,25 @@ class MainActivity : ComponentActivity() {
     /** Conectar al router real con host y contraseña. */
     fun connectReal(host: String, username: String, password: String, remember: Boolean) {
         settings.saveCredentials(host, username, password, remember)
-        currentViewModel = swapRepository(
-            RouterRepositoryProvider.createReal(this, host, password)
-        )
         isDemo = false
         settings.saveDemoMode(false)
+        try {
+            val session = RouterRepositoryProvider.createRealSession(this, host, password)
+            currentViewModel?.swapDataSource(session)
+        } catch (e: Exception) {
+            // No se pudo ni construir la sesión: se muestra el
+            // error en Conexión en vez de cerrar la app.
+            currentViewModel?.setFatal(e)
+            return
+        }
         currentViewModel?.connect()
     }
 
     /** Usar el modo DEMO (datos simulados, sin router). */
     fun connectDemo() {
-        currentViewModel = swapRepository(RouterRepositoryProvider.createDemo())
         isDemo = true
         settings.saveDemoMode(true)
+        currentViewModel?.swapDataSource(RouterRepositoryProvider.createDemoSession())
         currentViewModel?.connect()
     }
 

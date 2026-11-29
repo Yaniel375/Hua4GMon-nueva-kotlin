@@ -25,6 +25,6 @@ enum class NavDestination(
 
     companion object {
         fun fromRoute(route: String?): NavDestination =
-            entries.firstOrNull { it.route == route } ?: Home
+            entries.firstOrNull { it.route == route } ?: Connection
     }
 }

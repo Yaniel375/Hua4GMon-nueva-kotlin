@@ -49,12 +49,12 @@ sealed interface ConnectionStatus {
 }
 
 class RouterRepository(
-    private val dataSource: RouterDataSource,
+    private var dataSource: RouterDataSource,
     private val pollIntervalSeconds: () -> Double = { PollIntervalSeconds },
     private val autoReconnect: Boolean = true,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     /** Solo en DEMO: ángulo actual del simulador. */
-    val demoAngleHint: (() -> String)? = null
+    var demoAngleHint: (() -> String)? = null
 ) {
     private val _snapshot = MutableStateFlow<Snapshot?>(null)
     val snapshot: StateFlow<Snapshot?> = _snapshot.asStateFlow()
@@ -92,6 +92,31 @@ class RouterRepository(
         job = null
     }
 
+    /**
+     * Cambia la fuente de datos (real o DEMO) sin cambiar de
+     * ViewModel: las pantallas observan siempre el mismo
+     * ViewModel, porque el NavHost recuerda el primer grafo y
+     * un ViewModel nuevo nunca les llegaba (Conectar no
+     * navegaba nunca a Inicio). El historial de señal se
+     * conserva y se va renovando con los datos nuevos.
+     */
+    fun swapDataSource(
+        newDataSource: RouterDataSource,
+        newDemoAngleHint: (() -> String)? = null
+    ) {
+        stop()
+        dataSource = newDataSource
+        demoAngleHint = newDemoAngleHint
+        _snapshot.value = null
+        _deviceInfo.value = null
+        _status.value = ConnectionStatus.Idle
+    }
+
+    /** Marca un error fatal sin conectar (p. ej. no se pudo construir la sesión). */
+    fun setFatal(error: Throwable) {
+        _status.value = ConnectionStatus.Fatal(error)
+    }
+
     fun pausePolling() {
         paused.value = true
     }
@@ -118,7 +143,7 @@ class RouterRepository(
                     break
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     if (attempt == 2 || !autoReconnect ||
                         classifyError(e) != ErrorKind.NETWORK
                     ) {
@@ -158,7 +183,7 @@ class RouterRepository(
                 raw = dataSource.fetch()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 val kind = classifyError(e)
                 if (kind == ErrorKind.LOGIN_FATAL || !autoReconnect) {
                     return e
@@ -173,7 +198,7 @@ class RouterRepository(
                         _deviceInfo.value = info
                     } catch (e2: CancellationException) {
                         throw e2
-                    } catch (e2: Exception) {
+                    } catch (e2: Throwable) {
                         if (classifyError(e2) == ErrorKind.LOGIN_FATAL) {
                             return e2
                         }
@@ -203,7 +228,8 @@ class RouterRepository(
                     }
                 }
                 _snapshot.value = snap
-            } catch (_: Exception) {
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
                 // La construcción del snapshot falló: tick saltado.
             }
             val interval = maxOf(MinPollIntervalSeconds, pollIntervalSeconds())
@@ -269,6 +295,18 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     fun connect() = repository.start()
     fun disconnect() = repository.stop()
+
+    /** Cambia la fuente de datos sin cambiar de ViewModel (ver RouterRepository.swapDataSource). */
+    fun swapDataSource(dataSource: RouterDataSource, demoAngleHint: (() -> String)? = null) =
+        repository.swapDataSource(dataSource, demoAngleHint)
+
+    /** Marca un error fatal sin conectar. */
+    fun setFatal(error: Throwable) = repository.setFatal(error)
+
+    override fun onCleared() {
+        repository.stop()
+        super.onCleared()
+    }
     fun pausePolling() = repository.pausePolling()
     fun resumePolling() = repository.resumePolling()
     fun setSurveyEnabled(enabled: Boolean) = repository.setSurveyEnabled(enabled)
@@ -309,30 +347,28 @@ class RouterViewModelFactory(
     }
 }
 
-/** Construye el repositorio real o el DEMO. */
+/** Construye la sesión real o la DEMO (la fuente de datos del repositorio). */
 object RouterRepositoryProvider {
     /** Sesión real contra el router (con amarre a su Wi-Fi si aplica). */
-    fun createReal(context: Context, ip: String, password: String): RouterRepository {
+    fun createRealSession(context: Context, ip: String, password: String): RouterSession {
         val appContext = context.applicationContext
         val binder = RouterSocketBinder(appContext)
         val persistence = SharedPreferencesDataOffPersistence(appContext)
-        val session = RouterSession(
+        return RouterSession(
             ip = ip,
             password = password,
             socketFactory = binder.socketFactory(ip),
             dataOffPersistence = persistence
         )
-        return RouterRepository(session)
     }
 
     /** Sesión DEMO (mismo flujo, sin router). */
-    fun createDemo(): RouterRepository {
+    fun createDemoSession(): RouterSession {
         val modem = DemoModem()
-        val session = RouterSession(
+        return RouterSession(
             ip = "192.168.8.1",
             password = "",
             factory = demoClientFactory(modem)
         )
-        return RouterRepository(session, demoAngleHint = { demoAngleHint(modem) })
     }
 }

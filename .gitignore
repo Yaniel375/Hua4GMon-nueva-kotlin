@@ -1,0 +1,13 @@
+# Gradle / Android
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+# Archivos generados por la build
+app/build/
+captures/
+# Las fuentes Inter son binarias y no se suben al repo:
+# las genera el workflow en CI (Generate Inter static fonts).
+app/src/main/res/font/*.ttf

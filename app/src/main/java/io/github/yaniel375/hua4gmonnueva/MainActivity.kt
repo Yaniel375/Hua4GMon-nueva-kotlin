@@ -60,12 +60,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = AppSettings(this)
-        isDemo = settings.demoMode
+        // Sin sesión al arrancar: primero sale Conexión para elegir
+        // el router real o el modo DEMO; nada entra solo en DEMO.
+        isDemo = false
         // Pantalla encendida mientras se usa la app (Fase 2 de la auditoría).
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // DEMO por defecto para probar sin router (Fase 2).
+        // Repositorio en espera (sin conectar): Conexión necesita un
+        // ViewModel, pero no se arranca DEMO hasta que se elija.
         currentViewModel = swapRepository(RouterRepositoryProvider.createDemo())
-        currentViewModel?.connect()
         enableEdgeToEdge()
         setContent {
             Hua4GMonTheme {
@@ -145,8 +147,9 @@ fun Hua4GMonApp(activity: MainActivity) {
         navController.popBackStack()
     }
 
-    val startDestination = NavDestination.fromRoute(activity.settings.lastScreen)
-        .let { if (it == NavDestination.Connection) NavDestination.Home else it }
+    // Al arrancar siempre sale Conexión (inicio de sesión): nunca
+    // se entra directo en DEMO ni en la última pantalla.
+    val startDestination = NavDestination.Connection
 
     Box(
         modifier = Modifier

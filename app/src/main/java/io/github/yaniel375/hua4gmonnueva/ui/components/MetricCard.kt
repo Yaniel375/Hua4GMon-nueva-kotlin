@@ -44,6 +44,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import kotlin.math.roundToInt
 
 /**
  * Barra de progreso fina (2×2 de Señal, ancho de banda de Inicio).

@@ -3,42 +3,104 @@ package io.github.yaniel375.hua4gmonnueva.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Tokens de color del diseño «negro cristalino».
- * Traducidos de ui/theme.py de la app Python. Aquí no hay alias
- * duplicados (GREEN = MINT) ni dos ámbares: cada color tiene un
- * solo nombre y un solo valor.
+ * Tokens de color del diseño «negro cristalino» (Fase 2, Etapa 1).
+ * Referencia: DISENO-Vista-interactiva-Hua4GMon-nueva.md (v32).
+ * Esmeralda es el único color de selección; el cian es solo detalle
+ * de señal y gráficos. Sin lavanda, sin rosa y sin lima.
  */
 val Black = Color(0xFF000000)
-val Mint = Color(0xFF34F5A5)
-val MintDark = Color(0xFF1FBF86)
-val Lavender = Color(0xFFB9A7FF)
-val PinkLavender = Color(0xFFE8BFE8)
 val White = Color(0xFFFFFFFF)
+
+/** Esmeralda: único color de selección de toda la app. */
+val Emerald = Color(0xFF34F5A5)
+
+/** Alias histórico de Emerald; usar Emerald en el código nuevo. */
+@Deprecated("Usar Emerald", ReplaceWith("Emerald"))
+val Mint = Emerald
+
+/** Esmeralda oscuro (extremo oscuro de degradados esmeralda). */
+val EmeraldDark = Color(0xFF1FBF86)
+
+@Deprecated("Usar EmeraldDark", ReplaceWith("EmeraldDark"))
+val MintDark = EmeraldDark
+
+/** Cian: solo detalle de señal y gráficos, nunca selección. */
+val Cyan = Color(0xFF22D3EE)
 
 /** Único color de texto secundario en toda la app. */
 val SecondaryText = Color(0xFF99A0A5)
 
+/** Texto terciario: blanco al 45 %. */
+val TertiaryText = Color(0x73FFFFFF)
+
 val Amber = Color(0xFFFFB020)
-val Red = Color(0xFFE04F4F)
+
+/** Peligro / calidad mala. */
+val Red = Color(0xFFFF6B6B)
+
+/** Texto sobre fondo de peligro. */
+val DangerText = Color(0xFFFFD7D7)
+
+/**
+ * Lavanda y rosa: eliminados del tema en Fase 2 (referencia v32).
+ * Se conservan como constantes deprecadas porque CrystalButton,
+ * Pill, SectionHeader, HomeScreen y SignalScreen todavía las usan;
+ * la Etapa 2 retira esos usos y entonces se borran.
+ */
+@Deprecated("Eliminado del tema en Fase 2: no usar en código nuevo")
+val Lavender = Color(0xFFB9A7FF)
+
+@Deprecated("Eliminado del tema en Fase 2: no usar en código nuevo")
+val PinkLavender = Color(0xFFE8BFE8)
 
 /** Calidad de señal (el núcleo decide el nivel; la UI solo asigna el color). */
-val QualityExcellent = Mint
-val QualityGood = Color(0xFFD4F26B)
+val QualityExcellent = Emerald
+val QualityGood = Cyan
 val QualityFair = Color(0xFFFFB86B)
-val QualityBad = Color(0xFFFF6B6B)
+val QualityBad = Red
 
-/** Cristal: degradado blanco 9 % → 3,5 %, borde blanco 15 %. */
+/**
+ * Cristal: degradado gris de 3 paradas (referencia v32 §2 y §5)
+ * con leve tinte radial esmeralda en la esquina superior.
+ */
+val GlassTop = Color(0xB8171D21) // rgba(23, 29, 33, .72)
+val GlassMid = Color(0x8C0A0D10) // rgba(10, 13, 16, .55)
+val GlassBottom = Color(0x9E0F1317) // rgba(15, 19, 23, .62)
+val GlassBorder = Color(0x2ECDD6E3) // rgba(205, 214, 227, .18)
+val GlassTopShine = Color(0x3DE8EEF6) // rgba(232, 238, 246, .24)
+val GlassShadow = Color(0x80000000) // negro .50
+val GlassEmeraldTint = Color(0x0D34F5A5) // esmeralda .05
+
+/**
+ * Alfas del cristal blanco anterior: sustituidos en Fase 2 por los
+ * tokens GlassTop/GlassMid/GlassBottom/GlassBorder/GlassTopShine.
+ * Se conservan deprecados porque CrystalCard, PillBottomBar, Pill y
+ * CrystalTextField todavía los usan; la Etapa 2 los migra al
+ * degradado gris y entonces se borran.
+ */
+@Deprecated("Sustituido en Fase 2 por GlassTop/GlassMid/GlassBottom")
 val GlassTopAlpha = 0.09f
+
+@Deprecated("Sustituido en Fase 2 por GlassTop/GlassMid/GlassBottom")
 val GlassBottomAlpha = 0.035f
+
+@Deprecated("Sustituido en Fase 2 por GlassBorder")
 val GlassBorderAlpha = 0.15f
+
+@Deprecated("Sustituido en Fase 2 por GlassTopShine")
 val GlassShineAlpha = 0.17f
 
 /** Acentos translúcidos (botón activo, chip activo). */
 val MintGlassAlpha = 0.30f
 val MintBorderAlpha = 0.50f
 val MintActiveAlpha = 0.24f
+
+@Deprecated("Lavanda eliminada del tema en Fase 2")
 val LavenderGlassAlpha = 0.30f
+
+@Deprecated("Lavanda eliminada del tema en Fase 2")
 val LavenderBorderAlpha = 0.50f
+
 val AmberGlassAlpha = 0.14f
 val AmberBorderAlpha = 0.45f
 

@@ -5,7 +5,11 @@ import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
 import io.github.yaniel375.hua4gmonnueva.data.Snapshot
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityBad
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityExcellent
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityFair
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityGood
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import java.util.Locale
@@ -70,20 +74,31 @@ fun fmtVal(value: Any?): String {
     return if (s.isEmpty()) "—" else s
 }
 
-/** Color de calidad del núcleo («gray» o «#rrggbb») → Color. */
+/**
+ * Color de calidad del núcleo («gray» o «#rrggbb») → Color.
+ * El núcleo (data/Constants.kt, SignalAnalysis.kt, Whitelist.kt)
+ * sigue emitiendo los hex históricos #00b894/#2ecc71/#fdcb6e/#d63031
+ * (no se toca data/): se traducen aquí a los tokens de calidad del
+ * tema (Fase 2). Cualquier otro hex se interpreta tal cual.
+ */
 fun qualityColor(value: String): Color {
-    val key = value.trim().lowercase(Locale.US)
-    if (key == "gray") return SecondaryText
-    return try {
-        val h = key.removePrefix("#")
-        val full = if (h.length == 3) h.map { "$it$it" }.joinToString("") else h
-        Color(
-            red = full.substring(0, 2).toInt(16) / 255f,
-            green = full.substring(2, 4).toInt(16) / 255f,
-            blue = full.substring(4, 6).toInt(16) / 255f
-        )
-    } catch (_: Exception) {
-        SecondaryText
+    return when (val key = value.trim().lowercase(Locale.US)) {
+        "gray" -> SecondaryText
+        "#00b894" -> QualityExcellent
+        "#2ecc71" -> QualityGood
+        "#fdcb6e" -> QualityFair
+        "#d63031" -> QualityBad
+        else -> try {
+            val h = key.removePrefix("#")
+            val full = if (h.length == 3) h.map { "$it$it" }.joinToString("") else h
+            Color(
+                red = full.substring(0, 2).toInt(16) / 255f,
+                green = full.substring(2, 4).toInt(16) / 255f,
+                blue = full.substring(4, 6).toInt(16) / 255f
+            )
+        } catch (_: Exception) {
+            SecondaryText
+        }
     }
 }
 
@@ -91,7 +106,7 @@ fun qualityColor(value: String): Color {
 fun connectionStatusText(status: ConnectionStatus): Pair<String, Color> = when (status) {
     ConnectionStatus.Idle -> "Sin conexión" to SecondaryText
     ConnectionStatus.Connecting -> "Conectando…" to Amber
-    ConnectionStatus.Connected -> "Conectado" to Mint
+    ConnectionStatus.Connected -> "Conectado" to Emerald
     is ConnectionStatus.Reconnecting -> "Reconectando…" to Amber
     is ConnectionStatus.Fatal -> "Error: ${humanizeError(status.error)}" to Red
 }

@@ -8,18 +8,27 @@ import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.R
 
 /**
- * Inter, la única familia tipográfica de la app. Los 4 pesos se
- * copiaron de assets/fonts/ de la app Python (todos se usan).
+ * Inter, la familia tipográfica de la interfaz (pesos 400–800).
+ * JetBrains Mono solo para valores técnicos (EARFCN, frecuencias,
+ * detalles de banda). Las 3 fuentes nuevas (inter_extrabold,
+ * jetbrains_mono_regular, jetbrains_mono_semibold) las genera el
+ * workflow de CI; no están versionadas en el repo.
  */
 val Inter = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
     Font(R.font.inter_medium, FontWeight.Medium),
     Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold)
+    Font(R.font.inter_bold, FontWeight.Bold),
+    Font(R.font.inter_extrabold, FontWeight.ExtraBold)
+)
+
+val JetBrainsMono = FontFamily(
+    Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
+    Font(R.font.jetbrains_mono_semibold, FontWeight.SemiBold)
 )
 
 /** Tamaños del pliego (sp). */
-val FontTitle = 28.sp
+val FontTitle = 24.sp
 val FontHero = 48.sp
 val FontValue = 30.sp
 val FontUnit = 14.sp
@@ -28,6 +37,8 @@ val FontBody = 14.sp
 val FontChip = 13.sp
 val FontSubtitle = 13.sp
 val FontStatus = 13.sp
+val FontSectionTitle = 15.sp
+val FontHeaderSubtitle = 13.5.sp
 
 /** Tamaños que en la app Python estaban escritos a mano por pantalla. */
 val FontField = 16.sp

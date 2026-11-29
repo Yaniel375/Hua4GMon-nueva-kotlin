@@ -1,27 +1,43 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FieldShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontField
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorderAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 
-/** El ÚNICO campo de texto de la app (Conexión y Celda). */
+/**
+ * El ÚNICO campo de texto de la app (Conexión y Celda). Radio 16 dp,
+ * alto 48 dp, icono principal opcional de 20 dp en esmeralda; al
+ * enfocar, borde esmeralda 55 % + anillo de foco de 3 dp esmeralda 18 %.
+ */
 @Composable
 fun CrystalTextField(
     value: String,
@@ -30,36 +46,68 @@ fun CrystalTextField(
     password: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     trailingIcon: @Composable (() -> Unit)? = null,
+    leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier.height(ButtonHeight),
-        placeholder = {
-            Text(
-                text = hint,
-                color = SecondaryText,
-                fontFamily = Inter,
-                fontSize = FontField
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .then(
+                if (focused) {
+                    // Anillo de foco de la referencia (0 0 0 3px esmeralda 18 %).
+                    Modifier.border(3.dp, Emerald.copy(alpha = 0.18f), FieldShape)
+                } else {
+                    Modifier
+                }
             )
-        },
-        singleLine = true,
-        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        trailingIcon = trailingIcon,
-        textStyle = TextStyle(fontFamily = Inter, fontSize = FontField, color = White),
-        shape = FieldShape,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = Mint,
-            unfocusedBorderColor = Color.White.copy(alpha = GlassBorderAlpha),
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            cursorColor = Mint,
-            focusedTextColor = White,
-            unfocusedTextColor = White,
-            focusedPlaceholderColor = SecondaryText,
-            unfocusedPlaceholderColor = SecondaryText
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ButtonHeight),
+            placeholder = {
+                Text(
+                    text = hint,
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = FontField
+                )
+            },
+            singleLine = true,
+            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            leadingIcon = if (leadingIcon != null) {
+                {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = null,
+                        // TODO(Fase 2, Etapa 1): token de icono de campo (20 dp).
+                        modifier = Modifier.size(20.dp),
+                        tint = Emerald
+                    )
+                }
+            } else {
+                null
+            },
+            trailingIcon = trailingIcon,
+            textStyle = TextStyle(fontFamily = Inter, fontSize = FontField, color = White),
+            shape = FieldShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                // Borde al enfocar: esmeralda 55 %; sin enfocar, el borde
+                // de cristal rgba(205,214,227,.16).
+                focusedBorderColor = Emerald.copy(alpha = 0.55f),
+                unfocusedBorderColor = GlassBorder.copy(alpha = 0.16f),
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
+                cursorColor = Emerald,
+                focusedTextColor = White,
+                unfocusedTextColor = White,
+                focusedPlaceholderColor = SecondaryText,
+                unfocusedPlaceholderColor = SecondaryText
+            )
         )
-    )
+    }
 }

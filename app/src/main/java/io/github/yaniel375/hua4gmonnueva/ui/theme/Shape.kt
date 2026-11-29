@@ -6,13 +6,13 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * Radios del diseño: un solo radio para todas las tarjetas (32 dp)
- * y uno para los campos de texto (16 dp). Botones y chips son
- * píldora (radio = alto / 2).
+ * Radios del diseño (Fase 2, Etapa 1): 24 dp para todas las
+ * tarjetas y 16 dp para los campos de texto y tarjetas interiores.
+ * Botones y chips son píldora (radio = alto / 2).
  */
-val CardRadius = 32.dp
-val HeroRadius = 32.dp
-val SectionRadius = 32.dp
+val CardRadius = 24.dp
+val HeroRadius = 24.dp
+val SectionRadius = 24.dp
 val FieldRadius = 16.dp
 val PopupRadius = 24.dp
 

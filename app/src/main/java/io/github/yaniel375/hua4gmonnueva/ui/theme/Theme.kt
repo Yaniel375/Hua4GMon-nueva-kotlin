@@ -7,10 +7,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 
+/**
+ * Esquema oscuro Material 3 (Fase 2, Etapa 1): sin modo claro.
+ * Esmeralda es el único color de selección (primary); el cian es
+ * solo detalle de señal y gráficos (secondary).
+ */
 private val Hua4GMonColors = darkColorScheme(
-    primary = Mint,
+    primary = Emerald,
     onPrimary = Black,
-    secondary = Lavender,
+    secondary = Cyan,
     onSecondary = Black,
     tertiary = Amber,
     background = Black,
@@ -25,7 +30,7 @@ private val Hua4GMonColors = darkColorScheme(
 
 private val Hua4GMonTypography = Typography(
     headlineLarge = TextStyle(
-        fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = FontHero
+        fontFamily = Inter, fontWeight = FontWeight.ExtraBold, fontSize = FontHero
     ),
     headlineMedium = TextStyle(
         fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = FontTitle
@@ -36,11 +41,20 @@ private val Hua4GMonTypography = Typography(
     titleMedium = TextStyle(
         fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = FontBody
     ),
+    titleSmall = TextStyle(
+        fontFamily = Inter, fontWeight = FontWeight.Bold, fontSize = FontSectionTitle
+    ),
     bodyLarge = TextStyle(
         fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = FontBody
     ),
     bodyMedium = TextStyle(
         fontFamily = Inter, fontWeight = FontWeight.Normal, fontSize = FontBody
+    ),
+    bodySmall = TextStyle(
+        fontFamily = Inter,
+        fontWeight = FontWeight.Medium,
+        fontSize = FontHeaderSubtitle,
+        color = SecondaryText
     ),
     labelLarge = TextStyle(
         fontFamily = Inter,

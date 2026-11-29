@@ -19,14 +19,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.AmberBorderAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.AmberGlassAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassTop
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorderAlpha
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassTopAlpha
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Lavender
-import io.github.yaniel375.hua4gmonnueva.ui.theme.LavenderBorderAlpha
-import io.github.yaniel375.hua4gmonnueva.ui.theme.LavenderGlassAlpha
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MintBorderAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MintGlassAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillHeight
@@ -37,6 +34,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 /**
  * Acento de una píldora. La ÚNICA píldora de la app: chips de estado,
  * pastillas de tecnología, contador de bandas, «Conectado»…
+ *
+ * `Lavender` está DEPRECADO: era lavanda y hoy es un alias del acento
+ * esmeralda (la referencia no tiene lavanda). Se elimina en la Etapa 2,
+ * cuando se rehagan las pantallas (Señal lo usa para la píldora de
+ * tecnología cuando hay NR; ahora pinta en esmeralda como el resto).
  */
 enum class PillAccent { None, Mint, Lavender, Amber }
 
@@ -56,15 +58,16 @@ fun Pill(
 ) {
     val (fill, border, color) = when {
         solid && accent == PillAccent.Mint ->
-            Triple(Mint, Mint.copy(alpha = MintBorderAlpha), Black)
+            Triple(Emerald, Emerald.copy(alpha = MintBorderAlpha), Black)
         accent == PillAccent.Mint ->
-            Triple(Mint.copy(alpha = MintGlassAlpha), Mint.copy(alpha = MintBorderAlpha), White)
+            Triple(Emerald.copy(alpha = MintGlassAlpha), Emerald.copy(alpha = MintBorderAlpha), White)
         accent == PillAccent.Lavender ->
-            Triple(Lavender.copy(alpha = LavenderGlassAlpha), Lavender.copy(alpha = LavenderBorderAlpha), White)
+            // Alias deprecado: Lavender pinta como Emerald (esmeralda).
+            Triple(Emerald.copy(alpha = MintGlassAlpha), Emerald.copy(alpha = MintBorderAlpha), White)
         accent == PillAccent.Amber ->
             Triple(Amber.copy(alpha = AmberGlassAlpha), Amber.copy(alpha = AmberBorderAlpha), White)
         else ->
-            Triple(Color.White.copy(alpha = GlassTopAlpha), Color.White.copy(alpha = GlassBorderAlpha), White)
+            Triple(GlassTop, GlassBorder, White)
     }
     Box(
         modifier = modifier

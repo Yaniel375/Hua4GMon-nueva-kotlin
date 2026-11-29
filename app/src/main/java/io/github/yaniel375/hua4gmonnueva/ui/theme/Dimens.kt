@@ -4,8 +4,15 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Espaciados y alturas (dp): una sola escala para toda la app.
- * En la app Python estos valores estaban escritos a mano en cada
- * pantalla; aquí son tokens y nadie escribe dp() literales.
+ * Referencia: DISENO-Vista-interactiva-Hua4GMon-nueva.md (v32),
+ * escala 1:1 en dp, sin zoom.
+ *
+ * Ojo: SpaceS (16 dp) NO es el margen lateral: CrystalCard y
+ * CellScreen lo usan como relleno de tarjeta (16 dp) y
+ * ScreenScaffold lo usa además como separación entre bloques. El
+ * margen lateral es SpaceScreenMargin (20 dp) y la separación entre
+ * tarjetas es SpaceCardGap (12 dp); la Etapa 2 los cablea en
+ * ScreenScaffold y en las pantallas.
  */
 val SpaceXXS = 4.dp
 val SpaceXS = 8.dp
@@ -13,17 +20,27 @@ val SpaceS = 16.dp
 val SpaceM = 20.dp
 val SpaceL = 24.dp
 
+/** Margen lateral de todas las pantallas (20 dp). */
+val SpaceScreenMargin = 20.dp
+
+/** Separación entre tarjetas y entre elementos apilados (12 dp). */
+val SpaceCardGap = 12.dp
+
+/** Relleno de tarjeta (16 dp) y de tarjeta compacta/interior (12 dp). */
+val CardPadding = 16.dp
+val CardPaddingCompact = 12.dp
+
 /** Alturas de botón (dp). */
 val ButtonHeight = 48.dp
 val ButtonHeightLarge = 52.dp
-val MenuRowHeight = 72.dp
+val MenuRowHeight = 84.dp
 
-/** Barra inferior flotante en píldora: 68 dp de alto, a 18 dp del borde. */
+/** Barra inferior flotante en píldora: 68 dp de alto, a 22 dp del borde. */
 val BottomBarHeight = 68.dp
-val BottomBarOffset = 18.dp
+val BottomBarOffset = 22.dp
 
 /** Padding inferior del contenido para librar la barra flotante. */
-val ScreenBottomPadding = 110.dp
+val ScreenBottomPadding = 136.dp
 
 /** Desenfoque del cristal (dp), igual que en la app Python. */
 val BlurRadius = 28.dp
@@ -33,19 +50,29 @@ val IconSize = 24.dp
 val HeroIconSize = 32.dp
 val BorderWidth = 1.dp
 
+/** Baldosa de icono: 36 dp con glifo de 19 dp. */
+val IconTileSize = 36.dp
+val IconTileIconSize = 19.dp
+
 /** Ancho fijo de la etiqueta en las filas «etiqueta: valor». */
 val KvLabelWidth = 132.dp
 
 /** Anillo de salud de Señal. */
 val HealthRingSize = 104.dp
 
-/** Interruptor estilo iOS. */
-val ToggleWidth = 51.dp
-val ToggleHeight = 31.dp
-val ToggleKnobSize = 27.dp
+/** Interruptor estilo iOS: 52×32 dp, pomo 24 dp, inset 3 dp. */
+val ToggleWidth = 52.dp
+val ToggleHeight = 32.dp
+val ToggleKnobSize = 24.dp
+
+/** Variante pequeña (filas de banda): 42×24 dp, pomo 18 dp, inset 2 dp. */
+val ToggleSmallWidth = 42.dp
+val ToggleSmallHeight = 24.dp
+val ToggleSmallKnobSize = 18.dp
+val ToggleSmallKnobInset = 2.dp
 
 /** Fila de banda estilo Apple. */
-val BandRowHeight = 64.dp
+val BandRowHeight = 46.dp
 
 /** Mini-tarjeta de métrica de Señal. */
 val MetricCardHeight = 124.dp
@@ -65,10 +92,10 @@ val FindButtonWidth = 96.dp
 val GlowSize = 440.dp
 val GlowTopOffset = (-430).dp
 
-/** Pastilla DEMO. */
-val DemoPillHeight = 28.dp
+/** Pastilla DEMO (banner ámbar): mínimo 44 dp de alto, punto 9 dp. */
+val DemoPillHeight = 44.dp
 val DemoPillRadius = 14.dp
-val DemoDotSize = 8.dp
+val DemoDotSize = 9.dp
 
 /** Píldoras y filas. */
 val PillPadding = 12.dp
@@ -88,4 +115,4 @@ val GraphLineWidth = 2.dp
 
 /** Altura por defecto de las píldoras e inset del interruptor. */
 val PillHeight = 32.dp
-val ToggleKnobInset = 2.dp
+val ToggleKnobInset = 3.dp

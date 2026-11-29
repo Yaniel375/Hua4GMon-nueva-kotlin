@@ -57,8 +57,11 @@ val IconTileIconSize = 19.dp
 /** Ancho fijo de la etiqueta en las filas «etiqueta: valor». */
 val KvLabelWidth = 132.dp
 
-/** Anillo de salud de Señal. */
+/** Anillo de salud de Señal (etapa anterior, 104 dp). */
 val HealthRingSize = 104.dp
+
+/** Instrumento de salud de Señal (vista v32, SVG 140×140). */
+val HealthGaugeSize = 140.dp
 
 /** Interruptor estilo iOS: 52×32 dp, pomo 24 dp, inset 3 dp. */
 val ToggleWidth = 52.dp

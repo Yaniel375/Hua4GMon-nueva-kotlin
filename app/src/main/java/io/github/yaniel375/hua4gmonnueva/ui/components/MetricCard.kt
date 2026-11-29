@@ -1,6 +1,7 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -27,11 +30,14 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarHeightSmall
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontUnit
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontValue
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
@@ -66,14 +72,62 @@ fun ProgressBar(
     }
 }
 
+/** Degradado de las barras de métricas de Señal (vista v32). */
+val MetricBarGradient: List<Color> =
+    listOf(Color(0xFF0FA47A), Emerald, Cyan)
+
+/** Color de un degradado lineal en la posición 0..1. */
+private fun sampleGradient(stops: List<Color>, fraction: Float): Color {
+    if (stops.isEmpty()) return Color.Transparent
+    if (stops.size == 1) return stops.first()
+    val f = fraction.coerceIn(0f, 1f) * (stops.size - 1)
+    val i = minOf(f.toInt(), stops.size - 2)
+    return lerp(stops[i], stops[i + 1], f - i)
+}
+
+/**
+ * Barra segmentada con degradado (vista v32, `.bar.seg`): 10 tramos
+ * de 5 dp con 2 dp de separación; los tramos llenos muestrean el
+ * degradado, los vacíos quedan en el color de pista.
+ */
+@Composable
+private fun SegmentedGradientBar(
+    fraction: Float,
+    gradient: List<Color>,
+    modifier: Modifier = Modifier
+) {
+    val segments = 10
+    val filled = (fraction.coerceIn(0f, 1f) * segments).roundToInt()
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        repeat(segments) { index ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(5.dp)
+                    .clip(PillShape)
+                    .background(
+                        if (index < filled) sampleGradient(gradient, (index + 0.5f) / segments)
+                        else Color.White.copy(alpha = RingTrackAlpha)
+                    )
+            )
+        }
+    }
+}
+
 /**
  * Contenido de una tarjeta de métrica: etiqueta en mayúsculas con
  * espaciado de letra, valor grande, unidad, estado y barra.
  * Es la ÚNICA tarjeta de métrica de la app (Señal e Inicio).
  *
  * La variante compacta (`compact = true`, con `icon`) es la de las
- * tarjetas de intensidad de Señal del MD §3: etiqueta 11 sp, valor
- * 21 sp, unidad y estado 11 sp, barra 5 dp, icono 22 dp en esmeralda.
+ * tarjetas de intensidad de Señal de la vista viva v32: etiqueta
+ * 11 sp, valor 21 sp en JetBrains Mono, unidad y calidad 11,5 sp,
+ * barra segmentada de 5 dp, baldosa de icono 22 dp con glifo de
+ * 13 dp. Relleno 12 dp y radio 24 dp, como el código del artefacto
+ * (el MD §3 decía 9×10 y radio 20; manda la vista viva).
  */
 @Composable
 fun MetricContent(
@@ -88,26 +142,34 @@ fun MetricContent(
     barColor: Color = SecondaryText,
     compact: Boolean = false,
     icon: ImageVector? = null,
+    iconTint: Color = Emerald,
+    barGradient: List<Color>? = null,
     modifier: Modifier = Modifier
 ) {
-    // TODO(Fase 2, Etapa 1): unificar los tamaños compactos (11 sp,
-    // barra 5 dp, icono 22 dp) con tokens cuando el tema los defina.
     val labelSize = if (compact) 11.sp else FontLabel
-    val smallSize = if (compact) 11.sp else FontUnit
-    val barHeight = if (compact) 5.dp else BarHeightSmall
+    val smallSize = if (compact) 11.5.sp else FontUnit
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(SpaceXXS)
     ) {
         if (icon != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                    tint = Emerald
-                )
-                Spacer(Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(iconTint.copy(alpha = 0.08f))
+                        .border(BorderWidth, iconTint.copy(alpha = 0.24f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = iconTint
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
                 Text(
                     text = title.uppercase(),
                     color = SecondaryText,
@@ -131,7 +193,7 @@ fun MetricContent(
             Text(
                 text = value,
                 color = valueColor,
-                fontFamily = Inter,
+                fontFamily = if (compact) JetBrainsMono else Inter,
                 fontWeight = FontWeight.Bold,
                 fontSize = valueFontSize
             )
@@ -154,7 +216,14 @@ fun MetricContent(
             )
         }
         if (barFraction != null) {
-            ProgressBar(fraction = barFraction, color = barColor, height = barHeight)
+            if (compact) {
+                SegmentedGradientBar(
+                    fraction = barFraction,
+                    gradient = barGradient ?: MetricBarGradient
+                )
+            } else {
+                ProgressBar(fraction = barFraction, color = barColor)
+            }
         }
     }
 }
@@ -162,13 +231,10 @@ fun MetricContent(
 /**
  * Tarjeta de cristal con una métrica (grid 2×2 de Señal).
  *
- * La variante compacta (`compact = true`) aplica los valores del MD §3
- * para las tarjetas de intensidad de Señal: relleno vertical 9 /
- * horizontal 10 dp, radio 20 dp, icono 22 dp, valor 21 sp, barra 5 dp.
- *
- * Discrepancia MD vs Fase 1 §1.7: el chat anunciaba relleno 9×10, radio
- * 20 y cuadrícula a 8, pero el código del artefacto tiene relleno 12,
- * radio 24 y cuadrícula a 12. Manda el MD: se aplican 9×10 y radio 20.
+ * La variante compacta (`compact = true`) aplica los valores de la
+ * vista viva v32 para las tarjetas de intensidad de Señal: relleno
+ * 12 dp, radio 24 dp, baldosa de icono 22 dp, valor 21 sp en mono,
+ * barra segmentada de 5 dp y cuadrícula a 12 dp.
  *
  * Los valores por defecto (no compactos) no cambian: las pantallas
  * actuales los usan y se rehacen en la Etapa 2.
@@ -185,19 +251,20 @@ fun MetricCard(
     barColor: Color = SecondaryText,
     compact: Boolean = false,
     icon: ImageVector? = null,
+    iconTint: Color = Emerald,
+    barGradient: List<Color>? = null,
     modifier: Modifier = Modifier
 ) {
     if (compact) {
         CrystalCard(
             modifier = modifier,
-            radius = 20.dp,
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp)
+            radius = 24.dp,
+            contentPadding = PaddingValues(12.dp)
         ) {
             MetricContent(
                 title = title,
                 value = value,
                 unit = unit,
-                // TODO(Fase 2, Etapa 1): token de valor compacto (21 sp).
                 valueFontSize = 21.sp,
                 valueColor = valueColor,
                 status = status,
@@ -205,7 +272,9 @@ fun MetricCard(
                 barFraction = barFraction,
                 barColor = barColor,
                 compact = true,
-                icon = icon
+                icon = icon,
+                iconTint = iconTint,
+                barGradient = barGradient
             )
         }
     } else {

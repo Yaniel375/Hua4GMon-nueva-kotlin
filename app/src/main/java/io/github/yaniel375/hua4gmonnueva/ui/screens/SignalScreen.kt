@@ -1,7 +1,8 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,432 +12,571 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
-import io.github.yaniel375.hua4gmonnueva.data.GestureViewport
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
-import io.github.yaniel375.hua4gmonnueva.data.advice
-import io.github.yaniel375.hua4gmonnueva.data.calculateOverallHealth
-import io.github.yaniel375.hua4gmonnueva.data.comparisonParam
-import io.github.yaniel375.hua4gmonnueva.data.evaluateSignal
-import io.github.yaniel375.hua4gmonnueva.data.mimoStatus
-import io.github.yaniel375.hua4gmonnueva.data.uplinkStatus
-import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
-import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
-import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
-import io.github.yaniel375.hua4gmonnueva.ui.components.KvRow
+import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.MetricCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
 import io.github.yaniel375.hua4gmonnueva.ui.components.PillAccent
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
-import io.github.yaniel375.hua4gmonnueva.ui.components.SectionHeader
-import io.github.yaniel375.hua4gmonnueva.ui.fmtG
+import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
-import io.github.yaniel375.hua4gmonnueva.ui.qualityColor
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.ratLabelEs
-import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBandValue
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
-import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHealthPct
-import io.github.yaniel375.hua4gmonnueva.ui.theme.FontTitle
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GraphHeight
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GraphLineWidth
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
-import io.github.yaniel375.hua4gmonnueva.ui.theme.HealthRingSize
-import io.github.yaniel375.hua4gmonnueva.ui.theme.HealthRingStroke
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSubtitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HealthGaugeSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Lavender
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
-import io.github.yaniel375.hua4gmonnueva.ui.theme.RingHaloAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
+import io.github.yaniel375.hua4gmonnueva.ui.theme.PillHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityBad
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityExcellent
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityFair
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityGood
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceM
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
-import io.github.yaniel375.hua4gmonnueva.ui.theme.TechPillHeight
-import io.github.yaniel375.hua4gmonnueva.ui.theme.TechPillWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
- * Señal (ui/signal.py): anillo de salud, cuadrícula 2×2
- * (SINR/RSRP/RSRQ/RSSI), banda, CA, celda, gráfico y Desconectar.
+ * Señal (vista viva v32, `#scr-senal`): cabecera con el operador y el
+ * PLMN + píldora de tecnología, aviso DEMO, tarjeta de salud con el
+ * instrumento de 140 px, cuadrícula 2×2 compacta (SINR/RSRP/RSRQ/
+ * RSSI), Mejores celdas y Velocidades (solo Descarga y Subida).
+ *
+ * Sin Banda, agregación de portadoras, Celda, gráfico de señal ni
+ * Desconectar: la vista viva no los tiene (el MD §10 mencionaba el
+ * gráfico y Desconectar y quedó corregido). Desconectar vive en Menú.
+ *
+ * Los datos son los de la sesión viva del router; nada se inventa
+ * (sin dato → «—»). La fórmula de salud, los umbrales, las palabras
+ * de calidad y las fórmulas de las barras son los de la vista (capa
+ * de presentación de esta pantalla); el núcleo (data/) no se toca.
  */
+
+/** Salud 5–99 de la vista: media de SINR/RSRP/RSRQ normalizados × 1,065. */
+private fun healthOfView(sinr: Double?, rsrp: Double?, rsrq: Double?): Int? {
+    if (sinr == null || rsrp == null || rsrq == null) return null
+    fun norm(value: Double, low: Double, span: Double): Double =
+        ((value - low) / span).coerceIn(0.0, 1.0) * 100.0
+    val avg = (norm(sinr, -8.0, 30.0) + norm(rsrp, -115.0, 38.0) + norm(rsrq, -17.0, 11.0)) / 3.0
+    return (avg * 1.065).roundToInt().coerceIn(5, 99)
+}
+
+/** (palabra, color) de salud de la vista: ≥90 Excelente, ≥70 Buena, ≥45 Regular, resto Mala. */
+private fun healthWord(health: Int?): Pair<String, Color> = when {
+    health == null -> "Sin datos" to SecondaryText
+    health >= 90 -> "Excelente" to QualityExcellent
+    health >= 70 -> "Buena" to QualityGood
+    health >= 45 -> "Regular" to QualityFair
+    else -> "Mala" to QualityBad
+}
+
+/** Línea de apoyo de la tarjeta de salud, según la salud y la tecnología viva. */
+private fun healthLine(health: Int?, ratLabel: String): String = when {
+    health == null -> "Sin datos"
+    health >= 90 -> "Conexión estable en $ratLabel"
+    health >= 70 -> "Conexión estable, con margen justo"
+    health >= 45 -> "Señal inestable: revisa la antena"
+    else -> "Señal muy débil en $ratLabel"
+}
+
+/** (palabra, color) de calidad de una métrica, con los umbrales de la vista. */
+private fun metricQuality(param: String, value: Double?): Pair<String, Color> {
+    if (value == null || !value.isFinite()) return "Sin datos" to SecondaryText
+    return when (param) {
+        "sinr" -> when {
+            value >= 20 -> "Excelente" to QualityExcellent
+            value >= 13 -> "Buena" to QualityGood
+            value >= 0 -> "Regular" to QualityFair
+            else -> "Mala" to QualityBad
+        }
+        "rsrp" -> when {
+            value >= -80 -> "Excelente" to QualityExcellent
+            value >= -90 -> "Buena" to QualityGood
+            value >= -100 -> "Regular" to QualityFair
+            else -> "Mala" to QualityBad
+        }
+        "rsrq" -> when {
+            value >= -10 -> "Excelente" to QualityExcellent
+            value >= -15 -> "Buena" to QualityGood
+            value >= -20 -> "Regular" to QualityFair
+            else -> "Mala" to QualityBad
+        }
+        "rssi" -> when {
+            value >= -65 -> "Fuerte" to QualityExcellent
+            value >= -75 -> "Buena" to QualityGood
+            value >= -85 -> "Regular" to QualityFair
+            else -> "Débil" to QualityBad
+        }
+        else -> "Sin datos" to SecondaryText
+    }
+}
+
+/** Fracción 0,04–1 de la barra de una métrica, con la fórmula de la vista. */
+private fun metricBarFraction(param: String, value: Double?): Float {
+    if (value == null || !value.isFinite()) return 0f
+    return when (param) {
+        "sinr" -> (value + 10.0) / 40.0
+        "rsrp" -> (value + 120.0) / 50.0
+        "rsrq" -> (value + 20.0) / 17.0
+        "rssi" -> (value + 90.0) / 40.0
+        else -> 0.0
+    }.toFloat().coerceIn(0.04f, 1f)
+}
+
+/** Degradado de la barra de RSRP según su clase de calidad (vista v32). */
+private fun rsrpBarGradient(word: String): List<Color> = when (word) {
+    "Excelente" -> listOf(EmeraldDark, Emerald)
+    "Buena" -> listOf(Color(0xFF0E9BB5), Cyan)
+    "Regular" -> listOf(Color(0xFFD98A3D), QualityFair)
+    else -> listOf(Color(0xFFD94F4F), QualityBad)
+}
+
+/** B/s → «42,6» (Mbps, como la vista; sin dato → «—»). */
+private fun fmtMbps(bytesPerSec: Int?): String {
+    if (bytesPerSec == null || bytesPerSec < 0) return "—"
+    return fmtNum(bytesPerSec * 8.0 / 1_000_000.0, 1)
+}
+
 @Composable
 fun SignalScreen(
     viewModel: RouterViewModel,
-    isDemo: Boolean,
-    onDisconnect: () -> Unit
+    isDemo: Boolean
 ) {
     val snap by viewModel.snapshot.collectAsState()
     val signalState = viewModel.signalState
-    var showDisconnect by remember { mutableStateOf(false) }
+    val topCells = signalState.topCells()
 
-    val (healthPct, healthText, healthColorHex) = snap?.let {
-        calculateOverallHealth(it.rsrp, it.sinr)
-    } ?: Triple(0, "Sin datos", "gray")
-    val healthColor = qualityColor(healthColorHex)
-    val tips = snap?.let {
-        advice(
-            it.rsrp, it.sinr, it.rsrq,
-            signalState.jitter(),
-            mimoStatus(it.cqi0, it.cqi1),
-            uplinkStatus(it.puschDbm)
-        )
-    } ?: emptyList()
-    val supportText = tips.firstOrNull() ?: if (snap == null) "Sin datos" else "Sin consejos por ahora"
-    val rat = snap?.let { ratLabelEs(it.rat) } ?: "—"
-    val caText = when (snap?.ca) {
-        true -> "Activa"
-        false -> "Inactiva"
-        null -> "Sin datos"
-    }
+    val health = healthOfView(snap?.sinr, snap?.rsrp, snap?.rsrq)
+    val (healthWordText, healthWordColor) = healthWord(health)
+    val ratLabel = snap?.let { ratLabelEs(it.rat) } ?: "—"
+    val healthSupport = healthLine(health, ratLabel)
+
+    val sinrQ = metricQuality("sinr", snap?.sinr)
+    val rsrpQ = metricQuality("rsrp", snap?.rsrp)
+    val rsrqQ = metricQuality("rsrq", snap?.rsrq)
+    val rssiQ = metricQuality("rssi", snap?.rssi)
 
     ScreenScaffold(
         isDemo = isDemo,
-        glowColor = Mint,
+        glowColor = Emerald,
         glowAlpha = GlowAlpha,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ScreenTitle(text = "Señal", modifier = Modifier.weight(1f))
+                Column(modifier = Modifier.weight(1f)) {
+                    ScreenTitle(text = fmtVal(snap?.operator))
+                    Text(
+                        text = "PLMN ${fmtVal(snap?.plmn)}",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = FontHeaderSubtitle
+                    )
+                }
                 Pill(
-                    text = rat,
-                    accent = if (snap?.hasNr == true) PillAccent.Lavender else PillAccent.Mint,
-                    modifier = Modifier.size(TechPillWidth, TechPillHeight)
+                    text = ratLabel,
+                    accent = PillAccent.Mint,
+                    solid = true,
+                    height = 40.dp,
+                    fontSize = 14.sp
                 )
             }
         }
     ) {
-        // Tarjeta de salud con anillo.
+        // Tarjeta de salud con el instrumento.
         CrystalCard(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HealthRing(percent = healthPct, color = healthColor)
-                Column(modifier = Modifier.padding(start = SpaceXS)) {
+                HealthGauge(percent = health, word = healthWordText, color = healthWordColor)
+                Column(modifier = Modifier.padding(start = SpaceM)) {
+                    FieldLabel(text = "Salud de señal")
                     Text(
-                        text = healthText,
-                        color = healthColor,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = FontTitle
-                    )
-                    Text(
-                        text = supportText,
+                        text = healthSupport,
                         color = SecondaryText,
                         fontFamily = Inter,
-                        fontSize = FontBody
+                        fontSize = FontBody,
+                        modifier = Modifier.padding(top = 6.dp)
                     )
                 }
             }
         }
         // Cuadrícula 2×2.
-        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
             MetricCard(
                 title = "SINR",
                 value = fmtNum(snap?.sinr),
                 unit = "dB",
-                valueColor = snap?.sinr?.let { qualityColor(evaluateSignal("sinr", it).second) } ?: White,
-                status = snap?.sinr?.let { evaluateSignal("sinr", it).first },
-                statusColor = snap?.sinr?.let { qualityColor(evaluateSignal("sinr", it).second) } ?: SecondaryText,
-                barFraction = snap?.sinr?.let { evaluateSignal("sinr", it).third / 100f },
-                barColor = snap?.sinr?.let { qualityColor(evaluateSignal("sinr", it).second) } ?: SecondaryText,
+                status = sinrQ.first,
+                statusColor = sinrQ.second,
+                barFraction = metricBarFraction("sinr", snap?.sinr),
+                compact = true,
+                icon = AppIcons.Signal,
                 modifier = Modifier.weight(1f)
             )
             MetricCard(
                 title = "RSRP",
                 value = fmtNum(snap?.rsrp),
                 unit = "dBm",
-                valueColor = snap?.rsrp?.let { qualityColor(evaluateSignal("rsrp", it).second) } ?: White,
-                status = snap?.rsrp?.let { evaluateSignal("rsrp", it).first },
-                statusColor = snap?.rsrp?.let { qualityColor(evaluateSignal("rsrp", it).second) } ?: SecondaryText,
-                barFraction = snap?.rsrp?.let { evaluateSignal("rsrp", it).third / 100f },
-                barColor = snap?.rsrp?.let { qualityColor(evaluateSignal("rsrp", it).second) } ?: SecondaryText,
+                status = rsrpQ.first,
+                statusColor = rsrpQ.second,
+                barFraction = metricBarFraction("rsrp", snap?.rsrp),
+                compact = true,
+                icon = AppIcons.Target,
+                barGradient = rsrpBarGradient(rsrpQ.first),
                 modifier = Modifier.weight(1f)
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
             MetricCard(
                 title = "RSRQ",
                 value = fmtNum(snap?.rsrq, 1),
                 unit = "dB",
-                valueColor = snap?.rsrq?.let { qualityColor(evaluateSignal("rsrq", it).second) } ?: White,
-                status = snap?.rsrq?.let { evaluateSignal("rsrq", it).first },
-                statusColor = snap?.rsrq?.let { qualityColor(evaluateSignal("rsrq", it).second) } ?: SecondaryText,
-                barFraction = snap?.rsrq?.let { evaluateSignal("rsrq", it).third / 100f },
-                barColor = snap?.rsrq?.let { qualityColor(evaluateSignal("rsrq", it).second) } ?: SecondaryText,
+                status = rsrqQ.first,
+                statusColor = rsrqQ.second,
+                barFraction = metricBarFraction("rsrq", snap?.rsrq),
+                compact = true,
+                icon = AppIcons.Waves,
+                iconTint = Cyan,
                 modifier = Modifier.weight(1f)
             )
             MetricCard(
                 title = "RSSI",
                 value = fmtNum(snap?.rssi),
                 unit = "dBm",
-                valueColor = snap?.rssi?.let { qualityColor(evaluateSignal("rssi", it).second) } ?: White,
-                status = snap?.rssi?.let { evaluateSignal("rssi", it).first },
-                statusColor = snap?.rssi?.let { qualityColor(evaluateSignal("rssi", it).second) } ?: SecondaryText,
-                barFraction = snap?.rssi?.let { evaluateSignal("rssi", it).third / 100f },
-                barColor = snap?.rssi?.let { qualityColor(evaluateSignal("rssi", it).second) } ?: SecondaryText,
+                status = rssiQ.first,
+                statusColor = rssiQ.second,
+                barFraction = metricBarFraction("rssi", snap?.rssi),
+                compact = true,
+                icon = AppIcons.CellTower,
                 modifier = Modifier.weight(1f)
             )
         }
-        // Banda.
-        SectionHeader("Banda")
+        // Mejores celdas (desde Información).
         CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                Text(
-                    text = fmtVal(snap?.bandLabel),
-                    color = White,
-                    fontFamily = Inter,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = FontBandValue
-                )
-                Text(
-                    text = snap?.let {
-                        if (it.lteCarriers.isNotEmpty()) {
-                            it.lteCarriers.joinToString(" + ") { c -> "B${c.band} · EARFCN ${c.earfcn} · ${fmtG(c.bandwidth)} MHz" }
-                        } else {
-                            "EARFCN ${it.earfcn ?: "—"} · ${it.dlBandwidth.ifEmpty { "—" }}"
-                        }
-                    } ?: "—",
-                    color = SecondaryText,
-                    fontFamily = Inter,
-                    fontSize = FontBody
-                )
-            }
-        }
-        // Agregación de portadoras.
-        SectionHeader("Agregación de portadoras")
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                Text(
-                    text = caText,
-                    color = if (snap?.ca == true) Mint else SecondaryText,
-                    fontFamily = Inter,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = FontBody
-                )
-                Text(
-                    text = snap?.bandsCompact?.ifEmpty { "Sin portadoras" } ?: "—",
-                    color = SecondaryText,
-                    fontFamily = Inter,
-                    fontSize = FontBody
-                )
-            }
-        }
-        // Celda.
-        SectionHeader("Celda")
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                KvRow("eNb", fmtVal(snap?.enodeb))
-                KvRow("CI", fmtVal(snap?.cellId))
-                KvRow("PCI", fmtVal(snap?.pci))
-                KvRow("EARFCN", fmtVal(snap?.earfcn))
-                KvRow("TAC", fmtVal(snap?.tac))
-            }
-        }
-        // Gráfico de señal.
-        SectionHeader("Gráfico de señal")
-        SignalGraph(viewModel = viewModel)
-        // Desconectar.
-        CrystalButton(
-            text = "Desconectar",
-            onClick = { showDisconnect = true },
-            style = ButtonStyle.Danger,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-    if (showDisconnect) {
-        ConfirmDialog(
-            title = "Desconectar",
-            message = "¿Desconectar del router y volver a la pantalla de conexión?",
-            confirmText = "Desconectar",
-            onConfirm = {
-                showDisconnect = false
-                onDisconnect()
-            },
-            onDismiss = { showDisconnect = false }
-        )
-    }
-}
-
-/** Anillo de salud: pista gris, arco de color y % en el centro. */
-@Composable
-private fun HealthRing(percent: Int, color: Color) {
-    Box(
-        modifier = Modifier.size(HealthRingSize),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = HealthRingStroke.toPx()
-            drawArc(
-                color = Color.White.copy(alpha = RingTrackAlpha),
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
-            if (percent > 0) {
-                drawArc(
-                    color = color.copy(alpha = RingHaloAlpha),
-                    startAngle = -90f,
-                    sweepAngle = 360f * percent / 100f,
-                    useCenter = false,
-                    style = Stroke(width = stroke * 1.6f, cap = StrokeCap.Round)
-                )
-                drawArc(
-                    color = color,
-                    startAngle = -90f,
-                    sweepAngle = 360f * percent / 100f,
-                    useCenter = false,
-                    style = Stroke(width = stroke, cap = StrokeCap.Round)
-                )
-            }
-        }
-        Text(
-            text = "$percent%",
-            color = White,
-            fontFamily = Inter,
-            fontWeight = FontWeight.Bold,
-            fontSize = FontHealthPct
-        )
-    }
-}
-
-/** Gráfico de señal con selector de parámetro y zoom. */
-@Composable
-private fun SignalGraph(viewModel: RouterViewModel) {
-    val snap by viewModel.snapshot.collectAsState()
-    val signalState = viewModel.signalState
-    var param by remember { mutableStateOf("sinr") }
-    var graphTick by remember { mutableStateOf(0) }
-    val viewport = remember { GestureViewport() }
-
-    LaunchedEffect(snap, param) {
-        val values = signalState.historyOf(param)
-        val times = signalState.historyTimesOf(param)
-        val compParam = comparisonParam(param)
-        val compValues = if (compParam.isNotEmpty()) signalState.historyOf(compParam) else emptyList()
-        val compTimes = if (compParam.isNotEmpty()) signalState.historyTimesOf(compParam) else emptyList()
-        viewport.update(values, times, param, values.maxOrNull(), compValues, compTimes)
-    }
-
-    val params = listOf("sinr", "rsrp", "rsrq", "rssi")
-    CrystalCard(modifier = Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                for (p in params) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable { param = p }
-                    ) {
-                        Pill(
-                            text = p.uppercase(),
-                            accent = if (p == param) PillAccent.Mint else PillAccent.None,
-                            solid = p == param,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-            // El gráfico: líneas LTE (menta) y NR (lavanda) si hay comparación.
-            // graphTick fuerza el redibujado al hacer zoom o restablecer.
-            val (ymin, ymax) = viewport.yRange()
-            key(graphTick) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(GraphHeight)
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        for (f in listOf(0.25f, 0.5f, 0.75f)) {
-                            drawLine(
-                                color = Color.White.copy(alpha = GridLineAlpha),
-                                start = Offset(0f, size.height * f),
-                                end = Offset(size.width, size.height * f),
-                                strokeWidth = 1f
-                            )
-                        }
-                        fun drawSeries(segments: List<List<Double>>, color: Color) {
-                            for (seg in segments) {
-                                drawLine(
-                                    color = color,
-                                    start = Offset(
-                                        (seg[0] * size.width).toFloat(),
-                                        ((1 - seg[1]) * size.height).toFloat()
-                                    ),
-                                    end = Offset(
-                                        (seg[2] * size.width).toFloat(),
-                                        ((1 - seg[3]) * size.height).toFloat()
-                                    ),
-                                    strokeWidth = GraphLineWidth.toPx(),
-                                    cap = StrokeCap.Round
+            Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+                CardHeader(icon = AppIcons.Signal, title = "Mejores celdas")
+                if (topCells.isEmpty()) {
+                    Text(
+                        text = "Sin datos todavía",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontBody
+                    )
+                } else {
+                    Column {
+                        topCells.forEachIndexed { index, cell ->
+                            if (index > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(Color.White.copy(alpha = 0.07f))
+                                )
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(vertical = 10.dp)
+                            ) {
+                                Pill(
+                                    text = fmtVal(cell.bandLabel),
+                                    accent = PillAccent.Mint,
+                                    solid = cell.isCurrent(snap),
+                                    height = PillHeight
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = SpaceXS)
+                                ) {
+                                    Text(
+                                        text = "eNb ${fmtVal(cell.enodeb)} : ${fmtVal(cell.sector)}",
+                                        color = White,
+                                        fontFamily = Inter,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.5.sp
+                                    )
+                                    Text(
+                                        text = "PCI ${fmtVal(cell.key.pci)} · EARFCN ${fmtVal(cell.key.earfcn)}",
+                                        color = SecondaryText,
+                                        fontFamily = Inter,
+                                        fontSize = FontSubtitle
+                                    )
+                                }
+                                val cellRsrpQ = metricQuality("rsrp", cell.bestRsrp)
+                                Text(
+                                    text = "${fmtNum(cell.bestRsrp)} dBm",
+                                    color = cellRsrpQ.second,
+                                    fontFamily = JetBrainsMono,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = FontBody
                                 )
                             }
                         }
-                        drawSeries(viewport.segments(false), Mint)
-                        if (viewport.hasComparison) {
-                            drawSeries(viewport.segments(true), Lavender)
-                        }
                     }
+                }
+            }
+        }
+        // Velocidades (desde Información; solo Descarga y Subida).
+        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+                CardHeader(icon = AppIcons.Speed, title = "Velocidades")
+                Row(horizontalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+                    SpeedBox(label = "Descarga", bytesPerSec = snap?.dlRate, modifier = Modifier.weight(1f))
+                    SpeedBox(label = "Subida", bytesPerSec = snap?.ulRate, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Cabecera interior de tarjeta (vista v32): baldosa de icono de
+ * 36 dp + título de 15 sp en negrita.
+ */
+@Composable
+private fun CardHeader(
+    icon: ImageVector,
+    title: String
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(IconTileSize)
+                .clip(RoundedCornerShape(11.dp))
+                .glassSurface(RoundedCornerShape(11.dp))
+                .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(IconTileIconSize),
+                tint = Emerald
+            )
+        }
+        Text(
+            text = title,
+            color = White,
+            fontFamily = Inter,
+            fontWeight = FontWeight.Bold,
+            fontSize = FontSectionTitle,
+            modifier = Modifier.padding(start = SpaceXS)
+        )
+    }
+}
+
+/** Caja interior de Velocidades: etiqueta + valor en Mbps. */
+@Composable
+private fun SpeedBox(
+    label: String,
+    bytesPerSec: Int?,
+    modifier: Modifier = Modifier
+) {
+    CrystalCard(
+        modifier = modifier,
+        compact = true
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(SpaceXXS)
+        ) {
+            Text(
+                text = label.uppercase(),
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontWeight = FontWeight.Medium,
+                fontSize = FontLabel,
+                letterSpacing = LabelTracking
+            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = fmtMbps(bytesPerSec),
+                    color = White,
+                    fontFamily = JetBrainsMono,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 22.sp
+                )
+                if (bytesPerSec != null && bytesPerSec >= 0) {
                     Text(
-                        text = fmtG(ymax),
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = SpaceXS),
+                        text = " Mbps",
                         color = SecondaryText,
                         fontFamily = Inter,
-                        fontSize = FontBody
-                    )
-                    Text(
-                        text = fmtG(ymin),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(start = SpaceXS),
-                        color = SecondaryText,
-                        fontFamily = Inter,
-                        fontSize = FontBody
+                        fontSize = FontLabel,
+                        modifier = Modifier.padding(bottom = 3.dp)
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                CrystalButton(
-                    text = "−",
-                    onClick = {
-                        viewport.zoom("level", 0.5)
-                        graphTick++
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                CrystalButton(
-                    text = "+",
-                    onClick = {
-                        viewport.zoom("level", 2.0)
-                        graphTick++
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                CrystalButton(
-                    text = "Restablecer",
-                    onClick = {
-                        viewport.reset()
-                        graphTick++
-                    },
-                    modifier = Modifier.weight(1f)
+        }
+    }
+}
+
+/**
+ * Instrumento de salud de Señal (vista v32, SVG 140×140): escala
+ * graduada, aro metálico, arco segmentado esmeralda→cian y, en el
+ * centro, el porcentaje y la palabra de calidad.
+ */
+@Composable
+private fun HealthGauge(percent: Int?, word: String, color: Color) {
+    Box(
+        modifier = Modifier.size(HealthGaugeSize),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val d = size.minDimension
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val center = Offset(cx, cy)
+            // Escala graduada: 60 marcas menores y 12 mayores en r=65/70.
+            val tickR = d * 65f / 140f
+            for (i in 0 until 60) {
+                val major = i % 5 == 0
+                val angle = Math.toRadians((i * 6 - 90).toDouble())
+                val dir = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+                val half = (if (major) 4.5f else 2.5f).dp.toPx()
+                drawLine(
+                    color = Color.White.copy(alpha = if (major) 0.45f else 0.20f),
+                    start = center + dir * (tickR - half),
+                    end = center + dir * (tickR + half),
+                    strokeWidth = (if (major) 2.2f else 1.3f).dp.toPx(),
+                    cap = StrokeCap.Butt
                 )
             }
+            // Aro metálico (r=57,5) + filete interior (r=54,4).
+            val metal = Brush.sweepGradient(
+                listOf(
+                    Color(0xFF7D8798), Color(0xFFDDE5EF), Color(0xFF4A5462),
+                    Color(0xFFA7B2C2), Color(0xFF39424E), Color(0xFF7D8798)
+                ),
+                center = center
+            )
+            drawCircle(
+                brush = metal,
+                radius = d * 57.5f / 140f,
+                center = center,
+                style = Stroke(width = 5.dp.toPx())
+            )
+            drawCircle(
+                color = Color.Black.copy(alpha = 0.55f),
+                radius = d * 54.4f / 140f,
+                center = center,
+                style = Stroke(width = 1.dp.toPx())
+            )
+            // Pista (r=47,5).
+            val arcR = d * 47.5f / 140f
+            drawCircle(
+                color = Color.White.copy(alpha = RingTrackAlpha),
+                radius = arcR,
+                center = center,
+                style = Stroke(width = 9.dp.toPx())
+            )
+            if (percent != null && percent > 0) {
+                val sweep = 360f * percent / 100f
+                val arcBrush = Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to Color(0xFF12B981),
+                        0.55f to Emerald,
+                        1f to Cyan
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, size.height)
+                )
+                val arcStyle = Stroke(
+                    width = 9.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(10.6.dp.toPx(), 1.84.dp.toPx()), 0f
+                    )
+                )
+                // Halo suave detrás del arco.
+                drawArc(
+                    color = Emerald.copy(alpha = 0.35f),
+                    startAngle = -90f,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    style = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Round),
+                    size = Size(arcR * 2, arcR * 2),
+                    topLeft = Offset(cx - arcR, cy - arcR)
+                )
+                drawArc(
+                    brush = arcBrush,
+                    startAngle = -90f,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    style = arcStyle,
+                    size = Size(arcR * 2, arcR * 2),
+                    topLeft = Offset(cx - arcR, cy - arcR)
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = percent?.toString() ?: "—",
+                    color = White,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 31.sp
+                )
+                if (percent != null) {
+                    Text(
+                        text = "%",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(start = 2.dp, bottom = 4.dp)
+                    )
+                }
+            }
+            Text(
+                text = word.uppercase(),
+                color = color,
+                fontFamily = Inter,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 1.sp
+            )
         }
     }
 }

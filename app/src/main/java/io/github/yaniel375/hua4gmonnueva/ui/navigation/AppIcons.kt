@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
@@ -16,8 +17,10 @@ import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Waves
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -47,4 +50,8 @@ object AppIcons {
     val Copy: ImageVector = Icons.Outlined.ContentCopy
     val ShowPassword: ImageVector = Icons.Outlined.Visibility
     val HidePassword: ImageVector = Icons.Outlined.VisibilityOff
+    /** Diana (RSRP) y onda (RSRQ) de las tarjetas de Señal; velocímetro de Velocidades. */
+    val Target: ImageVector = Icons.Outlined.GpsFixed
+    val Waves: ImageVector = Icons.Outlined.Waves
+    val Speed: ImageVector = Icons.Outlined.Speed
 }

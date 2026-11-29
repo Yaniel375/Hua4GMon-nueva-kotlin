@@ -248,13 +248,7 @@ fun Hua4GMonApp(activity: MainActivity) {
                 composable(NavDestination.Signal.route) {
                     SignalScreen(
                         viewModel = viewModel,
-                        isDemo = activity.isDemo,
-                        onDisconnect = {
-                            activity.disconnect()
-                            navController.navigate(NavDestination.Connection.route) {
-                                popUpTo(NavDestination.Home.route) { inclusive = true }
-                            }
-                        }
+                        isDemo = activity.isDemo
                     )
                 }
                 composable(NavDestination.Info.route) {

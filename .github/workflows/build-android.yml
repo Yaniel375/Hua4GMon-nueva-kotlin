@@ -14,13 +14,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Las fuentes Inter NO están en el repo (la subida solo admite
-      # archivos UTF-8). Se generan aquí igual que en la app Python:
-      # fuente variable de Google Fonts instanciada en pesos estáticos
-      # con fonttools.
+      # Las fuentes Inter y JetBrains Mono NO están en el repo (la
+      # subida solo admite archivos UTF-8). Se generan aquí igual que
+      # en la app Python: fuente variable de Google Fonts instanciada
+      # en pesos estáticos con fonttools.
       - name: Generate Inter static fonts
         run: |
           pip install --quiet fonttools
+          mkdir -p app/src/main/res/font
           curl -sL -o /tmp/Inter-var.ttf \
             "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
           python -m fontTools.varLib.instancer /tmp/Inter-var.ttf wght=400 opsz=14 \
@@ -31,6 +32,14 @@ jobs:
             -o app/src/main/res/font/inter_semibold.ttf
           python -m fontTools.varLib.instancer /tmp/Inter-var.ttf wght=700 opsz=14 \
             -o app/src/main/res/font/inter_bold.ttf
+          python -m fontTools.varLib.instancer /tmp/Inter-var.ttf wght=800 opsz=14 \
+            -o app/src/main/res/font/inter_extrabold.ttf
+          curl -sL -o /tmp/JetBrainsMono-var.ttf \
+            "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf"
+          python -m fontTools.varLib.instancer /tmp/JetBrainsMono-var.ttf wght=400 \
+            -o app/src/main/res/font/jetbrains_mono_regular.ttf
+          python -m fontTools.varLib.instancer /tmp/JetBrainsMono-var.ttf wght=600 \
+            -o app/src/main/res/font/jetbrains_mono_semibold.ttf
           ls -la app/src/main/res/font/
 
       - name: Set up JDK 17

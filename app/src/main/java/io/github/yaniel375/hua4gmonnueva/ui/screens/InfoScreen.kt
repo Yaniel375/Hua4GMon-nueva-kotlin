@@ -1,45 +1,122 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.DeviceInfo
-import io.github.yaniel375.hua4gmonnueva.data.MimoLabels
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
-import io.github.yaniel375.hua4gmonnueva.data.UplinkLabels
-import io.github.yaniel375.hua4gmonnueva.data.mimoStatus
-import io.github.yaniel375.hua4gmonnueva.data.uplinkStatus
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.KvRow
+import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
+import io.github.yaniel375.hua4gmonnueva.ui.components.PillAccent
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
-import io.github.yaniel375.hua4gmonnueva.ui.components.SectionHeader
-import io.github.yaniel375.hua4gmonnueva.ui.fmtBytes
-import io.github.yaniel375.hua4gmonnueva.ui.fmtG
-import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
-import io.github.yaniel375.hua4gmonnueva.ui.fmtRate
-import io.github.yaniel375.hua4gmonnueva.ui.fmtSeconds
+import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.ratLabelEs
-import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 
 /**
- * Información (ui/info.py): estación, 5G NR, mejores celdas de la
- * sesión, SIM y dispositivo, velocidades, modulación/MIMO/RRC.
- * Sin datos → «—». «MHz», nunca «МГц».
+ * Información (vista viva v32, `#scr-info`): solo lectura, cabecera
+ * «Información» + «Estación, SIM y dispositivo» + píldora de
+ * tecnología, tarjeta Estación (7 filas) y tarjeta SIM y dispositivo
+ * (6 filas).
+ *
+ * No están 5G NR, Mejores celdas ni Velocidades (viven al final de
+ * Señal); tampoco hay botón de actualizar ni aviso DEMO en esta
+ * pantalla (el banner DEMO solo existe en Señal). El MD §11
+ * mencionaba filas de «frecuencia y banda» que no existen y quedó
+ * corregido.
+ *
+ * Los datos son los de la sesión viva del router; nada se inventa
+ * (sin dato → «—»). Roaming no lo entrega ninguna fuente del núcleo
+ * (tampoco la app Python): siempre «—» hasta que exista el dato.
+ * La modulación se formatea como en la app Python
+ * (core/parsers.py `format_modulation`): «256QAM (MCS 27)». La
+ * matriz MIMO del núcleo («2x2») se muestra con «×», como la vista.
+ * RRC «1» es conectado y «0» inactivo (la app Python mostraba el
+ * valor crudo). La píldora dice «LTE» como la vista (ratLabelEs
+ * diría «4G LTE»).
  */
+
+/** Modulación DL compacta, port de core/parsers.py `format_modulation`. */
+private fun formatModulation(raw: String?): String? {
+    if (raw.isNullOrBlank()) return null
+    val s = raw.trim()
+    val pairs = Regex("""(\d+)@(QPSK|\w*QAM)""", RegexOption.IGNORE_CASE).findAll(s).toList()
+    if (pairs.isNotEmpty()) {
+        val mcs = pairs.map { it.groupValues[1].toInt() }.toSortedSet()
+        val qam = pairs.map { it.groupValues[2].uppercase() }.distinct()
+        return "${qam.joinToString(" + ")} (MCS ${mcs.joinToString("/")})"
+    }
+    val codes = Regex(""":\s*(\d+)""").findAll(s).map { it.groupValues[1].toInt() }.toSortedSet()
+    if (codes.isNotEmpty()) return "MCS ${codes.joinToString("/")}"
+    val n = Regex("""\d+""").find(s)?.value?.toIntOrNull()
+    val mod = mcsToModulation(n)
+    if (mod != null && n != null) return "$mod (MCS $n)"
+    return null
+}
+
+/** Índice MCS → modulación, tabla 64QAM de bajada (3GPP TS 36.213). */
+private fun mcsToModulation(n: Int?): String? {
+    if (n == null || n < 0) return null
+    return when {
+        n <= 9 -> "QPSK"
+        n <= 16 -> "16QAM"
+        n <= 28 -> "64QAM"
+        else -> null
+    }
+}
+
+/** Estado RRC: «1» conectado, «0» inactivo; otro valor se muestra tal cual. */
+private fun rrcLabel(rrc: String?): String = when (rrc?.trim()) {
+    null, "" -> "—"
+    "1" -> "Conectado"
+    "0" -> "Inactivo"
+    else -> rrc.trim()
+}
+
+/** Etiqueta de la píldora de tecnología: la vista dice «LTE». */
+private fun techPillLabel(rat: String): String = when (rat) {
+    "lte" -> "LTE"
+    else -> ratLabelEs(rat)
+}
+
 @Composable
 fun InfoScreen(
     viewModel: RouterViewModel,
@@ -47,146 +124,135 @@ fun InfoScreen(
 ) {
     val snap by viewModel.snapshot.collectAsState()
     val infoMap by viewModel.deviceInfo.collectAsState()
-    val signalState = viewModel.signalState
     val device = infoMap?.let { DeviceInfo.fromMap(it) }
-    val topCells = signalState.topCells()
-    val mimo = snap?.let { mimoStatus(it.cqi0, it.cqi1) }
-    val uplink = snap?.let { uplinkStatus(it.puschDbm) }
+
+    val techLabel = snap?.let { techPillLabel(it.rat) } ?: "—"
+    val enbCid = if (snap?.enodeb != null && snap?.sector != null) {
+        "${snap?.enodeb} : ${snap?.sector}"
+    } else {
+        "—"
+    }
+    val mimo = snap?.mimoMatrix?.takeIf { it.isNotEmpty() }?.replace("x", "×") ?: "—"
+    val dlModulation = formatModulation(snap?.dlMcs) ?: fmtVal(snap?.dlMcs)
 
     ScreenScaffold(
         isDemo = isDemo,
+        showDemoPill = false,
         glowColor = Mint,
         glowAlpha = GlowAlpha,
-        header = { ScreenTitle(text = "Información") }
+        header = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    ScreenTitle(text = "Información")
+                    Text(
+                        text = "Estación, SIM y dispositivo",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = FontHeaderSubtitle
+                    )
+                }
+                Pill(
+                    text = techLabel,
+                    accent = PillAccent.Mint,
+                    solid = true,
+                    height = 40.dp,
+                    fontSize = 14.sp
+                )
+            }
+        }
     ) {
         // Estación.
-        SectionHeader("Estación")
         CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                KvRow("eNb", fmtVal(snap?.enodeb))
-                KvRow("CI", fmtVal(snap?.cellId))
-                KvRow("Sector", fmtVal(snap?.sector))
-                KvRow("TAC", fmtVal(snap?.tac))
-                KvRow("PCI", fmtVal(snap?.pci))
-                KvRow("EARFCN", fmtVal(snap?.earfcn))
-                KvRow("Frecuencia", snap?.freqMhz?.let { "${fmtG(it)} MHz" } ?: "—")
-                KvRow("PLMN", fmtVal(snap?.plmn))
-                KvRow("Operador", fmtVal(snap?.operator))
-                KvRow("Tecnología", snap?.let { ratLabelEs(it.rat) } ?: "—")
-                KvRow("Registro", fmtVal(snap?.networkMessage))
-            }
-        }
-        // 5G NR.
-        SectionHeader("5G NR")
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                if (snap?.hasNr == true) {
-                    KvRow("Banda NR", fmtVal(snap?.nrBandLabel))
-                    KvRow("Ancho NR", fmtVal(snap?.nrBandwidth))
-                    KvRow("RSRP NR", fmtNum(snap?.nrRsrp))
-                    KvRow("SINR NR", fmtNum(snap?.nrSinr))
-                    KvRow("RSRQ NR", fmtNum(snap?.nrRsrq, 1))
-                    KvRow("NR-ARFCN", fmtVal(snap?.nrArfcn))
-                    KvRow("PCI NR", fmtVal(snap?.nrPci))
-                    KvRow("NCI", fmtVal(snap?.nci))
-                } else {
-                    Text(
-                        text = "Sin datos de 5G",
-                        color = SecondaryText,
-                        fontFamily = Inter,
-                        fontSize = FontBody
+            Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+                CardHeader(icon = AppIcons.CellTower, title = "Estación")
+                InfoRows(
+                    listOf(
+                        Triple("Operador", fmtVal(snap?.operator), false),
+                        Triple("PLMN", fmtVal(snap?.plmn), true),
+                        Triple("eNb : CID", enbCid, true),
+                        Triple("CI", fmtVal(snap?.cellId), true),
+                        Triple("TAC", fmtVal(snap?.tac), true),
+                        Triple("PCI", fmtVal(snap?.pci), true),
+                        Triple("EARFCN", fmtVal(snap?.earfcn), true)
                     )
-                }
-            }
-        }
-        // Mejores celdas.
-        SectionHeader("Mejores celdas")
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                if (topCells.isEmpty()) {
-                    Text(
-                        text = "Sin datos todavía",
-                        color = SecondaryText,
-                        fontFamily = Inter,
-                        fontSize = FontBody
-                    )
-                } else {
-                    for (cell in topCells) {
-                        val key = cell.key
-                        val label = buildString {
-                            append(cell.operatorLabel)
-                            append(" · ")
-                            append(if (key.nr) "NR" else cell.bandLabel.ifEmpty { "—" })
-                            append(" · PCI ${key.pci ?: "—"}")
-                            if (key.identity != null) append(" · CI ${key.identity}")
-                        }
-                        Text(
-                            text = label,
-                            color = White,
-                            fontFamily = Inter,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = FontBody
-                        )
-                        Text(
-                            text = "SINR ${fmtNum(cell.bestSinr)} dB · RSRP ${fmtNum(cell.bestRsrp)} dBm · " +
-                                "${cell.samples} muestras" +
-                                if (cell.isCurrent(snap)) " · actual" else "",
-                            color = SecondaryText,
-                            fontFamily = Inter,
-                            fontSize = FontBody
-                        )
-                    }
-                }
+                )
             }
         }
         // SIM y dispositivo.
-        SectionHeader("SIM y dispositivo")
         CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                KvRow("Modelo", fmtVal(device?.deviceName))
-                KvRow("N.º de serie", fmtVal(device?.serialNumber))
-                KvRow("IMEI", fmtVal(device?.imei))
-                KvRow("IMSI (SIM)", fmtVal(device?.imsi))
-                KvRow("ICCID (SIM)", fmtVal(device?.iccid))
-                KvRow("N.º de teléfono", fmtVal(device?.msisdn))
-                KvRow("Firmware", fmtVal(device?.softwareVersion))
-                KvRow("Hardware", fmtVal(device?.hardwareVersion))
+            Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+                CardHeader(icon = AppIcons.SimCard, title = "SIM y dispositivo")
+                InfoRows(
+                    listOf(
+                        Triple("IMSI", fmtVal(device?.imsi), true),
+                        Triple("Número", fmtVal(device?.msisdn), true),
+                        Triple("Roaming", "—", false),
+                        Triple("Modulación DL", dlModulation, false),
+                        Triple("MIMO", mimo, false),
+                        Triple("Estado RRC", rrcLabel(snap?.rrc), false)
+                    )
+                )
             }
         }
-        // Velocidades.
-        SectionHeader("Velocidades")
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                KvRow("Bajada", fmtRate(snap?.dlRate))
-                KvRow("Subida", fmtRate(snap?.ulRate))
-                KvRow("Total bajada", fmtBytes(snap?.totalDl))
-                KvRow("Total subida", fmtBytes(snap?.totalUl))
-                KvRow("Mes bajada", fmtBytes(snap?.monthDl))
-                KvRow("Mes subida", fmtBytes(snap?.monthUl))
-                KvRow("Tiempo conectado", fmtSeconds(snap?.connectTime))
-            }
+    }
+}
+
+/**
+ * Cabecera interior de tarjeta (vista v32): baldosa de icono de
+ * 36 dp + título de 15 sp en negrita. Igual que en Señal.
+ */
+@Composable
+private fun CardHeader(
+    icon: ImageVector,
+    title: String
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(IconTileSize)
+                .clip(RoundedCornerShape(11.dp))
+                .glassSurface(RoundedCornerShape(11.dp))
+                .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(IconTileIconSize),
+                tint = Emerald
+            )
         }
-        // Modulación y MIMO.
-        SectionHeader("Modulación y MIMO")
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                KvRow("MCS bajada", fmtVal(snap?.dlMcs))
-                KvRow("MCS subida", fmtVal(snap?.ulMcs))
-                KvRow("CQI0", fmtVal(snap?.cqi0))
-                KvRow("CQI1", fmtVal(snap?.cqi1))
-                KvRow("Modo transmisión", fmtVal(snap?.transmode))
-                KvRow(
-                    "MIMO",
-                    mimo?.let { MimoLabels[it] ?: it } ?: "—"
+        Text(
+            text = title,
+            color = White,
+            fontFamily = Inter,
+            fontWeight = FontWeight.Bold,
+            fontSize = FontSectionTitle,
+            modifier = Modifier.padding(start = SpaceXS)
+        )
+    }
+}
+
+/** Filas clave-valor con divisor blanco al 7 % entre filas (vista v32). */
+@Composable
+private fun InfoRows(rows: List<Triple<String, String, Boolean>>) {
+    Column {
+        rows.forEachIndexed { index, (label, value, mono) ->
+            if (index > 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Color.White.copy(alpha = 0.07f))
                 )
-                KvRow("RRC", fmtVal(snap?.rrc))
-                KvRow("Potencia TX", fmtVal(snap?.txpower))
-                KvRow(
-                    "Subida",
-                    uplink?.let { UplinkLabels[it] ?: it } ?: "—"
-                )
-                KvRow("Temperatura", fmtVal(snap?.temperature))
             }
+            KvRow(
+                label = label,
+                value = value,
+                mono = mono,
+                modifier = Modifier.padding(vertical = 10.dp)
+            )
         }
     }
 }

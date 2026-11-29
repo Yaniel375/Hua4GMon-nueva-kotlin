@@ -87,11 +87,13 @@ fun StatusText(
  * Estructura común de las 8 pantallas: fondo negro, halo con
  * desenfoque real arriba, contenido con scroll vertical y
  * centrado cuando el contenido es corto (ui/common.py).
- * La pastilla DEMO va siempre tras la cabecera.
+ * La pastilla DEMO va tras la cabecera, salvo en las pantallas que
+ * no la llevan en la vista (Información: `showDemoPill = false`).
  */
 @Composable
 fun ScreenScaffold(
     isDemo: Boolean,
+    showDemoPill: Boolean = true,
     glowColor: Color? = null,
     glowAlpha: Float = 0f,
     modifier: Modifier = Modifier,
@@ -126,7 +128,7 @@ fun ScreenScaffold(
             verticalArrangement = Arrangement.spacedBy(SpaceCardGap, Alignment.CenterVertically)
         ) {
             header()
-            if (isDemo) {
+            if (isDemo && showDemoPill) {
                 DemoPill(visible = true)
             }
             content()

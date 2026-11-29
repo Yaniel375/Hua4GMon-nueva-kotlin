@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -54,4 +55,6 @@ object AppIcons {
     val Target: ImageVector = Icons.Outlined.GpsFixed
     val Waves: ImageVector = Icons.Outlined.Waves
     val Speed: ImageVector = Icons.Outlined.Speed
+    /** SIM de la tarjeta «SIM y dispositivo» de Información. */
+    val SimCard: ImageVector = Icons.Outlined.SimCard
 }

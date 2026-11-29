@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
             RouterRepositoryProvider.createReal(this, host, password)
         )
         isDemo = false
-        settings.setDemoMode(false)
+        settings.saveDemoMode(false)
         currentViewModel?.connect()
     }
 
@@ -106,7 +106,7 @@ class MainActivity : ComponentActivity() {
     fun connectDemo() {
         currentViewModel = swapRepository(RouterRepositoryProvider.createDemo())
         isDemo = true
-        settings.setDemoMode(true)
+        settings.saveDemoMode(true)
         currentViewModel?.connect()
     }
 
@@ -135,7 +135,7 @@ fun Hua4GMonApp(activity: MainActivity) {
     // Última pantalla persistente (Fase 2 de la auditoría).
     LaunchedEffect(current) {
         if (current != NavDestination.Connection) {
-            activity.settings.setLastScreen(current.route)
+            activity.settings.saveLastScreen(current.route)
         }
     }
 

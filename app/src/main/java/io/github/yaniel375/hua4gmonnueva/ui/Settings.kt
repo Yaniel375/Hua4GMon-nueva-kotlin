@@ -39,12 +39,12 @@ class AppSettings(context: Context) {
             .apply()
     }
 
-    fun setDemoMode(demo: Boolean) {
+    fun saveDemoMode(demo: Boolean) {
         demoMode = demo
         prefs.edit().putBoolean("demo_mode", demo).apply()
     }
 
-    fun setLastScreen(route: String) {
+    fun saveLastScreen(route: String) {
         lastScreen = route
         prefs.edit().putString("last_screen", route).apply()
     }

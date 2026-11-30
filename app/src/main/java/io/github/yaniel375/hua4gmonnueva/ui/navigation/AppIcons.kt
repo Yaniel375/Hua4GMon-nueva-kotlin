@@ -112,7 +112,10 @@ object AppIcons {
     val Check: ImageVector = Icons.Outlined.Check
     val DataUsage: ImageVector = Icons.Outlined.DataUsage
     val Sms: ImageVector = Icons.Outlined.Sms
-    val Devices: ImageVector = Icons.Outlined.Devices
+    val Devices: ImageVector = Icons.Outlined.Wifi
+    // `Icons.Outlined.Devices` no existe en material-icons-extended
+    // 1.7.0 (run #31: unresolved reference): la tarjeta de
+    // dispositivos usa el icono de Wi-Fi, ya en la app.
     val Delete: ImageVector = Icons.Outlined.Delete
     val Stats: ImageVector = Icons.Outlined.BarChart
 }

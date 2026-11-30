@@ -139,6 +139,11 @@ fun NetworkScreen(
     var showWhitelist by remember { mutableStateOf(false) }
     var whitelistReport by remember { mutableStateOf<WhitelistReport?>(null) }
     var whitelistError by remember { mutableStateOf<String?>(null) }
+    // Ocupado propio de la prueba de listas blancas (Etapa 4): en la
+    // vista, durante la prueba los demás botones de Red SIGUEN
+    // habilitados (no hay estado ocupado para ella), así que NO usa
+    // mgmtBusy; solo bloquea «Repetir prueba» y «Cerrar» de su hoja.
+    var whitelistBusy by remember { mutableStateOf(false) }
 
     fun toast(text: String) {
         toastHost.show(text)
@@ -235,6 +240,9 @@ fun NetworkScreen(
                 clipboard.setText(AnnotatedString(diagnosticsJson(report)))
                 screenStatus = "Diagnóstico copiado al portapapeles."
                 screenStatusColor = Mint
+                // Vista viva: el estado dice «…al portapapeles.» y el
+                // aviso es el corto «Diagnóstico copiado».
+                toast("Diagnóstico copiado")
             } catch (e: Exception) {
                 screenStatus = "No se pudo copiar al portapapeles."
                 screenStatusColor = Red
@@ -245,8 +253,8 @@ fun NetworkScreen(
     }
 
     fun runWhitelist() {
-        if (mgmtBusy) return
-        mgmtBusy = true
+        if (whitelistBusy) return
+        whitelistBusy = true
         showWhitelist = true
         whitelistReport = null
         whitelistError = null
@@ -263,7 +271,7 @@ fun NetworkScreen(
                 screenStatus = "Error: ${humanizeError(e)}"
                 screenStatusColor = Red
             } finally {
-                mgmtBusy = false
+                whitelistBusy = false
             }
         }
     }
@@ -444,7 +452,7 @@ fun NetworkScreen(
         WhitelistSheet(
             report = whitelistReport,
             error = whitelistError,
-            busy = mgmtBusy,
+            busy = whitelistBusy,
             onRepeat = { runWhitelist() },
             onDismiss = { showWhitelist = false }
         )

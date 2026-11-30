@@ -81,7 +81,14 @@ class MainActivity : ComponentActivity() {
     lateinit var settings: AppSettings
         private set
 
-    /** Estado del panel de Band Lock, compartido entre Red y Bandas. */
+    /**
+     * Estado del panel de Band Lock, compartido entre Red y Bandas
+     * (decisión explícita, Etapa 4): en la vista viva, Red y Bandas
+     * tienen cada una su propio juego de interruptores, pero hay un
+     * solo router y una sola configuración; compartir el estado hace
+     * que el hero de Inicio, Red y Bandas siempre digan lo mismo y
+     * que aplicar desde Bandas se refleje en Red sin relectura.
+     */
     val bandLockState = BandLockUiState()
 
     /**

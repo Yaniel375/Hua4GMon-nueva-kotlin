@@ -453,10 +453,12 @@ private const val ThemeParagraph =
  * Hoja Tema (vista v32, §16): párrafo, única opción «Acento
  * esmeralda» en fila de 52 px con muestra de 26×26 px (degradado
  * #34F5A5 → #1FBF86) y marca de elegida, y «Listo» a 48 px. No hay
- * opción cian.
+ * opción cian. Al tocar la opción, la vista avisa «Acento esmeralda
+ * aplicado» (Etapa 4).
  */
 @Composable
 private fun ThemeSheet(onDismiss: () -> Unit) {
+    val toastHost = LocalToastHost.current
     val reduced = LocalReducedMotion.current
     // Pop del punto del radio seleccionado (vista viva): escala
     // .3→1 en .3s con la curva del token, al aparecer la hoja.
@@ -477,7 +479,10 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .height(52.dp)
+                    .pressEffect(shape = RoundedCornerShape(12.dp)) {
+                        toastHost.show("Acento esmeralda aplicado")
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(

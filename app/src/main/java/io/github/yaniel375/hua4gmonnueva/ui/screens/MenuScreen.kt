@@ -63,6 +63,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
+import io.github.yaniel375.hua4gmonnueva.ui.components.SectionHeader
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetMessage
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
@@ -74,9 +75,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.metricQuality
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
@@ -86,11 +89,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassTop
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
-import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
-import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
-import io.github.yaniel375.hua4gmonnueva.ui.theme.MenuRowHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadarPulseMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
@@ -101,22 +101,22 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import kotlinx.coroutines.launch
 
 /**
- * Menú (vista v32, §13): cabecera «Menú» + «Herramientas y
- * ajustes», sin píldora DEMO ni botón de actualizar.
+ * Menú (rediseño 2026-11-30, §13): cabecera «Menú» +
+ * «Herramientas y ajustes», sin píldora DEMO ni botón de actualizar.
  *
- * Tarjeta 1: Escáner (chip «Beta», chevron, hoja con radar y las
- * celdas observadas en vivo), Tema (valor «Esmeralda», hoja con
- * solo «Acento esmeralda»), Modo demo (interruptor 52×32 que
- * refleja `isDemo`: al activar entra en DEMO; al desactivar
- * desconecta y vuelve a Conexión, porque no hay sesión real a la
- * que volver sin iniciar sesión) y Contraseña del router (hoja
- * con tres campos y validación; cambia la contraseña real del
- * E8372h-153 y actualiza la guardada).
- *
- * Tarjeta 2: Desconectar (tinte rojo, SIN confirmación: va directo
- * a Conexión con el aviso «Sesión cerrada · inicia sesión de
- * nuevo») + «Sesión con el router {host}» (el host configurado,
- * como en la vista, también en DEMO).
+ * Tres grupos con cabecera de sección, cada uno en una tarjeta
+ * compacta de cristal con filas de 60 dp (glifo lineal esmeralda
+ * de 22 dp, sin baldosa) separadas por un divisor blanco 6 %:
+ * HERRAMIENTAS (Escáner, chip «Beta», chevron, hoja con radar y
+ * las celdas observadas en vivo), PERSONALIZACIÓN (Tema, valor
+ * «Esmeralda», hoja con solo «Acento esmeralda»; Modo demo,
+ * interruptor 52×32 que refleja `isDemo`: al activar entra en
+ * DEMO; al desactivar desconecta y vuelve a Conexión) y SEGURIDAD
+ * Y CONEXIÓN (Contraseña del router, hoja con tres campos y
+ * validación; Estado de conexión: modelo Huawei E8372h-153,
+ * estado y host; Desconectar, fila roja compacta, SIN
+ * confirmación: va directo a Conexión con el aviso «Sesión
+ * cerrada · inicia sesión de nuevo»).
  *
  * Pie «Hua4GMon · v1.5.0» (12,5 sp, blanco 45 %, centrado) anclado
  * abajo con el slot `footer` del scaffold (`.app-footer` de la
@@ -178,75 +178,73 @@ fun MenuScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 30.dp)
-                    .staggeredEnter(2),
+                    .staggeredEnter(3),
                 textAlign = TextAlign.Center
             )
         }
     ) {
-        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MenuRow(
-                    icon = ViewIcons.Search,
-                    title = "Escáner",
-                    badge = "Beta",
-                    sub = "Busca celdas cercanas y sus bandas",
-                    chevron = true,
-                    onClick = { showScanner = true }
-                )
-                MenuRow(
-                    icon = ViewIcons.ThemeContrast,
-                    title = "Tema",
-                    sub = "Apariencia de la interfaz",
-                    value = "Esmeralda",
-                    onClick = { showTheme = true }
-                )
-                MenuRow(
-                    icon = ViewIcons.ActivityPulse,
-                    title = "Modo demo",
-                    sub = "Muestra el aviso “DEMO · datos simulados” en Señal",
-                    trailing = {
-                        ToggleSwitch(
-                            active = isDemo,
-                            onToggle = {
-                                val next = !isDemo
-                                toastHost.show(
-                                    if (next) "Modo demo activado"
-                                    else "Modo demo desactivado"
-                                )
-                                onDemoChange(next)
-                            }
-                        )
-                    }
-                )
-                MenuRow(
-                    icon = ViewIcons.Key,
-                    title = "Contraseña del router",
-                    sub = "Cambiar la contraseña de administración",
-                    chevron = true,
-                    onClick = { showPassword = true }
-                )
-            }
+        MenuGroup(title = "Herramientas", index = 0) {
+            MenuRow(
+                icon = ViewIcons.Search,
+                title = "Escáner",
+                badge = "Beta",
+                sub = "Busca celdas cercanas y sus bandas",
+                chevron = true,
+                onClick = { showScanner = true }
+            )
         }
-        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(1)) {
-            Column {
-                CrystalButton(
-                    text = "Desconectar",
-                    onClick = onDisconnect,
-                    style = ButtonStyle.Danger,
-                    icon = AppIcons.Logout,
-                    height = ButtonHeight,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "Sesión con el router $host",
-                    color = SecondaryText,
-                    fontFamily = Inter,
-                    fontSize = FontBody,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
-                )
-            }
+        MenuGroup(title = "Personalización", index = 1) {
+            MenuRow(
+                icon = ViewIcons.ThemeContrast,
+                title = "Tema",
+                sub = "Apariencia de la interfaz",
+                value = "Esmeralda",
+                onClick = { showTheme = true }
+            )
+            MenuDivider()
+            MenuRow(
+                icon = ViewIcons.ActivityPulse,
+                title = "Modo demo",
+                sub = "Muestra el aviso “DEMO · datos simulados” en Señal",
+                trailing = {
+                    ToggleSwitch(
+                        active = isDemo,
+                        onToggle = {
+                            val next = !isDemo
+                            toastHost.show(
+                                if (next) "Modo demo activado"
+                                else "Modo demo desactivado"
+                            )
+                            onDemoChange(next)
+                        }
+                    )
+                }
+            )
+        }
+        MenuGroup(title = "Seguridad y conexión", index = 2) {
+            MenuRow(
+                icon = ViewIcons.Key,
+                title = "Contraseña del router",
+                sub = "Cambiar la contraseña de administración",
+                chevron = true,
+                onClick = { showPassword = true }
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Router,
+                title = "Huawei E8372h-153",
+                sub = if (isDemo) "Modo demo · $host" else "Sesión activa · $host",
+                value = if (isDemo) "Demo" else "Conectado",
+                valueColor = if (isDemo) Amber else Emerald
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Logout,
+                title = "Desconectar",
+                sub = "Cerrar la sesión actual",
+                danger = true,
+                onClick = onDisconnect
+            )
         }
     }
     if (showScanner) {
@@ -264,17 +262,6 @@ fun MenuScreen(
     }
 }
 
-/**
- * Una fila de 84 dp de la tarjeta 1: relleno 12×16 px y hueco
- * uniforme de 12 px entre baldosa, texto y accesorios (vista viva
- * `.menu-row`: `padding: 12px 16px; gap: 12px` — antes la fila no
- * llevaba relleno y la baldosa y el chevron quedaban pegados al
- * borde de la píldora, y el valor «Esmeralda» pegado al chevron).
- * Baldosa 36 dp con glifo de 19 dp en esmeralda, título 15,5 sp/600
- * + subtítulo 13 sp, y a la derecha el accesorio que toque
- * (chevron, valor o interruptor). `onClick == null` → fila sin
- * botón (Modo demo: solo el interruptor actúa).
- */
 /**
  * Hoja «Contraseña del router» (vista viva §13, 2026-11-30):
  * tres campos (actual, nueva, repetir) con Mostrar/Ocultar,
@@ -465,6 +452,60 @@ private fun PasswordField(
     )
 }
 
+/** Altura de las filas compactas del Menú rediseñado (antes 84 dp). */
+private val MenuRowCompactHeight = 60.dp
+
+/** Glifo lineal de las filas del Menú (antes baldosa de 36 dp con glifo de 19 dp). */
+private val MenuRowIconSize = 22.dp
+
+/**
+ * Un grupo del Menú rediseñado (2026-11-30): cabecera de sección
+ * (`SectionHeader`, MAYÚSCULAS) + una tarjeta compacta de cristal
+ * con las filas del grupo separadas por `MenuDivider`. Antes cada
+ * fila era su propia píldora de cristal de 84 dp con baldosa de
+ * 36 dp; ahora las filas comparten la tarjeta del grupo.
+ */
+@Composable
+private fun MenuGroup(
+    title: String,
+    index: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(modifier = modifier) {
+        SectionHeader(text = title)
+        CrystalCard(
+            compact = true,
+            modifier = Modifier.fillMaxWidth().staggeredEnter(index)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                content()
+            }
+        }
+    }
+}
+
+/** Separador sutil entre filas de un grupo (blanco 6 %, como en el resto de la app). */
+@Composable
+private fun MenuDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(Color.White.copy(alpha = 0.06f))
+    )
+}
+
+/**
+ * Una fila compacta de 60 dp de un grupo del Menú (rediseño
+ * 2026-11-30): sin píldora de cristal propia ni baldosa — el
+ * glifo lineal va directo en esmeralda (22 dp), título 14,5 sp/600
+ * + subtítulo 12,5 sp, y a la derecha el accesorio que toque
+ * (chevron, valor o interruptor). `onClick == null` → fila sin
+ * botón (Modo demo, Estado: solo el interruptor o el indicador
+ * actúan). `danger = true` → acción destructiva (Desconectar):
+ * icono y título en rojo, sin fondo.
+ */
 @Composable
 private fun MenuRow(
     icon: ImageVector,
@@ -473,68 +514,49 @@ private fun MenuRow(
     onClick: (() -> Unit)? = null,
     badge: String? = null,
     value: String? = null,
+    valueColor: Color = Emerald,
     chevron: Boolean = false,
+    danger: Boolean = false,
     trailing: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(MenuRowHeight)
-            // Cada fila es una píldora de cristal propia (vista viva
-            // `.menu-row`: mismo degradado 155° + tinte radial + borde
-            // + brillo que las tarjetas, sombra 14 dp) — auditoría M-I1.
-            .shadow(14.dp, PillShape)
-            .glassSurface(PillShape)
-            .border(BorderWidth, GlassBorder, PillShape)
-            // Relleno 12×16 px y hueco uniforme de 12 px entre todos
-            // los elementos (vista viva `.menu-row`): sin esto la
-            // baldosa quedaba pegada al borde izquierdo, el chevron
-            // y el interruptor al derecho, y el valor al chevron.
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .heightIn(min = MenuRowCompactHeight)
             .then(
                 if (onClick != null) {
-                    // Fila de Menú de la vista: presión .98 + brillo 1.22.
+                    // Presión .98 + brillo .08, como antes, con radio
+                    // 12 dp (el de la tarjeta compacta).
                     Modifier.pressEffect(
                         scale = 0.98f,
                         brighten = 0.08f,
-                        shape = PillShape,
+                        shape = RoundedCornerShape(12.dp),
                         onClick = onClick
                     )
                 } else {
-                    Modifier.clip(PillShape)
+                    Modifier
                 }
             ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(IconTileSize)
-                // Baldosa de la vista (`.mr-ic`): 36 px, radio 12 px,
-                // fondo gris rgba(178,188,203,.09) + borde .14 (M-M3).
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0x17B2BCCB))
-                .border(BorderWidth, GlassBorder, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(IconTileIconSize),
-                tint = Emerald
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(MenuRowIconSize),
+            tint = if (danger) Red else Emerald
+        )
         Column(
             modifier = Modifier.weight(1f)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
-                    color = White,
+                    color = if (danger) DangerText else White,
                     fontFamily = Inter,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.5.sp
+                    fontSize = 14.5.sp
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(SpaceXS))
@@ -555,13 +577,13 @@ private fun MenuRow(
                 text = sub,
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontChip
+                fontSize = 12.5.sp
             )
         }
         if (value != null) {
             Text(
                 text = value,
-                color = Emerald,
+                color = valueColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = FontHeaderSubtitle

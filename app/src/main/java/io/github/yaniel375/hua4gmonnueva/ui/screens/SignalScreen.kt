@@ -85,6 +85,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityBad
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityExcellent
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityFair
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityGood
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityPoor
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
@@ -120,22 +121,24 @@ private fun healthOfView(sinr: Double?, rsrp: Double?, rsrq: Double?): Int? {
     return (avg * 1.065).roundToInt().coerceIn(5, 99)
 }
 
-/** (palabra, color) de salud de la vista: ≥90 Excelente, ≥70 Buena, ≥45 Regular, resto Mala. */
+/** (palabra, color) de salud: ≥90 Excelente, ≥70 Buena, ≥45 Regular, ≥25 Débil, resto Muy débil. */
 private fun healthWord(health: Int?): Pair<String, Color> = when {
     health == null -> "Sin datos" to SecondaryText
     health >= 90 -> "Excelente" to QualityExcellent
     health >= 70 -> "Buena" to QualityGood
     health >= 45 -> "Regular" to QualityFair
-    else -> "Mala" to QualityBad
+    health >= 25 -> "Débil" to QualityPoor
+    else -> "Muy débil" to QualityBad
 }
 
-/** Línea de apoyo de la tarjeta de salud, según la salud y la tecnología viva. */
+/** Línea de apoyo de la tarjeta de salud, según la salud y la tecnología viva (4G LTE en el E8372h-153; nunca 5G si el módem no la reporta). */
 private fun healthLine(health: Int?, ratLabel: String): String = when {
     health == null -> "Sin datos"
-    health >= 90 -> "Conexión estable en $ratLabel"
-    health >= 70 -> "Conexión estable, con margen justo"
-    health >= 45 -> "Señal inestable: revisa la antena"
-    else -> "Señal muy débil en $ratLabel"
+    health >= 90 -> "Conexión $ratLabel con calidad de señal excelente."
+    health >= 70 -> "Conexión estable, con buen margen de señal."
+    health >= 45 -> "Conexión funcional, con margen de señal moderado."
+    health >= 25 -> "Señal limitada, posible inestabilidad."
+    else -> "Señal crítica, conexión susceptible a interrupciones."
 }
 
 /** «B1 | 2100» de la vista para una celda de Mejores celdas: banda por
@@ -164,6 +167,7 @@ private fun rsrpBarGradient(word: String): List<Color> = when (word) {
     "Excelente" -> listOf(EmeraldDark, Emerald)
     "Buena" -> listOf(Color(0xFF0E9BB5), Cyan)
     "Regular" -> listOf(Color(0xFFD98A3D), QualityFair)
+    "Débil" -> listOf(Color(0xFFD97A2E), QualityPoor)
     else -> listOf(Color(0xFFD94F4F), QualityBad)
 }
 
@@ -601,12 +605,18 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
                 )
             )
             // Aro metálico (r=57,5) + filete interior (r=54,4).
-            val metal = Brush.sweepGradient(
-                listOf(
-                    Color(0xFF7D8798), Color(0xFFDDE5EF), Color(0xFF4A5462),
-                    Color(0xFFA7B2C2), Color(0xFF39424E), Color(0xFF7D8798)
+            // metalGrad de la vista: degradado LINEAL en diagonal
+            // (0,0)→(1,1) con 5 paradas, no de barrido.
+            val metal = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color(0xFF7D8798),
+                    0.28f to Color(0xFFDDE5EF),
+                    0.52f to Color(0xFF4A5462),
+                    0.76f to Color(0xFFA7B2C2),
+                    1f to Color(0xFF39424E)
                 ),
-                center = center
+                start = Offset(0f, 0f),
+                end = Offset(size.width, size.height)
             )
             drawCircle(
                 brush = metal,
@@ -673,7 +683,7 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
                     text = if (percent == null) "—" else countedPercent.roundToInt().toString(),
                     color = White,
                     fontFamily = Inter,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = 31.sp
                 )
                 if (percent != null) {

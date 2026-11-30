@@ -68,6 +68,7 @@ val PinkLavender = Color(0xFFE8BFE8)
 val QualityExcellent = Emerald
 val QualityGood = Cyan
 val QualityFair = Color(0xFFFFB86B)
+val QualityPoor = Color(0xFFFF8A3D)
 val QualityBad = Red
 
 /**

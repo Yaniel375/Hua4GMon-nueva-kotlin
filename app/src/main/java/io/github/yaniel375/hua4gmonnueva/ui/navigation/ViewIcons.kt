@@ -1,8 +1,5 @@
 package io.github.yaniel375.hua4gmonnueva.ui.navigation
 
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -31,6 +28,12 @@ import androidx.compose.ui.unit.dp
  * literales del artefacto; el trazo se pinta con el tint del Icon
  * que los usa (el `Color.Black` de aquí es solo el color base que
  * el tint sustituye).
+ *
+ * Nota: PathBuilder no trae atajos para elipses ni rectángulos
+ * redondeados, así que esos trazos se expanden aquí a `arcTo`
+ * (dos medios arcos para la elipse, un cuarto de arco por
+ * esquina en el rectángulo redondeado), con los mismos números
+ * del SVG original.
  */
 object ViewIcons {
     /** Casita de la barra inferior (ambas variantes, trazo 2). */
@@ -111,7 +114,10 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addOval(Rect(12.8f, 5.8f, 17.2f, 10.2f))
+                moveTo(17.2f, 8f)
+                arcTo(2.2f, 2.2f, 0f, false, true, 12.8f, 8f)
+                arcTo(2.2f, 2.2f, 0f, false, true, 17.2f, 8f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
@@ -128,7 +134,10 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addOval(Rect(6.8f, 13.8f, 11.2f, 18.2f))
+                moveTo(11.2f, 16f)
+                arcTo(2.2f, 2.2f, 0f, false, true, 6.8f, 16f)
+                arcTo(2.2f, 2.2f, 0f, false, true, 11.2f, 16f)
+                close()
             }
         }.build()
     }
@@ -167,7 +176,10 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addOval(Rect(8.8f, 8.8f, 15.2f, 15.2f))
+                moveTo(15.2f, 12f)
+                arcTo(3.2f, 3.2f, 0f, false, true, 8.8f, 12f)
+                arcTo(3.2f, 3.2f, 0f, false, true, 15.2f, 12f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
@@ -212,7 +224,10 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addOval(Rect(3f, 3f, 21f, 21f))
+                moveTo(21f, 12f)
+                arcTo(9f, 9f, 0f, false, true, 3f, 12f)
+                arcTo(9f, 9f, 0f, false, true, 21f, 12f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
@@ -340,7 +355,10 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addOval(Rect(9.6f, 7.9f, 14.4f, 12.7f))
+                moveTo(14.4f, 10.3f)
+                arcTo(2.4f, 2.4f, 0f, false, true, 9.6f, 10.3f)
+                arcTo(2.4f, 2.4f, 0f, false, true, 14.4f, 10.3f)
+                close()
             }
         }.build()
     }
@@ -354,7 +372,16 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addRoundRect(RoundRect(5f, 11f, 19f, 20f, CornerRadius(2.5f, 2.5f)))
+                moveTo(7.5f, 11f)
+                lineTo(16.5f, 11f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 19f, 13.5f)
+                lineTo(19f, 17.5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 16.5f, 20f)
+                lineTo(7.5f, 20f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 5f, 17.5f)
+                lineTo(5f, 13.5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 7.5f, 11f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
@@ -365,7 +392,10 @@ object ViewIcons {
                 verticalLineTo(11f)
             }
             path(fill = SolidColor(Color.Black)) {
-                addOval(Rect(10.7f, 14.2f, 13.3f, 16.8f))
+                moveTo(13.3f, 15.5f)
+                arcTo(1.3f, 1.3f, 0f, false, true, 10.7f, 15.5f)
+                arcTo(1.3f, 1.3f, 0f, false, true, 13.3f, 15.5f)
+                close()
             }
         }.build()
     }
@@ -379,7 +409,10 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addOval(Rect(3.5f, 12.5f, 11.5f, 20.5f))
+                moveTo(11.5f, 16.5f)
+                arcTo(4f, 4f, 0f, false, true, 3.5f, 16.5f)
+                arcTo(4f, 4f, 0f, false, true, 11.5f, 16.5f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
@@ -405,7 +438,10 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addOval(Rect(3f, 3f, 21f, 21f))
+                moveTo(21f, 12f)
+                arcTo(9f, 9f, 0f, false, true, 3f, 12f)
+                arcTo(9f, 9f, 0f, false, true, 21f, 12f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
@@ -425,7 +461,16 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addRoundRect(RoundRect(5f, 11f, 19f, 20f, CornerRadius(2.5f, 2.5f)))
+                moveTo(7.5f, 11f)
+                lineTo(16.5f, 11f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 19f, 13.5f)
+                lineTo(19f, 17.5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 16.5f, 20f)
+                lineTo(7.5f, 20f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 5f, 17.5f)
+                lineTo(5f, 13.5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 7.5f, 11f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
@@ -522,7 +567,16 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addRoundRect(RoundRect(15.5f, 10f, 21.5f, 20f, CornerRadius(1.5f, 1.5f)))
+                moveTo(17f, 10f)
+                lineTo(20f, 10f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 21.5f, 11.5f)
+                lineTo(21.5f, 18.5f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 20f, 20f)
+                lineTo(17f, 20f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 15.5f, 18.5f)
+                lineTo(15.5f, 11.5f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 17f, 10f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
@@ -542,7 +596,16 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addRoundRect(RoundRect(7f, 2.5f, 17f, 21.5f, CornerRadius(2.5f, 2.5f)))
+                moveTo(9.5f, 2.5f)
+                lineTo(14.5f, 2.5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 17f, 5f)
+                lineTo(17f, 19f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 14.5f, 21.5f)
+                lineTo(9.5f, 21.5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 7f, 19f)
+                lineTo(7f, 5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 9.5f, 2.5f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
@@ -562,7 +625,16 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addRoundRect(RoundRect(4f, 4.5f, 20f, 15.5f, CornerRadius(1.5f, 1.5f)))
+                moveTo(5.5f, 4.5f)
+                lineTo(18.5f, 4.5f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 20f, 6f)
+                lineTo(20f, 14f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 18.5f, 15.5f)
+                lineTo(5.5f, 15.5f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 4f, 14f)
+                lineTo(4f, 6f)
+                arcTo(1.5f, 1.5f, 0f, false, true, 5.5f, 4.5f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
@@ -582,7 +654,16 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addRoundRect(RoundRect(3f, 6f, 21f, 18f, CornerRadius(2f, 2f)))
+                moveTo(5f, 6f)
+                lineTo(19f, 6f)
+                arcTo(2f, 2f, 0f, false, true, 21f, 8f)
+                lineTo(21f, 16f)
+                arcTo(2f, 2f, 0f, false, true, 19f, 18f)
+                lineTo(5f, 18f)
+                arcTo(2f, 2f, 0f, false, true, 3f, 16f)
+                lineTo(3f, 8f)
+                arcTo(2f, 2f, 0f, false, true, 5f, 6f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
@@ -603,7 +684,16 @@ object ViewIcons {
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round) {
-                addRoundRect(RoundRect(5f, 2.5f, 19f, 21.5f, CornerRadius(2.5f, 2.5f)))
+                moveTo(7.5f, 2.5f)
+                lineTo(16.5f, 2.5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 19f, 5f)
+                lineTo(19f, 19f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 16.5f, 21.5f)
+                lineTo(7.5f, 21.5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 5f, 19f)
+                lineTo(5f, 5f)
+                arcTo(2.5f, 2.5f, 0f, false, true, 7.5f, 2.5f)
+                close()
             }
             path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
                 strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,

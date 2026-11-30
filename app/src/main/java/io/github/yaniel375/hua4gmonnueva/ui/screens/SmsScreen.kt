@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.SmsMessage
+import io.github.yaniel375.hua4gmonnueva.data.SmsStore
+import io.github.yaniel375.hua4gmonnueva.data.StoredSms
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.data.utcNowString
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
@@ -102,18 +104,25 @@ import kotlinx.coroutines.launch
  *
  * Conversación entera (2026-11-30): tocar un mensaje abre el hilo
  * completo con ese número — todos sus mensajes en orden, burbujas
- * a la izquierda (recibidos) y a la derecha (enviados desde aquí)
- * — con la caja de respuesta fijada abajo. Al abrir el hilo se
- * marcan como leídos todos sus mensajes sin leer. Las respuestas
- * enviadas desde el hilo se muestran como burbujas propias: son
- * mensajes reales que el router aceptó, solo que el módem no
- * entrega la bandeja de enviados en `sms/sms-list`, así que viven
- * en memoria durante la sesión.
+ * a la izquierda (recibidos) y a la derecha (enviados) — con la
+ * caja de respuesta fijada abajo. Al abrir el hilo se marcan como
+ * leídos todos sus mensajes sin leer.
+ *
+ * Historial persistente (2026-11-30): el módem SÍ entrega los
+ * enviados (`sms/sms-list` con BoxType 2, buzón de enviados), así
+ * que el hilo se alimenta de los dos buzones y de una copia local
+ * (`sms-history.json` en el teléfono) que se sincroniza al entrar:
+ * los enviados se guardan solo cuando el módem confirma el envío
+ * (`send-sms` OK + `sms/send-status` sin el número en FailPhone),
+ * y lo que se borra en el módem se borra del historial. En modo
+ * DEMO no se sincroniza ni se envía: la bandeja vacía del simulador
+ * no debe borrar el historial real.
  */
 @Composable
 fun SmsScreen(
     viewModel: RouterViewModel,
     isDemo: Boolean,
+    smsStore: SmsStore,
     onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -122,7 +131,7 @@ fun SmsScreen(
     var unread by remember { mutableStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
-    var selected by remember { mutableStateOf<SmsMessage?>(null) }
+    var selected by remember { mutableStateOf<ThreadItem?>(null) }
     var showDelete by remember { mutableStateOf(false) }
     // Modo selección (tanda 2): círculos de marca en cada fila.
     var selecting by remember { mutableStateOf(false) }
@@ -130,9 +139,11 @@ fun SmsScreen(
     var showDeleteSelected by remember { mutableStateOf(false) }
     // Conversación entera: número del hilo abierto (null = bandeja).
     var threadPhone by remember { mutableStateOf<String?>(null) }
-    // Respuestas enviadas desde el hilo (solo en memoria: el módem
-    // no entrega la bandeja de enviados).
-    var sentMessages by remember { mutableStateOf<List<SentSms>>(emptyList()) }
+    // Historial persistente (sms-history.json en el teléfono):
+    // recibidos y enviados, por número y en orden. Se carga al
+    // entrar (también sin conexión) y se sincroniza con los dos
+    // buzones del módem.
+    var storedHistory by remember { mutableStateOf<List<StoredSms>>(emptyList()) }
     // Caja de respuesta del hilo (fijada abajo con el footer).
     var replyText by remember { mutableStateOf("") }
     var replyError by remember { mutableStateOf<String?>(null) }
@@ -143,51 +154,74 @@ fun SmsScreen(
     // sale de la pantalla.
     BackHandler(enabled = threadPhone != null) { threadPhone = null }
 
-    // Hilo abierto: mensajes recibidos de ese número (los más
-    // recientes primero en la bandeja, aquí en orden) + respuestas
-    // enviadas desde aquí.
+    // Hilo abierto: todo el historial guardado de ese número, en
+    // orden (recibidos del buzón de entrada y enviados del buzón
+    // de enviados del módem, más los enviados solo locales).
     val threadItems: List<ThreadItem> = run {
         val phone = threadPhone ?: return@run emptyList()
-        val incoming = messages
+        storedHistory
             .filter { it.phone == phone }
             .map {
                 ThreadItem(
                     content = it.content,
                     date = it.date,
-                    outgoing = false,
-                    index = it.index
+                    outgoing = it.outgoing,
+                    index = it.modemIndex
                 )
             }
-        val outgoing = sentMessages
-            .filter { it.phone == phone }
-            .map {
-                ThreadItem(
-                    content = it.content,
-                    date = it.date,
-                    outgoing = true,
-                    index = null
-                )
-            }
-        (incoming + outgoing).sortedBy { it.date }
+            .sortedBy { it.date }
+    }
+
+    // Lee un buzón completo del módem, página a página (20 por
+    // página; el total exacto es LocalMax 500).
+    suspend fun loadAllBoxes(outgoing: Boolean): List<SmsMessage> {
+        val all = mutableListOf<SmsMessage>()
+        var page = 1
+        while (page <= 25) {
+            val chunk = if (outgoing) viewModel.smsListSent(page) else viewModel.smsList(page)
+            all += chunk
+            if (chunk.size < 20) break
+            page++
+        }
+        return all
     }
 
     fun load() {
         scope.launch {
             loading = true
             error = null
+            // 1) Historial guardado: aparece al instante, también sin
+            // conexión al módem.
+            storedHistory = runCatching { smsStore.load() }.getOrDefault(emptyList())
+            if (isDemo) {
+                // En DEMO no hay módem: no se sincroniza (sincronizar
+                // con la bandeja vacía del simulador borraría el
+                // historial real) ni se envía nada.
+                loading = false
+                return@launch
+            }
+            // 2) Sincronización con el módem: recibidos + enviados.
             runCatching {
-                val list = viewModel.smsList()
+                val inbox = loadAllBoxes(outgoing = false)
+                val outbox = loadAllBoxes(outgoing = true)
                 val counts = viewModel.smsCount()
-                list to counts
-            }.onSuccess { (list, counts) ->
-                messages = list
+                Triple(inbox, outbox, counts)
+            }.onSuccess { (inbox, outbox, counts) ->
+                storedHistory = smsStore.sync(inbox, outbox)
+                messages = inbox
                 unread = counts.second
                 viewModel.setSmsUnread(counts.second)
                 // La selección solo conserva los mensajes que siguen.
-                selectedIndexes = selectedIndexes.intersect(list.map { it.index }.toSet())
+                selectedIndexes = selectedIndexes.intersect(inbox.map { it.index }.toSet())
                 loading = false
             }.onFailure { e ->
-                error = humanizeError(e)
+                // Sin conexión: si hay historial guardado se muestra y
+                // solo se avisa; si no hay nada, error como antes.
+                if (storedHistory.isEmpty() && messages.isEmpty()) {
+                    error = humanizeError(e)
+                } else {
+                    toastHost.show("Sin conexión al módem: mostrando el historial guardado")
+                }
                 loading = false
             }
         }
@@ -222,10 +256,14 @@ fun SmsScreen(
         scope.launch {
             var deleted = 0
             var lastError: Throwable? = null
+            val deletedIndexes = mutableSetOf<Int>()
             for (target in targets) {
                 runCatching { viewModel.deleteSms(target.index) }
-                    .onSuccess { deleted++ }
+                    .onSuccess { deleted++; deletedIndexes += target.index }
                     .onFailure { lastError = it }
+            }
+            for (index in deletedIndexes) {
+                runCatching { smsStore.removeByModemIndex(index, outgoing = false) }
             }
             selecting = false
             selectedIndexes = emptySet()
@@ -241,7 +279,8 @@ fun SmsScreen(
     }
 
     // Respuesta desde el hilo: envía al número del hilo abierto y
-    // la muestra como burbuja propia.
+    // la guarda en el historial solo cuando el módem confirma el
+    // envío (send-sms OK + send-status sin el número en FailPhone).
     fun sendReply() {
         val phone = threadPhone ?: return
         if (phone.isBlank()) {
@@ -254,6 +293,10 @@ fun SmsScreen(
             replyFocus.requestFocus()
             return
         }
+        if (isDemo) {
+            replyError = "En el modo demo no se envían SMS."
+            return
+        }
         replyError = null
         sendingReply = true
         scope.launch {
@@ -261,11 +304,16 @@ fun SmsScreen(
                 .onSuccess {
                     sendingReply = false
                     replyText = ""
-                    sentMessages = sentMessages + SentSms(
+                    val date = utcNowString()
+                    smsStore.saveSent(phone, text, date)
+                    storedHistory = (storedHistory + StoredSms(
                         phone = phone,
                         content = text,
-                        date = utcNowString()
-                    )
+                        date = date,
+                        outgoing = true,
+                        modemIndex = null,
+                        isRead = true
+                    )).sortedBy { it.date }
                     toastHost.show("Respuesta enviada a $phone")
                 }
                 .onFailure { e ->
@@ -380,11 +428,7 @@ fun SmsScreen(
         if (threadPhone != null) {
             ThreadView(
                 items = threadItems,
-                onBubbleClick = { item ->
-                    if (item.index != null) {
-                        selected = messages.firstOrNull { it.index == item.index }
-                    }
-                }
+                onBubbleClick = { item -> selected = item }
             )
         } else {
         if (selecting) {
@@ -504,7 +548,7 @@ fun SmsScreen(
     if (current != null) {
         CrystalSheet(onDismiss = { selected = null }) {
             SheetCard {
-                SheetTitle(current.phone.ifEmpty { "Sin remitente" })
+                SheetTitle((threadPhone ?: "").ifEmpty { "Sin remitente" })
                 Spacer(Modifier.height(SpaceXXS))
                 Text(
                     text = fmtSmsDate(current.date),
@@ -554,7 +598,7 @@ fun SmsScreen(
     if (showDelete && current != null) {
         ConfirmDialog(
             title = "Eliminar mensaje",
-            message = "Se eliminará el mensaje de ${current.phone.ifEmpty { "Sin remitente" }}.",
+            message = "Se eliminará el mensaje de ${(threadPhone ?: "").ifEmpty { "Sin remitente" }}.",
             confirmText = "Eliminar",
             confirmDanger = true,
             onConfirm = {
@@ -562,12 +606,23 @@ fun SmsScreen(
                 val target = current
                 selected = null
                 scope.launch {
-                    runCatching { viewModel.deleteSms(target.index) }
-                        .onSuccess {
-                            toastHost.show("Mensaje eliminado")
-                            load()
+                    val phone = threadPhone
+                    val idx = target.index
+                    runCatching {
+                        if (idx != null) {
+                            viewModel.deleteSms(idx)
+                            smsStore.removeByModemIndex(idx, target.outgoing)
+                        } else if (phone != null) {
+                            smsStore.removeLocalSent(phone, target.date, target.content)
                         }
-                        .onFailure { e -> toastHost.show(humanizeError(e)) }
+                    }.onSuccess {
+                        storedHistory = storedHistory.filterNot {
+                            it.date == target.date && it.content == target.content &&
+                                it.outgoing == target.outgoing
+                        }
+                        toastHost.show("Mensaje eliminado")
+                        load()
+                    }.onFailure { e -> toastHost.show(humanizeError(e)) }
                 }
             },
             onDismiss = { showDelete = false }
@@ -715,21 +770,14 @@ private data class ThreadItem(
     val content: String,
     val date: String,
     val outgoing: Boolean,
-    /** Índice en el módem (null en las respuestas enviadas desde aquí). */
+    /** Índice en el buzón del módem (null en los enviados aún no sincronizados). */
     val index: Int?
-)
-
-/** Respuesta enviada desde el hilo (solo en memoria). */
-private data class SentSms(
-    val phone: String,
-    val content: String,
-    val date: String
 )
 
 /**
  * El hilo entero con un número: burbujas en orden, recibidas a la
  * izquierda con cristal y enviadas a la derecha con tinte
- * esmeralda. Tocar una burbuja recibida abre su hoja (Eliminar).
+ * esmeralda. Tocar una burbuja abre su hoja (Eliminar).
  */
 @Composable
 private fun ThreadView(

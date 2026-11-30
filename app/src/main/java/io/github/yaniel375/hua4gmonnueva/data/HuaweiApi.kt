@@ -112,6 +112,29 @@ class SmsApi(private val session: HuaweiSession) {
             )
         )
 
+    /**
+     * POST sms/sms-list (buzón de enviados local, BoxType 2).
+     * El módem guarda ahí los SMS enviados (Smstat 3): es la fuente
+     * de verdad de los enviados, incluidos los mandados desde la
+     * WebUI o antes de instalar este cambio. Misma respuesta que la
+     * bandeja de entrada, así que vale el mismo `parseSmsList`.
+     */
+    suspend fun smsListSent(page: Int = 1, readCount: Int = 20): Map<String, Any?> =
+        session.postGet(
+            "sms/sms-list",
+            linkedMapOf<String, Any?>(
+                "PageIndex" to page,
+                "ReadCount" to readCount,
+                "BoxType" to 2,
+                "SortType" to 0,
+                "Ascending" to 0,
+                "UnreadPreferred" to 0
+            )
+        )
+
+    /** GET sms/send-status (confirmación real del envío: Phone / FailPhone). */
+    suspend fun sendStatus(): Map<String, Any?> = session.get("sms/send-status")
+
     /** POST sms/set-read {Index} (marcar un mensaje como leído). */
     suspend fun setRead(index: Int): String =
         session.post("sms/set-read", mapOf("Index" to index))

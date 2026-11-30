@@ -43,6 +43,7 @@ import io.github.yaniel375.hua4gmonnueva.data.RouterRepository
 import io.github.yaniel375.hua4gmonnueva.data.RouterRepositoryProvider
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModelFactory
+import io.github.yaniel375.hua4gmonnueva.data.SmsStore
 import io.github.yaniel375.hua4gmonnueva.ui.AppSettings
 import io.github.yaniel375.hua4gmonnueva.ui.components.BandLockUiState
 import io.github.yaniel375.hua4gmonnueva.ui.components.BottomBarVariant
@@ -80,6 +81,10 @@ class MainActivity : ComponentActivity() {
     }
 
     lateinit var settings: AppSettings
+        private set
+
+    /** Historial SMS persistente (sms-history.json en el teléfono). */
+    lateinit var smsStore: SmsStore
         private set
 
     /**
@@ -136,6 +141,7 @@ class MainActivity : ComponentActivity() {
         installCrashHandler()
         showSavedCrashIfAny()
         settings = AppSettings(this)
+        smsStore = SmsStore(this)
         // Sin sesión al arrancar: primero sale Conexión para elegir
         // el router real o el modo DEMO; nada entra solo en DEMO.
         isDemo = false
@@ -446,6 +452,7 @@ fun Hua4GMonApp(activity: MainActivity) {
                     SmsScreen(
                         viewModel = viewModel,
                         isDemo = activity.isDemo,
+                        smsStore = activity.smsStore,
                         onBack = { navController.popBackStack() }
                     )
                 }

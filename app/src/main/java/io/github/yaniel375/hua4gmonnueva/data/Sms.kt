@@ -54,6 +54,18 @@ fun parseSmsCount(response: Map<String, Any?>): Pair<Int, Int> {
     return inbox to unread
 }
 
+/**
+ * Respuesta de `sms/send-status` → números a los que el envío
+ * FALLÓ (`FailPhone`). Vacío = el módem entregó el mensaje. El campo
+ * puede ser un valor único o una lista (el parser XML agrupa los
+ * elementos repetidos).
+ */
+fun parseSendStatus(response: Map<String, Any?>): Set<String> {
+    val raw = response["FailPhone"] ?: return emptySet()
+    val values = if (raw is List<*>) raw else listOf(raw)
+    return values.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }.toSet()
+}
+
 /** Fecha y hora UTC actual en el formato del módem («yyyy-MM-dd HH:mm:ss»). */
 fun utcNowString(): String {
     val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)

@@ -286,6 +286,9 @@ class RouterRepository(
     suspend fun smsList(page: Int = 1, readCount: Int = 20): List<SmsMessage> =
         dataSource.smsList(page, readCount)
 
+    suspend fun smsListSent(page: Int = 1, readCount: Int = 20): List<SmsMessage> =
+        dataSource.smsListSent(page, readCount)
+
     suspend fun setSmsRead(index: Int) = dataSource.setSmsRead(index)
 
     suspend fun deleteSms(index: Int) = dataSource.deleteSms(index)
@@ -384,6 +387,9 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun smsList(page: Int = 1, readCount: Int = 20): List<SmsMessage> =
         repository.smsList(page, readCount)
+
+    suspend fun smsListSent(page: Int = 1, readCount: Int = 20): List<SmsMessage> =
+        repository.smsListSent(page, readCount)
 
     suspend fun setSmsRead(index: Int) = repository.setSmsRead(index)
 

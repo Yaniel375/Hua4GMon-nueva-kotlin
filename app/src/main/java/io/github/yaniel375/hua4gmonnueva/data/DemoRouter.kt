@@ -442,6 +442,14 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
         check()
     }
 
+    override suspend fun smsListSent(page: Int, readCount: Int): Map<String, Any?> =
+        check().smsList()
+
+    override suspend fun sendStatus(): Map<String, Any?> {
+        check()
+        return emptyMap()
+    }
+
     override suspend fun hostList(): Map<String, Any?> = check().hostList()
     override suspend fun macFilterSettings(): Map<String, Any?> =
         check().macFilterSettings()

@@ -42,6 +42,8 @@ interface RouterClient {
     suspend fun setStartDate(startDay: Int, dataLimit: String, monthThreshold: Int)
     suspend fun smsCount(): Map<String, Any?>
     suspend fun smsList(page: Int = 1, readCount: Int = 20): Map<String, Any?>
+    suspend fun smsListSent(page: Int = 1, readCount: Int = 20): Map<String, Any?>
+    suspend fun sendStatus(): Map<String, Any?>
     suspend fun setSmsRead(index: Int)
     suspend fun deleteSms(index: Int)
     suspend fun sendSms(phone: String, message: String)
@@ -106,6 +108,11 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     override suspend fun smsCount(): Map<String, Any?> = sms.smsCount()
     override suspend fun smsList(page: Int, readCount: Int): Map<String, Any?> =
         sms.smsList(page, readCount)
+
+    override suspend fun smsListSent(page: Int, readCount: Int): Map<String, Any?> =
+        sms.smsListSent(page, readCount)
+
+    override suspend fun sendStatus(): Map<String, Any?> = sms.sendStatus()
 
     override suspend fun setSmsRead(index: Int) {
         sms.setRead(index)
@@ -243,6 +250,8 @@ interface RouterDataSource {
     /** Bandeja de entrada SMS del módem (local, más recientes primero). */
     suspend fun smsCount(): Pair<Int, Int>
     suspend fun smsList(page: Int = 1, readCount: Int = 20): List<SmsMessage>
+    /** Buzón de enviados del módem (BoxType 2), más recientes primero. */
+    suspend fun smsListSent(page: Int = 1, readCount: Int = 20): List<SmsMessage>
     suspend fun setSmsRead(index: Int)
     suspend fun deleteSms(index: Int)
     /** Envía un SMS desde la SIM del módem (`sms/send-sms`). */
@@ -686,6 +695,11 @@ class RouterSession(
             parseSmsList(requireClient().smsList(page, readCount))
         }
 
+    override suspend fun smsListSent(page: Int, readCount: Int): List<SmsMessage> =
+        mutex.withLock {
+            parseSmsList(requireClient().smsListSent(page, readCount))
+        }
+
     override suspend fun setSmsRead(index: Int) {
         mutex.withLock { requireClient().setSmsRead(index) }
     }
@@ -695,7 +709,21 @@ class RouterSession(
     }
 
     override suspend fun sendSms(phone: String, message: String) {
-        mutex.withLock { requireClient().sendSms(phone, message) }
+        mutex.withLock {
+            requireClient().sendSms(phone, message)
+            // Confirmación real: el «OK» del POST solo dice que la
+            // petición se aceptó. `sms/send-status` dice si el módem
+            // entregó el mensaje (FailPhone). Si el endpoint no existe
+            // en este firmware, el «OK» sigue valiendo como confirmación.
+            runCatching { parseSendStatus(requireClient().sendStatus()) }
+                .onSuccess { failed ->
+                    val norm: (String) -> String =
+                        { it.trim().replace(" ", "").removePrefix("+") }
+                    if (failed.any { norm(it) == norm(phone) }) {
+                        throw Exception("El módem no pudo enviar el SMS a $phone.")
+                    }
+                }
+        }
     }
 
     /**

@@ -39,7 +39,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
@@ -171,7 +171,7 @@ fun CellScreen(
                             imageVector = AppIcons.Pin,
                             contentDescription = null,
                             modifier = Modifier.size(IconTileIconSize),
-                            tint = Cyan
+                            tint = Emerald
                         )
                     }
                     Text(

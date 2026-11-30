@@ -1,7 +1,9 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,12 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
@@ -49,7 +53,8 @@ private data class BarItem(
  * Barra inferior flotante en píldora (68 dp): 5 pestañas, solo la
  * activa muestra icono + texto en esmeralda, las demás solo icono.
  * Usa el mismo cristal gris que las tarjetas. Igual que en la app
- * Python.
+ * Python. La píldora activa lleva borde esmeralda 48 % y sombra
+ * 0 6px 16px esmeralda 20 % (vista viva, `.nav-item.active`).
  *
  * Dos variantes (vista viva v32, `go()` con HOME_GROUP): la
  * principal (Inicio, Señal, Información, Red, Menú) para
@@ -120,9 +125,26 @@ fun PillBottomBar(
                 animationSpec = motionSpec(UiMs, CssEase, reduced),
                 label = "barTint"
             )
+            // Borde del activo (.nav-item.active de la vista: borde
+            // esmeralda 48 %); el alfa se anima igual que el fondo.
+            val borderAlpha by animateFloatAsState(
+                targetValue = if (active) 0.48f else 0f,
+                animationSpec = motionSpec(UiMs, CssEase, reduced),
+                label = "barBorder"
+            )
             Row(
                 modifier = Modifier
+                    // Sombra del activo (.nav-item.active: 0 6px 16px
+                    // esmeralda 20 %); el brillo interior superior ya
+                    // lo aporta el cristal de la barra.
+                    .shadow(
+                        elevation = if (active) 6.dp else 0.dp,
+                        shape = PillShape,
+                        ambientColor = Emerald.copy(alpha = 0.20f),
+                        spotColor = Emerald.copy(alpha = 0.20f)
+                    )
                     .background(itemBg, PillShape)
+                    .border(BorderWidth, Emerald.copy(alpha = borderAlpha), PillShape)
                     .pressEffect(
                         scale = 0.97f,
                         brighten = 0.10f,

@@ -87,7 +87,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarHeightLarge
-import io.github.yaniel375.hua4gmonnueva.ui.theme.BarHeightSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeightSmall
@@ -1225,7 +1224,10 @@ private fun DevicesCard(
 
     CrystalCard(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+        // Achique del 2026-11-30: un paso más pequeña y uniforme —
+        // relleno 10×8 px, baldosa de cabecera de 32 px y título de
+        // 13,5 px; mismo ritmo en todas las filas (ver DeviceRow).
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Column {
             Row(
@@ -1235,16 +1237,16 @@ private fun DevicesCard(
             ) {
                 CardTile(
                     ViewIcons.MonitorSmartphone,
-                    size = 36.dp,
-                    iconSize = 17.dp,
-                    corner = 12.dp
+                    size = 32.dp,
+                    iconSize = 15.dp,
+                    corner = 11.dp
                 )
                 Text(
                     text = "Dispositivos conectados",
                     color = White,
                     fontFamily = Inter,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = 13.5.sp,
                     modifier = Modifier.padding(start = SpaceXS)
                 )
             }
@@ -1253,10 +1255,10 @@ private fun DevicesCard(
                     text = countLine,
                     color = SecondaryText,
                     fontFamily = Inter,
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 2.dp),
+                        .padding(top = 4.dp, bottom = 2.dp),
                     textAlign = TextAlign.Center
                 )
             }
@@ -1291,7 +1293,7 @@ private fun DevicesCard(
                             text = "El módem no entrega el consumo por dispositivo.",
                             color = SecondaryText,
                             fontFamily = Inter,
-                            fontSize = FontSubtitle
+                            fontSize = 12.5.sp
                         )
                     }
                     currentDevices.forEachIndexed { index, device ->
@@ -1310,8 +1312,8 @@ private fun DevicesCard(
                             busy = busyMac == device.mac,
                             onToggleBlock = { confirmTarget = device },
                             modifier = Modifier.padding(
-                                top = if (index == 0) 2.dp else 6.dp,
-                                bottom = if (index == currentDevices.lastIndex) 0.dp else 6.dp
+                                top = if (index == 0) 2.dp else 5.dp,
+                                bottom = if (index == currentDevices.lastIndex) 0.dp else 5.dp
                             )
                         )
                     }
@@ -1364,11 +1366,13 @@ private fun DevicesCard(
 }
 
 /**
- * Una fila de la tarjeta de dispositivos (vista viva §9, achique
- * del 2026-11-30): icono 28 px por tipo de equipo, nombre 13 px,
- * meta 11,5 px (IP; en DEMO el S21+ es «Este teléfono · IP»),
- * botón 28 px y, debajo, la barra de 6 px con la cifra del mes.
- * Bloqueado: nombre y meta atenuados, meta en rojo y barra gris.
+ * Una fila de la tarjeta de dispositivos (achique del 2026-11-30):
+ * icono 26 px por tipo de equipo, nombre 12,5 px, meta 11 px (IP;
+ * en DEMO el S21+ es «Este teléfono · IP»), botón de 26 px y
+ * ANCHO FIJO de 128 dp — «Bloquear» y «Desbloquear» miden lo
+ * mismo, así el borde derecho queda alineado en todas las filas —
+ * y, debajo, la barra de 5 px con la cifra del mes. Bloqueado:
+ * nombre y meta atenuados, meta en rojo y barra gris.
  */
 @Composable
 private fun DeviceRow(
@@ -1386,10 +1390,10 @@ private fun DeviceRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .glassSurface(RoundedCornerShape(9.dp))
-                    .border(BorderWidth, GlassBorder, RoundedCornerShape(9.dp))
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .glassSurface(RoundedCornerShape(8.dp))
+                    .border(BorderWidth, GlassBorder, RoundedCornerShape(8.dp))
                     .graphicsLayer {
                         alpha = if (device.blocked) 0.45f else 1f
                     },
@@ -1398,7 +1402,7 @@ private fun DeviceRow(
                 Icon(
                     imageVector = deviceIcon(device.name),
                     contentDescription = null,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.size(14.dp),
                     tint = Emerald
                 )
             }
@@ -1408,7 +1412,7 @@ private fun DeviceRow(
                     color = if (device.blocked) SecondaryText else White,
                     fontFamily = Inter,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1423,7 +1427,7 @@ private fun DeviceRow(
                     color = if (device.blocked) Red else SecondaryText,
                     fontFamily = Inter,
                     fontWeight = if (device.blocked) FontWeight.SemiBold else FontWeight.Normal,
-                    fontSize = 11.5.sp
+                    fontSize = 11.sp
                 )
             }
             CrystalButton(
@@ -1431,13 +1435,18 @@ private fun DeviceRow(
                 onClick = onToggleBlock,
                 style = if (device.blocked) ButtonStyle.Tint else ButtonStyle.Danger,
                 icon = if (device.blocked) ViewIcons.LockOpen else ViewIcons.Ban,
-                iconSize = 13.dp,
-                height = 28.dp,
-                fontSize = 12.sp,
-                enabled = !busy
+                iconSize = 12.dp,
+                height = 26.dp,
+                fontSize = 11.5.sp,
+                enabled = !busy,
+                // Ancho fijo: el borde derecho queda alineado en
+                // todas las filas, bloquee o no el equipo (128 dp
+                // cubre «Desbloquear» a 11,5 sp + icono 12 dp +
+                // hueco 8 dp + relleno 2×18 dp).
+                modifier = Modifier.width(128.dp)
             )
         }
-        // Consumo (dev-use): a 36 px del borde (28 de icono + 8 de
+        // Consumo (dev-use): a 34 px del borde (26 de icono + 8 de
         // hueco). En DEMO, la barra es la parte del total de los
         // equipos; en real el módem no entrega este dato.
         if (device.monthBytes != null) {
@@ -1447,7 +1456,7 @@ private fun DeviceRow(
                 0
             }
             Row(
-                modifier = Modifier.padding(start = 36.dp, top = 4.dp),
+                modifier = Modifier.padding(start = 34.dp, top = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -1462,7 +1471,7 @@ private fun DeviceRow(
                     } else {
                         Emerald
                     },
-                    barHeight = BarHeightSmall,
+                    barHeight = 5.dp,
                     modifier = Modifier.weight(1f)
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1471,14 +1480,14 @@ private fun DeviceRow(
                         color = White,
                         fontFamily = JetBrainsMono,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp
+                        fontSize = 11.5.sp
                     )
                     Text(
                         text = " · $pct %",
                         color = TertiaryText,
                         fontFamily = JetBrainsMono,
                         fontWeight = FontWeight.Medium,
-                        fontSize = 10.5.sp
+                        fontSize = 10.sp
                     )
                 }
             }
@@ -1487,8 +1496,8 @@ private fun DeviceRow(
                 text = "Consumo: no disponible",
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(start = 36.dp, top = 4.dp)
+                fontSize = 11.5.sp,
+                modifier = Modifier.padding(start = 34.dp, top = 3.dp)
             )
         }
     }

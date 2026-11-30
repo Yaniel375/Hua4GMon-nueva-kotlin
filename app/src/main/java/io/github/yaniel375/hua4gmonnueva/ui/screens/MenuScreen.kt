@@ -265,11 +265,15 @@ fun MenuScreen(
 }
 
 /**
- * Una fila de 84 dp de la tarjeta 1: baldosa 36 dp con glifo de
- * 19 dp en esmeralda, título 15,5 sp/600 + subtítulo 13 sp, y a la
- * derecha el accesorio que toque (chevron, valor o interruptor).
- * `onClick == null` → fila sin botón (Modo demo: solo el
- * interruptor actúa).
+ * Una fila de 84 dp de la tarjeta 1: relleno 12×16 px y hueco
+ * uniforme de 12 px entre baldosa, texto y accesorios (vista viva
+ * `.menu-row`: `padding: 12px 16px; gap: 12px` — antes la fila no
+ * llevaba relleno y la baldosa y el chevron quedaban pegados al
+ * borde de la píldora, y el valor «Esmeralda» pegado al chevron).
+ * Baldosa 36 dp con glifo de 19 dp en esmeralda, título 15,5 sp/600
+ * + subtítulo 13 sp, y a la derecha el accesorio que toque
+ * (chevron, valor o interruptor). `onClick == null` → fila sin
+ * botón (Modo demo: solo el interruptor actúa).
  */
 /**
  * Hoja «Contraseña del router» (vista viva §13, 2026-11-30):
@@ -483,6 +487,11 @@ private fun MenuRow(
             .shadow(14.dp, PillShape)
             .glassSurface(PillShape)
             .border(BorderWidth, GlassBorder, PillShape)
+            // Relleno 12×16 px y hueco uniforme de 12 px entre todos
+            // los elementos (vista viva `.menu-row`): sin esto la
+            // baldosa quedaba pegada al borde izquierdo, el chevron
+            // y el interruptor al derecho, y el valor al chevron.
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .then(
                 if (onClick != null) {
                     // Fila de Menú de la vista: presión .98 + brillo 1.22.
@@ -496,7 +505,8 @@ private fun MenuRow(
                     Modifier.clip(PillShape)
                 }
             ),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
             modifier = Modifier
@@ -516,9 +526,7 @@ private fun MenuRow(
             )
         }
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp)
+            modifier = Modifier.weight(1f)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

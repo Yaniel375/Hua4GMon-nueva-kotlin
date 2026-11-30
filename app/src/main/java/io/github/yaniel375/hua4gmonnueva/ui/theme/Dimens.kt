@@ -39,8 +39,17 @@ val MenuRowHeight = 84.dp
 val BottomBarHeight = 68.dp
 val BottomBarOffset = 22.dp
 
-/** Padding inferior del contenido para librar la barra flotante. */
-val ScreenBottomPadding = 136.dp
+/**
+ * Respiro final del contenido con scroll y del pie (2026-11-30):
+ * 12 dp. Antes eran 136 dp para «librar» la barra flotante, pero
+ * eso solo fijaba dónde terminaba la última tarjeta: mientras se
+ * desplazaba, todo el contenido viajaba por detrás de la barra
+ * (el viewport llegaba hasta el borde inferior de la pantalla).
+ * Ahora la zona de la barra la reserva el propio `ScreenScaffold`
+ * (su Column exterior termina por encima de la barra + insets), así
+ * que aquí solo queda el hueco normal de final de contenido.
+ */
+val ScreenBottomPadding = 12.dp
 
 /** Desenfoque del cristal (dp), igual que en la app Python. */
 val BlurRadius = 28.dp

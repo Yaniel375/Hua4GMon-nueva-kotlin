@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,7 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontTitle
@@ -102,11 +106,21 @@ fun StatusText(
  *
  * `footer` (solo lo usa Menú) se renderiza en la Column exterior,
  * DEBAJO del área con scroll, con padding inferior
- * `ScreenBottomPadding` para despejar la barra flotante igual que
- * el contenido: es el `.app-footer` de la vista (`margin-top:
- * auto`), anclado abajo en vez de quedar justo debajo de la
- * última tarjeta (M-M13). Es nullable para que las pantallas que
- * no lo usan no pierdan 136 dp de área con scroll.
+ * `ScreenBottomPadding`: es el `.app-footer` de la vista
+ * (`margin-top: auto`), anclado abajo en vez de quedar justo
+ * debajo de la última tarjeta (M-M13). Es nullable para que las
+ * pantallas que no lo usan no pierdan área con scroll.
+ *
+ * Zona de la barra inferior (2026-11-30): la Column exterior
+ * reserva abajo la altura de la barra (68 dp) + su distancia al
+ * borde (22 dp) + un hueco de 12 dp, MÁS los insets de la barra de
+ * navegación del sistema (`navigationBarsPadding`, área segura
+ * inferior). Así el viewport con scroll TERMINA por encima de la
+ * barra: ninguna tarjeta pasa por detrás de ella mientras se
+ * desplaza (antes el viewport llegaba hasta el borde inferior y
+ * solo el padding interior de 136 dp fijaba dónde terminaba la
+ * última tarjeta en reposo). `reserveBarSpace = false` solo lo usa
+ * Conexión, la única pantalla sin barra inferior.
  *
  * La pastilla DEMO va DENTRO del área con scroll, como primer
  * elemento antes del contenido, así que sigue desplazándose con
@@ -120,6 +134,7 @@ fun ScreenScaffold(
     glowColor: Color? = null,
     glowAlpha: Float = 0f,
     centerContent: Boolean = false,
+    reserveBarSpace: Boolean = true,
     modifier: Modifier = Modifier,
     header: @Composable ColumnScope.() -> Unit = {},
     footer: (@Composable ColumnScope.() -> Unit)? = null,
@@ -143,10 +158,19 @@ fun ScreenScaffold(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .navigationBarsPadding()
                 .padding(
                     start = SpaceScreenMargin,
                     end = SpaceScreenMargin,
-                    top = SpaceL
+                    top = SpaceL,
+                    // Zona de la barra (68 + 22 dp) + hueco de 12 dp:
+                    // el área con scroll termina por encima de la
+                    // barra flotante; nada pasa por detrás de ella.
+                    bottom = if (reserveBarSpace) {
+                        BottomBarHeight + BottomBarOffset + SpaceCardGap
+                    } else {
+                        0.dp
+                    }
                 ),
             verticalArrangement = Arrangement.spacedBy(SpaceCardGap)
         ) {

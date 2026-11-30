@@ -225,6 +225,8 @@ fun ConnectionScreen(
         glowColor = GlowLavender,
         glowAlpha = 0.07f,
         centerContent = true,
+        // Sin barra inferior en Conexión: no se reserva su zona.
+        reserveBarSpace = false,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {

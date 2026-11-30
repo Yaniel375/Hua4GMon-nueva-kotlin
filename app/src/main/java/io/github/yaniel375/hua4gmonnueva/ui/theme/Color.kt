@@ -147,3 +147,11 @@ val GlowLavender = Color(0xFF94A3B8)
 
 /** Fondo de las ventanas emergentes (cristal oscuro). */
 val DialogBackground = Color(0xFF121212)
+
+/**
+ * Fondo de la barra inferior (2026-11-30): negro verdoso OPACO
+ * (10, 15, 13). La barra llevaba el cristal gris translúcido de
+ * las tarjetas (`GlassTop/Mid/Bottom`, alfas .55–.72) y el contenido
+ * se veía a través de ella; con fondo opaco nada pasa por detrás.
+ */
+val BarSurface = Color(0xFF0A0F0D)

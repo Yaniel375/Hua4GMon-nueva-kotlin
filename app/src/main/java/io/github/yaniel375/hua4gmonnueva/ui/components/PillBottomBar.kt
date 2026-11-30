@@ -23,11 +23,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BarSurface
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MintActiveAlpha
@@ -52,9 +54,18 @@ private data class BarItem(
 /**
  * Barra inferior flotante en píldora (68 dp): 5 pestañas, solo la
  * activa muestra icono + texto en esmeralda, las demás solo icono.
- * Usa el mismo cristal gris que las tarjetas. Igual que en la app
- * Python. La píldora activa lleva borde esmeralda 48 % y sombra
- * 0 6px 16px esmeralda 20 % (vista viva, `.nav-item.active`).
+ * Fondo OPACO negro verdoso (`BarSurface`): antes llevaba el mismo
+ * cristal gris translúcido que las tarjetas (alfas .55–.72) y el
+ * contenido se veía a través de la barra mientras se desplazaba.
+ * Borde sutil `GlassBorder` y sombra de 14 dp para separarla del
+ * contenido. Igual que en la app Python. La píldora activa lleva
+ * borde esmeralda 48 % y sombra 0 6px 16px esmeralda 20 % (vista
+ * viva, `.nav-item.active`).
+ *
+ * El área con scroll de las pantallas termina POR ENCIMA de la
+ * barra (lo reserva `ScreenScaffold`): ninguna tarjeta pasa por
+ * detrás de ella. La barra en sí no se mueve: sigue fija abajo,
+ * a 22 dp del borde + insets del sistema (MainActivity).
  *
  * Dos variantes (vista viva v32, `go()` con HOME_GROUP): la
  * principal (Inicio, Señal, Información, Red, Menú) para
@@ -104,7 +115,9 @@ fun PillBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .height(BottomBarHeight)
-            .glassSurface(PillShape)
+            .shadow(14.dp, PillShape)
+            .background(BarSurface, PillShape)
+            .border(BorderWidth, GlassBorder, PillShape)
             .padding(horizontal = SpaceXS),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically

@@ -86,13 +86,21 @@ import kotlin.math.roundToInt
  * viven en Información → Estación.
  *
  * El giro del botón de actualizar al pulsar es animación (Etapa 3).
+ *
+ * El hero «Estado de fijación» muestra la fijación de celda
+ * (`fixedCell`, solo local: PCI/EARFCN validados en Celda) con
+ * prioridad sobre el bloqueo de bandas del router; sin celda
+ * fijada, muestra el bloqueo de bandas (una banda: «B1 fijada.»,
+ * varias: «B1 + B3 fijadas.»). La fijación de bandas limpia la de
+ * celda (la última acción manda, como en la vista).
  */
 @Composable
 fun HomeScreen(
     viewModel: RouterViewModel,
     isDemo: Boolean,
     onNavigateToBands: () -> Unit,
-    onNavigateToCell: () -> Unit
+    onNavigateToCell: () -> Unit,
+    fixedCell: Pair<Int, Int>? = null
 ) {
     val snap by viewModel.snapshot.collectAsState()
     val scope = rememberCoroutineScope()
@@ -107,10 +115,16 @@ fun HomeScreen(
     LaunchedEffect(Unit) { loadConfig() }
 
     val locked = config?.locked
-    val lockState = if (locked.isNullOrEmpty()) "Libre" else "Fijado"
+    val lockState = when {
+        fixedCell != null -> "Celda fijada"
+        locked.isNullOrEmpty() -> "Libre"
+        else -> "Fijado"
+    }
     val lockDesc = when {
+        fixedCell != null -> "PCI ${fixedCell.first} · EARFCN ${fixedCell.second}."
         locked == null -> "Sin datos del bloqueo"
         locked.isEmpty() -> "Nada fijado."
+        locked.size == 1 -> "B${locked[0]} fijada."
         else -> locked.joinToString(" + ") { "B$it" } + " fijadas."
     }
 

@@ -36,6 +36,7 @@ import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModelFactory
 import io.github.yaniel375.hua4gmonnueva.ui.AppSettings
 import io.github.yaniel375.hua4gmonnueva.ui.components.BandLockUiState
+import io.github.yaniel375.hua4gmonnueva.ui.components.BottomBarVariant
 import io.github.yaniel375.hua4gmonnueva.ui.components.PillBottomBar
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
 import io.github.yaniel375.hua4gmonnueva.ui.screens.BandsScreen
@@ -64,6 +65,24 @@ class MainActivity : ComponentActivity() {
 
     /** Estado del panel de Band Lock, compartido entre Red y Bandas. */
     val bandLockState = BandLockUiState()
+
+    /**
+     * Celda fijada en la pantalla Celda (PCI, EARFCN): SOLO local
+     * (validación + hero de Inicio), sin bloqueo al router. La
+     * fijación de bandas la limpia (la última acción manda).
+     */
+    var fixedCell: Pair<Int, Int>? by mutableStateOf(null)
+        private set
+
+    /** Fija la celda validada (hero «Celda fijada»). */
+    fun setFixedCell(pci: Int, earfcn: Int) {
+        fixedCell = pci to earfcn
+    }
+
+    /** Quita la fijación de celda (el hero vuelve al bloqueo de bandas). */
+    fun clearFixedCell() {
+        fixedCell = null
+    }
 
     var currentViewModel: RouterViewModel? by mutableStateOf(null)
         private set
@@ -196,10 +215,11 @@ class MainActivity : ComponentActivity() {
         currentViewModel?.connect()
     }
 
-    /** Desconectar y limpiar el estado del panel de Band Lock. */
+    /** Desconectar y limpiar el estado del panel de Band Lock y la celda fijada. */
     fun disconnect() {
         currentViewModel?.disconnect()
         bandLockState.reset()
+        fixedCell = null
         isDemo = false
     }
 }
@@ -209,11 +229,14 @@ fun Hua4GMonApp(activity: MainActivity) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = NavDestination.fromRoute(backStackEntry?.destination?.route)
-    // Bandas y Celda son subpantallas de Inicio: la barra marca Inicio.
-    val barDestination = when (current) {
-        NavDestination.Bands, NavDestination.Cell -> NavDestination.Home
-        else -> current
-    }
+    // Barra del grupo Inicio (Inicio, Bandas, Señal, Red, Menú) para
+    // Inicio/Bandas/Celda; principal para el resto. En Bandas el
+    // activo es Bandas (icono en esmeralda, sin texto); en Celda
+    // ningún ítem queda activo (Celda no es ítem de ninguna barra).
+    val barVariant = if (current == NavDestination.Home ||
+        current == NavDestination.Bands || current == NavDestination.Cell
+    ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
+    val barCurrent: NavDestination? = if (current == NavDestination.Cell) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
     val viewModel = activity.currentViewModel
@@ -256,7 +279,8 @@ fun Hua4GMonApp(activity: MainActivity) {
                         },
                         onNavigateToCell = {
                             navController.navigate(NavDestination.Cell.route)
-                        }
+                        },
+                        fixedCell = activity.fixedCell
                     )
                 }
                 composable(NavDestination.Signal.route) {
@@ -305,13 +329,27 @@ fun Hua4GMonApp(activity: MainActivity) {
                         viewModel = viewModel,
                         isDemo = activity.isDemo,
                         bandLockState = activity.bandLockState,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navController.popBackStack() },
+                        // La fijación de bandas limpia la de celda.
+                        onApplied = {
+                            activity.clearFixedCell()
+                            navController.popBackStack()
+                        }
                     )
                 }
                 composable(NavDestination.Cell.route) {
                     CellScreen(
+                        viewModel = viewModel,
                         isDemo = activity.isDemo,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navController.popBackStack() },
+                        onFixed = { pci, earfcn ->
+                            activity.setFixedCell(pci, earfcn)
+                            navController.popBackStack()
+                        },
+                        onCleared = {
+                            activity.clearFixedCell()
+                            navController.popBackStack()
+                        }
                     )
                 }
                 composable(NavDestination.Connection.route) {
@@ -336,7 +374,8 @@ fun Hua4GMonApp(activity: MainActivity) {
         }
         if (showBar) {
             PillBottomBar(
-                current = barDestination,
+                current = barCurrent,
+                variant = barVariant,
                 onNavigate = { destination ->
                     navController.navigate(destination.route) {
                         popUpTo(NavDestination.Home.route) { saveState = true }

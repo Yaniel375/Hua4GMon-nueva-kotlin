@@ -22,9 +22,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
@@ -40,7 +42,9 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * alto 48 dp, icono principal opcional de 20 dp en esmeralda; al
  * enfocar, borde esmeralda 55 % + anillo de foco de 3 dp esmeralda 18 %.
  * `focusRequester` permite llevar el focus al campo (validación de
- * Conexión: el primer campo vacío recibe el focus).
+ * Conexión y Celda: el campo inválido recibe el focus). `fontFamily`
+ * y `height` solo los cambia Celda (JetBrains Mono 16 px, alto
+ * mínimo 52 dp de la vista viva); el resto usa Inter y 48 dp.
  */
 @Composable
 fun CrystalTextField(
@@ -52,6 +56,8 @@ fun CrystalTextField(
     trailingIcon: @Composable (() -> Unit)? = null,
     leadingIcon: ImageVector? = null,
     focusRequester: FocusRequester? = null,
+    fontFamily: FontFamily = Inter,
+    height: Dp = ButtonHeight,
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -72,7 +78,7 @@ fun CrystalTextField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(ButtonHeight)
+                .height(height)
                 .then(
                     if (focusRequester != null) {
                         Modifier.focusRequester(focusRequester)
@@ -84,7 +90,7 @@ fun CrystalTextField(
                 Text(
                     text = hint,
                     color = SecondaryText,
-                    fontFamily = Inter,
+                    fontFamily = fontFamily,
                     fontSize = FontField
                 )
             },
@@ -105,7 +111,7 @@ fun CrystalTextField(
                 null
             },
             trailingIcon = trailingIcon,
-            textStyle = TextStyle(fontFamily = Inter, fontSize = FontField, color = White),
+            textStyle = TextStyle(fontFamily = fontFamily, fontSize = FontField, color = White),
             shape = FieldShape,
             colors = OutlinedTextFieldDefaults.colors(
                 // Borde al enfocar: esmeralda 55 %; sin enfocar, el borde

@@ -21,6 +21,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.CircleShape
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BackButtonWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
@@ -28,6 +30,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
@@ -118,4 +122,32 @@ fun BackButton(
         height = ButtonHeight,
         modifier = modifier.width(BackButtonWidth)
     )
+}
+
+/**
+ * Botón circular «Atrás» de 48 dp con chevron (cabeceras de Bandas
+ * y Celda, como la vista viva: «Volver a Inicio»). Mismo cristal
+ * que el botón circular de actualizar de Inicio.
+ */
+@Composable
+fun CircleBackButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(ButtonHeight)
+            .clip(CircleShape)
+            .glassSurface(CircleShape)
+            .border(BorderWidth, GlassBorder, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = AppIcons.ChevronLeft,
+            contentDescription = "Volver a Inicio",
+            modifier = Modifier.size(IconSize),
+            tint = White
+        )
+    }
 }

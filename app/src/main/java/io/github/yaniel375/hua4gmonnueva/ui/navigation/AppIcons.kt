@@ -4,9 +4,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CallSplit
 import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Public
@@ -30,6 +33,7 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.Speed
@@ -70,11 +74,13 @@ object AppIcons {
     /** Diana (RSRP) y onda (RSRQ) de las tarjetas de Señal; velocímetro de Velocidades. */
     val Target: ImageVector = Icons.Outlined.GpsFixed
     val Waves: ImageVector = Icons.Outlined.Waves
+    val Wrench: ImageVector = Icons.Outlined.Build
     val Speed: ImageVector = Icons.Outlined.Speed
     /** SIM de la tarjeta «SIM y dispositivo» de Información. */
     val SimCard: ImageVector = Icons.Outlined.SimCard
     /** Persona (usuario), matraz (Modo de prueba), entrar (Conectar) y ayuda de Conexión. */
     val Person: ImageVector = Icons.Outlined.Person
+    val Pin: ImageVector = Icons.Outlined.Place
     val Flask: ImageVector = Icons.Outlined.Science
     val Login: ImageVector = Icons.Outlined.Login
     val Help: ImageVector = Icons.Outlined.HelpOutline
@@ -96,6 +102,8 @@ object AppIcons {
     val Router: ImageVector = Icons.Outlined.Router
     val CallSplit: ImageVector = Icons.Outlined.CallSplit
     /** Chevron de la fila «Escáner» y check de la opción elegida en la hoja Tema (Menú). */
+    val ChevronLeft: ImageVector = Icons.Outlined.ChevronLeft
     val ChevronRight: ImageVector = Icons.Outlined.ChevronRight
+    val Gear: ImageVector = Icons.Outlined.Settings
     val Check: ImageVector = Icons.Outlined.Check
 }

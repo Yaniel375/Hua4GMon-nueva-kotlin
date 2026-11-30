@@ -1,132 +1,240 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import androidx.compose.foundation.background
+import android.widget.Toast
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import io.github.yaniel375.hua4gmonnueva.ui.components.BackButton
+import androidx.compose.ui.unit.dp
+import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
+import io.github.yaniel375.hua4gmonnueva.ui.components.CircleBackButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
-import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
-import io.github.yaniel375.hua4gmonnueva.ui.components.StatusText
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
-import io.github.yaniel375.hua4gmonnueva.ui.theme.AmberBorderAlpha
-import io.github.yaniel375.hua4gmonnueva.ui.theme.AmberGlassAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
-import io.github.yaniel375.hua4gmonnueva.ui.theme.FieldShape
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 
 /**
- * Celda (ui/cell.py): SOLO validación local de PCI (0–503) y
- * EARFCN (0–262143). NO aplica ningún bloqueo al router: el
- * bloqueo de celda no está verificado en el E8372h-153 y la
- * pantalla lo dice en texto, junto al título.
+ * Celda, como la vista interactiva v32 (#scr-celda): cabecera con
+ * Atrás circular + «Celda», texto de apoyo, tarjeta «Celda objetivo»
+ * (baldosa de pin en cian) con PCI y EARFCN, error rojo oculto BAJO
+ * la tarjeta con los textos exactos de la vista, y botones
+ * «Fijar celda» / «Quitar fijación» a 48 px.
+ *
+ * SOLO validación local (PCI 0–503, EARFCN 0–262143): NO aplica
+ * ningún bloqueo al router. Sin aviso ámbar, sin hoja de
+ * confirmación, sin estado «aplicando». Los valores iniciales NO
+ * son fijos: vienen de la sesión viva (PCI/EARFCN actuales) o
+ * quedan vacíos si no hay dato; «Quitar fijación» los restaura a
+ * esos valores vivos. Al fijar, el hero de Inicio muestra
+ * «Celda fijada» y se vuelve a Inicio.
  */
 @Composable
 fun CellScreen(
+    viewModel: RouterViewModel,
     isDemo: Boolean,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onFixed: (pci: Int, earfcn: Int) -> Unit,
+    onCleared: () -> Unit
 ) {
+    val snap by viewModel.snapshot.collectAsState()
+    val context = LocalContext.current
+    val pciFocus = remember { FocusRequester() }
+    val earfcnFocus = remember { FocusRequester() }
     var pciText by remember { mutableStateOf("") }
     var earfcnText by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf("") }
-    var resultOk by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
-    fun validate() {
+    // Valores iniciales de la sesión viva (una sola vez: no se pisa
+    // lo que el usuario ya escribió).
+    LaunchedEffect(snap?.pci) {
+        if (pciText.isEmpty()) {
+            snap?.pci?.let { pciText = it.toString() }
+        }
+    }
+    LaunchedEffect(snap?.earfcn) {
+        if (earfcnText.isEmpty()) {
+            snap?.earfcn?.let { earfcnText = it.toString() }
+        }
+    }
+
+    fun fixCell() {
         val pci = pciText.trim().toIntOrNull()
-        val earfcn = earfcnText.trim().toIntOrNull()
-        val errors = mutableListOf<String>()
         if (pci == null || pci !in 0..503) {
-            errors.add("PCI debe ser un número entre 0 y 503.")
+            error = "PCI no válido: escribe un número entero entre 0 y 503."
+            pciFocus.requestFocus()
+            return
         }
+        val earfcn = earfcnText.trim().toIntOrNull()
         if (earfcn == null || earfcn !in 0..262143) {
-            errors.add("EARFCN debe ser un número entre 0 y 262143.")
+            error = "EARFCN no válido: escribe un número entero entre 0 y 262143."
+            earfcnFocus.requestFocus()
+            return
         }
-        if (errors.isEmpty()) {
-            result = "PCI $pci y EARFCN $earfcn son válidos."
-            resultOk = true
-        } else {
-            result = errors.joinToString("\n")
-            resultOk = false
-        }
+        error = null
+        Toast.makeText(
+            context,
+            "Celda fijada · PCI $pci · EARFCN $earfcn",
+            Toast.LENGTH_SHORT
+        ).show()
+        onFixed(pci, earfcn)
+    }
+
+    fun clearFixation() {
+        error = null
+        pciText = snap?.pci?.toString() ?: ""
+        earfcnText = snap?.earfcn?.toString() ?: ""
+        Toast.makeText(context, "Fijación de celda retirada", Toast.LENGTH_SHORT).show()
+        onCleared()
     }
 
     ScreenScaffold(
         isDemo = isDemo,
         glowColor = Mint,
         glowAlpha = GlowAlpha,
-        header = { ScreenTitle(text = "Celda") }
+        header = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircleBackButton(onClick = onBack)
+                ScreenTitle(
+                    text = "Celda",
+                    modifier = Modifier.padding(start = SpaceCardGap)
+                )
+            }
+            Text(
+                text = "Fija el módem a una celda concreta por su PCI y su EARFCN. " +
+                    "Útil para quedarte en la torre con mejor señal.",
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontSize = FontBody
+            )
+        }
     ) {
-        // Aviso visible junto al título: solo validación local.
-        Text(
-            text = "Solo validación local: esta pantalla NO aplica ningún " +
-                "bloqueo al router. El bloqueo de celda no está " +
-                "verificado en el E8372h-153.",
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(FieldShape)
-                .background(Amber.copy(alpha = AmberGlassAlpha))
-                .border(BorderWidth, Amber.copy(alpha = AmberBorderAlpha), FieldShape)
-                .padding(SpaceS),
-            color = Amber,
-            fontFamily = Inter,
-            fontWeight = FontWeight.Bold,
-            fontSize = FontBody
-        )
         CrystalCard(modifier = Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                FieldLabel("PCI (0–503)")
+                // Cabecera interior: baldosa 36 dp con pin en cian.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(IconTileSize)
+                            .clip(RoundedCornerShape(11.dp))
+                            .glassSurface(RoundedCornerShape(11.dp))
+                            .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Pin,
+                            contentDescription = null,
+                            modifier = Modifier.size(IconTileIconSize),
+                            tint = Cyan
+                        )
+                    }
+                    Text(
+                        text = "Celda objetivo",
+                        color = White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = FontSectionTitle,
+                        modifier = Modifier.padding(start = SpaceXS)
+                    )
+                }
+                Text(
+                    text = "PCI",
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = FontLabel,
+                    letterSpacing = LabelTracking
+                )
                 CrystalTextField(
                     value = pciText,
                     onValueChange = { pciText = it.filter { c -> c.isDigit() } },
-                    hint = "Ej.: 287",
                     keyboardType = KeyboardType.Number,
+                    focusRequester = pciFocus,
+                    fontFamily = JetBrainsMono,
+                    height = 52.dp,
                     modifier = Modifier.fillMaxWidth()
                 )
-                FieldLabel("EARFCN (0–262143)")
+                Text(
+                    text = "EARFCN",
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = FontLabel,
+                    letterSpacing = LabelTracking
+                )
                 CrystalTextField(
                     value = earfcnText,
                     onValueChange = { earfcnText = it.filter { c -> c.isDigit() } },
-                    hint = "Ej.: 1300",
                     keyboardType = KeyboardType.Number,
+                    focusRequester = earfcnFocus,
+                    fontFamily = JetBrainsMono,
+                    height = 52.dp,
                     modifier = Modifier.fillMaxWidth()
                 )
-                CrystalButton(
-                    text = "Validar celda",
-                    onClick = { validate() },
-                    style = ButtonStyle.Primary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (result.isNotEmpty()) {
-                    StatusText(
-                        text = result,
-                        color = if (resultOk) Mint else Red
-                    )
-                }
             }
         }
-        BackButton(onClick = onBack)
+        if (error != null) {
+            Text(
+                text = error!!,
+                color = Red,
+                fontFamily = Inter,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = FontBody,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        CrystalButton(
+            text = "Fijar celda",
+            onClick = { fixCell() },
+            style = ButtonStyle.Primary,
+            modifier = Modifier.fillMaxWidth()
+        )
+        CrystalButton(
+            text = "Quitar fijación",
+            onClick = { clearFixation() },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

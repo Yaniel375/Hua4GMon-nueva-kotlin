@@ -49,6 +49,8 @@ interface RouterClient {
     suspend fun setMacFilterSettings(data: Map<String, Any?>)
     suspend fun mobileDataswitch(): Map<String, Any?>
     suspend fun setMobileDataswitch(value: Int)
+    /** POST user/password: cambia la contraseña de administración. */
+    suspend fun changeRouterPassword(current: String, new: String): Boolean
     suspend fun getEndpoint(endpoint: String): Map<String, Any?>
     suspend fun close()
 }
@@ -61,6 +63,7 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     private val dialUp = DialUpApi(session)
     private val sms = SmsApi(session)
     private val wlan = WlanApi(session)
+    private val user = UserApi(session)
 
     override suspend fun deviceInformation(): Map<String, Any?> = device.information()
     override suspend fun deviceSignal(): Map<String, Any?> = device.signal()
@@ -121,6 +124,9 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     override suspend fun setMobileDataswitch(value: Int) {
         dialUp.setMobileDataswitch(value)
     }
+
+    override suspend fun changeRouterPassword(current: String, new: String): Boolean =
+        user.changePassword(current, new)
 
     override suspend fun getEndpoint(endpoint: String): Map<String, Any?> =
         session.getShortTimeout(endpoint)
@@ -227,11 +233,18 @@ interface RouterDataSource {
     /** Equipos conectados a la Wi-Fi y bloqueo por filtro MAC. */
     suspend fun connectedDevices(): List<ConnectedDevice>
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean
+    /**
+     * Contraseña de administración del router: la cambia en el
+     * módem y vuelve a entrar con la nueva (el router cierra la
+     * sesión al cambiarla). Devuelve false si la reentrada falla.
+     */
+    suspend fun changeRouterPassword(current: String, new: String): Boolean
 }
 
 class RouterSession(
     val ip: String,
-    val password: String,
+    /** Contraseña actual de la sesión: cambia al cambiar la contraseña del router. */
+    var password: String,
     val username: String = DefaultUsername,
     val timeoutSeconds: Double = DefaultTimeoutSeconds,
     private val factory: RouterClientFactory = ::huaweiClientFactory,
@@ -702,6 +715,22 @@ class RouterSession(
             val isListed = after.entries.any { normalizeMac(it.first) == mac }
             if (blocked) isListed else !isListed
         }
+
+    /**
+     * Cambia la contraseña de administración del router. El router
+     * cierra la sesión al cambiarla (Huawei): se guarda la nueva y
+     * se vuelve a entrar con ella para seguir conectado sin echar
+     * al usuario a Conexión. Devuelve false si la reentrada falla
+     * (la contraseña ya cambió: el llamador desconecta y Conexión
+     * trae la nueva prellenada).
+     */
+    override suspend fun changeRouterPassword(current: String, new: String): Boolean {
+        mutex.withLock {
+            requireClient().changeRouterPassword(current, new)
+            password = new
+        }
+        return runCatching { open() }.isSuccess
+    }
 
     /**
      * Reconectar los datos móviles sin reiniciar el router.

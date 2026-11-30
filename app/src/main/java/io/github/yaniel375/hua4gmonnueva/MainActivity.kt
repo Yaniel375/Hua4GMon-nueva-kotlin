@@ -231,6 +231,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Tras cambiar la contraseña en el Menú, la guardada se
+     * actualiza solo si el usuario la tenía guardada («Guardar
+     * contraseña» en Conexión): si no, la próxima vez el campo
+     * arranca vacío, como antes.
+     */
+    fun updateStoredPassword(newPassword: String) {
+        if (settings.remember) {
+            settings.updatePassword(newPassword)
+        }
+    }
+
     /** Usar el modo DEMO (datos simulados, sin router). */
     fun connectDemo() {
         isDemo = true
@@ -360,12 +372,11 @@ fun Hua4GMonApp(activity: MainActivity) {
                 }
                 composable(NavDestination.Menu.route) {
                     // Desconectar (también al apagar el interruptor
-                    // «Modo demo»): vuelve a Conexión con el aviso.
-                    val doDisconnect = {
+                    // «Modo demo» y al cambiar la contraseña sin
+                    // reconexión): vuelve a Conexión con el aviso.
+                    val doDisconnect = { notice: String ->
                         activity.disconnect()
-                        activity.showConnectionNotice(
-                            "Sesión cerrada · inicia sesión de nuevo"
-                        )
+                        activity.showConnectionNotice(notice)
                         navController.navigate(NavDestination.Connection.route) {
                             popUpTo(NavDestination.Home.route) { inclusive = true }
                         }
@@ -375,9 +386,21 @@ fun Hua4GMonApp(activity: MainActivity) {
                         isDemo = activity.isDemo,
                         host = activity.settings.host,
                         onDemoChange = { demo ->
-                            if (demo) activity.connectDemo() else doDisconnect()
+                            if (demo) {
+                                activity.connectDemo()
+                            } else {
+                                doDisconnect("Sesión cerrada · inicia sesión de nuevo")
+                            }
                         },
-                        onDisconnect = doDisconnect
+                        onDisconnect = {
+                            doDisconnect("Sesión cerrada · inicia sesión de nuevo")
+                        },
+                        onPasswordChanged = { newPassword, reconnected ->
+                            activity.updateStoredPassword(newPassword)
+                            if (!reconnected) {
+                                doDisconnect("Contraseña cambiada · inicia sesión de nuevo")
+                            }
+                        }
                     )
                 }
                 composable(NavDestination.Bands.route) {

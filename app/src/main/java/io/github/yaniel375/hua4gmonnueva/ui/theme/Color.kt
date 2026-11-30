@@ -21,6 +21,9 @@ val Mint = Emerald
 /** Esmeralda oscuro (extremo oscuro de degradados esmeralda). */
 val EmeraldDark = Color(0xFF1FBF86)
 
+/** Texto claro sobre tinte esmeralda (botones `.btn.lav` de la vista). */
+val MintText = Color(0xFFC9FFE7)
+
 @Deprecated("Usar EmeraldDark", ReplaceWith("EmeraldDark"))
 val MintDark = EmeraldDark
 

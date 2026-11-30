@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,7 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.ConnectedDevice
@@ -55,11 +58,14 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtBytes
+import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.fmtRate
 import io.github.yaniel375.hua4gmonnueva.ui.fmtSeconds
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarHeightLarge
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BarHeightSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeightSmall
@@ -69,7 +75,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
-import io.github.yaniel375.hua4gmonnueva.ui.theme.FontConnBw
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
@@ -84,6 +89,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
@@ -91,6 +97,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpinMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.TertiaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import kotlinx.coroutines.launch
@@ -150,6 +157,8 @@ fun HomeScreen(
     // Cada pulsación de actualizar recarga también el plan de datos
     // y el contador de SMS de las tarjetas de abajo.
     var refreshTick by remember { mutableStateOf(0) }
+    // La sesión viva para las filas del hero (banda y eNb:CID).
+    val snap by viewModel.snapshot.collectAsState()
 
     fun loadConfig() {
         scope.launch {
@@ -231,10 +240,29 @@ fun HomeScreen(
             }
         }
     ) {
-        // Hero: estado de fijación.
-        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        // Hero: estado de fijación (compacto, vista viva §9, 2026-11-30):
+        // relleno 12×14 px, baldosa de candado 40 px, «Libre» 30 px,
+        // todos los textos 13,5 px, filas clave-valor con 6 px y los
+        // botones Bandas/Celda lado a lado. La banda y el eNb:CID son
+        // de la sesión viva del router (o «—» sin datos), nunca demo.
+        val heroBand = if (snap?.bandLabel != null && snap?.bandLabel != "-" &&
+            snap?.freqMhz != null
+        ) {
+            "${snap?.bandLabel} | ${fmtNum(snap?.freqMhz, 0)}"
+        } else {
+            "—"
+        }
+        val heroEnb = if (snap?.enodeb != null && snap?.sector != null) {
+            "${snap?.enodeb} : ${snap?.sector}"
+        } else {
+            "—"
+        }
+        CrystalCard(
+            modifier = Modifier.fillMaxWidth().staggeredEnter(0),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.Top) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "ESTADO DE FIJACIÓN",
@@ -249,45 +277,62 @@ fun HomeScreen(
                             color = White,
                             fontFamily = Inter,
                             fontWeight = FontWeight.ExtraBold,
-                            // Estado grande de la vista: 38 px.
-                            fontSize = 38.sp
+                            // Estado grande de la vista (compacto): 30 px.
+                            fontSize = 30.sp,
+                            modifier = Modifier.padding(top = 4.dp)
                         )
                         Text(
                             text = lockDesc,
                             color = SecondaryText,
                             fontFamily = Inter,
-                            fontSize = FontBody
+                            fontSize = FontHeaderSubtitle,
+                            modifier = Modifier.padding(top = 3.dp)
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .glassSurface(RoundedCornerShape(16.dp))
-                            .border(BorderWidth, GlassBorder, RoundedCornerShape(16.dp)),
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .glassSurface(RoundedCornerShape(13.dp))
+                            .border(BorderWidth, GlassBorder, RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = AppIcons.Lock,
+                            imageVector = ViewIcons.Lock,
                             contentDescription = null,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(20.dp),
                             tint = Emerald
                         )
                     }
                 }
-                CrystalButton(
-                    text = "Bandas",
-                    onClick = onNavigateToBands,
-                    style = ButtonStyle.Primary,
-                    icon = AppIcons.Signal,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                CrystalButton(
-                    text = "Celda",
-                    onClick = onNavigateToCell,
-                    icon = AppIcons.CellTower,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(modifier = Modifier.padding(top = 8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(White.copy(alpha = 0.07f))
+                    )
+                    HeroKvRow(label = "Banda", value = heroBand, mono = false)
+                    HeroKvRow(label = "eNb : CID", value = heroEnb, mono = true)
+                }
+                Row(
+                    modifier = Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CrystalButton(
+                        text = "Bandas",
+                        onClick = onNavigateToBands,
+                        style = ButtonStyle.Tint,
+                        icon = ViewIcons.BarsTile,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CrystalButton(
+                        text = "Celda",
+                        onClick = onNavigateToCell,
+                        icon = ViewIcons.Pin,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
         // Tarjeta Consumo de datos (datos reales del módem).
@@ -306,21 +351,62 @@ fun HomeScreen(
     }
 }
 
-/** Baldosa de 48 px con icono, como la del hero y las tarjetas de Red. */
+/**
+ * Una fila clave-valor del hero (vista viva §9): 13,5 px en clave
+ * y valor, con 6 px arriba y abajo; la clave en blanco 65 % y el
+ * valor en blanco 600 (o mono 400 para el eNb:CID, como en
+ * Información).
+ */
 @Composable
-private fun CardTile(icon: androidx.compose.ui.graphics.vector.ImageVector) {
+private fun HeroKvRow(label: String, value: String, mono: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = SecondaryText,
+            fontFamily = Inter,
+            fontSize = 13.5.sp
+        )
+        Text(
+            text = value,
+            color = White,
+            fontFamily = if (mono) JetBrainsMono else Inter,
+            fontWeight = if (mono) FontWeight.Normal else FontWeight.SemiBold,
+            fontSize = 13.5.sp
+        )
+    }
+}
+
+/**
+ * Baldosa con icono, como la del hero y las tarjetas de Red.
+ * Por defecto 36 px con glifo de 19 px (§3); las tarjetas
+ * compactas de Inicio usan 40 px (Consumo) o 36 px (Dispositivos,
+ * achique del 2026-11-30) con su radio y glifo propios.
+ */
+@Composable
+private fun CardTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    size: Dp = IconTileSize,
+    iconSize: Dp = IconTileIconSize,
+    corner: Dp = 11.dp
+) {
     Box(
         modifier = Modifier
-            .size(IconTileSize)
-            .clip(RoundedCornerShape(11.dp))
-            .glassSurface(RoundedCornerShape(11.dp))
-            .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
+            .size(size)
+            .clip(RoundedCornerShape(corner))
+            .glassSurface(RoundedCornerShape(corner))
+            .border(BorderWidth, GlassBorder, RoundedCornerShape(corner)),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(IconTileIconSize),
+            modifier = Modifier.size(iconSize),
             tint = Emerald
         )
     }
@@ -374,45 +460,39 @@ private fun DataUsageCard(
     val currentPlan = plan
     val overThreshold = pct != null && currentPlan != null && pct >= currentPlan.threshold
 
-    CrystalCard(modifier = modifier) {
+    CrystalCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CardTile(AppIcons.DataUsage)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = SpaceXS),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Consumo de datos",
-                        color = White,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = FontSectionTitle
-                    )
-                    Text(
-                        text = "Período actual",
-                        color = SecondaryText,
-                        fontFamily = Inter,
-                        fontSize = FontSubtitle
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = fmtBytes(monthTotal),
-                        color = White,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = FontConnBw
-                    )
-                    Text(
-                        text = "Este mes",
-                        color = SecondaryText,
-                        fontFamily = Inter,
-                        fontSize = FontLabel
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CardTile(ViewIcons.PieChart, size = 40.dp, iconSize = 19.dp, corner = 14.dp)
+                Text(
+                    text = "Consumo de datos",
+                    color = White,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = FontSectionTitle,
+                    modifier = Modifier.padding(start = SpaceXS)
+                )
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "Este mes",
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = FontLabel,
+                    letterSpacing = LabelTracking
+                )
+                MonthFigure(monthTotal)
             }
             Row(modifier = Modifier.fillMaxWidth()) {
                 UsageValue("Bajada", monthDl, Modifier.weight(1f))
@@ -430,8 +510,10 @@ private fun DataUsageCard(
                         Text(
                             text = "${fmtBytes(monthTotal)} de ${fmtBytes(limit)} · $pct %",
                             color = if (overThreshold) Amber else SecondaryText,
-                            fontFamily = JetBrainsMono,
-                            fontSize = 11.sp
+                            fontFamily = Inter,
+                            fontSize = FontBody,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
                         )
                     }
                     monthTotal != null && monthTotal > 0 -> {
@@ -442,8 +524,10 @@ private fun DataUsageCard(
                         Text(
                             text = "Sin límite configurado",
                             color = SecondaryText,
-                            fontFamily = JetBrainsMono,
-                            fontSize = 11.sp
+                            fontFamily = Inter,
+                            fontSize = FontBody,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center
                         )
                     }
                     else -> {
@@ -538,10 +622,48 @@ private fun DataUsageCard(
     }
 }
 
-/** Una columna de volumen (etiqueta + valor mono). */
+/**
+ * Cifra del mes de la vista (27 px, peso 600) con su unidad en
+ * 13 px / blanco 65 % («9,5 GB», como en la vista viva §9).
+ */
+@Composable
+private fun MonthFigure(monthTotal: Long?) {
+    val text = fmtBytes(monthTotal)
+    if (text == "—") {
+        Text(
+            text = "—",
+            color = White,
+            fontFamily = Inter,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 27.sp
+        )
+        return
+    }
+    val parts = text.split(" ")
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(
+            text = parts[0],
+            color = White,
+            fontFamily = Inter,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 27.sp
+        )
+        if (parts.size > 1) {
+            Text(
+                text = " ${parts[1]}",
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp
+            )
+        }
+    }
+}
+
+/** Una columna de volumen (etiqueta + valor, centrada, como la vista §9). */
 @Composable
 private fun UsageValue(label: String, bytes: Long?, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = label,
             color = SecondaryText,
@@ -553,18 +675,24 @@ private fun UsageValue(label: String, bytes: Long?, modifier: Modifier = Modifie
         Text(
             text = fmtBytes(bytes),
             color = White,
-            fontFamily = JetBrainsMono,
-            fontWeight = FontWeight.Bold,
-            fontSize = 17.sp,
+            fontFamily = Inter,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.5.sp,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 3.dp)
         )
     }
 }
 
 /** Barra de progreso lineal (12 dp), con la animación de la vista. */
 @Composable
-private fun UsageBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+private fun UsageBar(
+    fraction: Float,
+    color: Color,
+    barHeight: Dp = BarHeightLarge,
+    modifier: Modifier = Modifier
+) {
     val reduced = LocalReducedMotion.current
     val animated by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
@@ -573,7 +701,7 @@ private fun UsageBar(fraction: Float, color: Color, modifier: Modifier = Modifie
     )
     Box(
         modifier = modifier
-            .height(BarHeightLarge)
+            .height(barHeight)
             .clip(PillShape)
             .background(Color.White.copy(alpha = RingTrackAlpha))
     ) {
@@ -794,7 +922,7 @@ private fun SmsHeaderButton(
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = AppIcons.Sms,
+            imageVector = ViewIcons.MessageCircle,
             contentDescription = "Mensajes SMS",
             modifier = Modifier.size(20.dp),
             tint = White
@@ -852,47 +980,65 @@ private fun DevicesCard(
     LaunchedEffect(refreshTick) { loadDevices() }
 
     val currentDevices = devices
-    val maxBytes = currentDevices?.mapNotNull { it.monthBytes }?.maxOrNull() ?: 0L
+    // Total del mes de la sesión viva, para la línea de cabecera
+    // («4 conectados · 9,5 GB este mes»); en DEMO coincide con la
+    // suma de los consumos de la vista.
+    val snap by viewModel.snapshot.collectAsState()
+    val monthDl = snap?.monthDl
+    val monthUl = snap?.monthUl
+    val monthTotal = if (monthDl != null && monthUl != null) monthDl + monthUl else null
+    // La barra de cada equipo es su parte del TOTAL de los equipos
+    // (la vista: 4,1 de 9,5 GB = 43 %), no del máximo.
+    val totalBytes = currentDevices?.mapNotNull { it.monthBytes }?.sum() ?: 0L
+    val connectedCount = currentDevices?.count { !it.blocked } ?: 0
+    val blockedCount = currentDevices?.count { it.blocked } ?: 0
+    val countLine = if (currentDevices == null) {
+        null
+    } else if (blockedCount > 0) {
+        "$connectedCount ${if (connectedCount == 1) "conectado" else "conectados"} · " +
+            "$blockedCount ${if (blockedCount == 1) "bloqueado" else "bloqueados"} · " +
+            "${fmtBytes(monthTotal)} este mes"
+    } else {
+        "$connectedCount ${if (connectedCount == 1) "conectado" else "conectados"} · " +
+            "${fmtBytes(monthTotal)} este mes"
+    }
 
-    CrystalCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CardTile(AppIcons.Devices)
-                Column(
+    CrystalCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CardTile(
+                    ViewIcons.MonitorSmartphone,
+                    size = 36.dp,
+                    iconSize = 17.dp,
+                    corner = 12.dp
+                )
+                Text(
+                    text = "Dispositivos conectados",
+                    color = White,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(start = SpaceXS)
+                )
+            }
+            if (countLine != null) {
+                Text(
+                    text = countLine,
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = 12.5.sp,
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(start = SpaceXS),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Dispositivos conectados",
-                        color = White,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = FontSectionTitle
-                    )
-                    Text(
-                        text = "Wi-Fi del router",
-                        color = SecondaryText,
-                        fontFamily = Inter,
-                        fontSize = FontSubtitle
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = currentDevices?.size?.toString() ?: "—",
-                        color = White,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = FontConnBw
-                    )
-                    Text(
-                        text = "Conectados",
-                        color = SecondaryText,
-                        fontFamily = Inter,
-                        fontSize = FontLabel
-                    )
-                }
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 2.dp),
+                    textAlign = TextAlign.Center
+                )
             }
             when {
                 loadError -> {
@@ -928,13 +1074,25 @@ private fun DevicesCard(
                             fontSize = FontSubtitle
                         )
                     }
-                    currentDevices.forEach { device ->
+                    currentDevices.forEachIndexed { index, device ->
+                        if (index > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(White.copy(alpha = 0.06f))
+                            )
+                        }
                         DeviceRow(
                             device = device,
                             isDemo = isDemo,
-                            maxBytes = maxBytes,
+                            totalBytes = totalBytes,
                             busy = busyMac == device.mac,
-                            onToggleBlock = { confirmTarget = device }
+                            onToggleBlock = { confirmTarget = device },
+                            modifier = Modifier.padding(
+                                top = if (index == 0) 2.dp else 6.dp,
+                                bottom = if (index == currentDevices.lastIndex) 0.dp else 6.dp
+                            )
                         )
                     }
                 }
@@ -985,86 +1143,145 @@ private fun DevicesCard(
     }
 }
 
-/** Una fila de la tarjeta de dispositivos: nombre, IP y bloqueo. */
+/**
+ * Una fila de la tarjeta de dispositivos (vista viva §9, achique
+ * del 2026-11-30): icono 28 px por tipo de equipo, nombre 13 px,
+ * meta 11,5 px (IP; en DEMO el S21+ es «Este teléfono · IP»),
+ * botón 28 px y, debajo, la barra de 6 px con la cifra del mes.
+ * Bloqueado: nombre y meta atenuados, meta en rojo y barra gris.
+ */
 @Composable
 private fun DeviceRow(
     device: ConnectedDevice,
     isDemo: Boolean,
-    maxBytes: Long,
+    totalBytes: Long,
     busy: Boolean,
     onToggleBlock: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier.graphicsLayer {
-            alpha = if (device.blocked) 0.55f else 1f
-        },
-        verticalArrangement = Arrangement.spacedBy(SpaceXXS)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .glassSurface(RoundedCornerShape(9.dp))
+                    .border(BorderWidth, GlassBorder, RoundedCornerShape(9.dp))
+                    .graphicsLayer {
+                        alpha = if (device.blocked) 0.45f else 1f
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = deviceIcon(device.name),
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = Emerald
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = device.name,
-                    color = White,
+                    color = if (device.blocked) SecondaryText else White,
                     fontFamily = Inter,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = FontBody,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = device.ip,
-                    color = SecondaryText,
-                    fontFamily = JetBrainsMono,
-                    fontSize = FontSubtitle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = if (device.blocked) {
+                        "Bloqueado · sin conexión"
+                    } else if (isDemo && device.name == "Galaxy S21+") {
+                        "Este teléfono · ${device.ip}"
+                    } else {
+                        device.ip
+                    },
+                    color = if (device.blocked) Red else SecondaryText,
+                    fontFamily = Inter,
+                    fontWeight = if (device.blocked) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = 11.5.sp
                 )
             }
             CrystalButton(
                 text = if (device.blocked) "Desbloquear" else "Bloquear",
                 onClick = onToggleBlock,
-                style = if (device.blocked) {
-                    ButtonStyle.Secondary
-                } else {
-                    ButtonStyle.Danger
-                },
-                height = ButtonHeightSmall,
-                fontSize = 13.sp,
-                enabled = !busy,
-                modifier = Modifier.padding(start = SpaceXS)
+                style = if (device.blocked) ButtonStyle.Tint else ButtonStyle.Danger,
+                icon = if (device.blocked) ViewIcons.LockOpen else ViewIcons.Ban,
+                iconSize = 13.dp,
+                height = 28.dp,
+                fontSize = 12.sp,
+                enabled = !busy
             )
         }
-        if (device.blocked) {
-            Text(
-                text = "Bloqueado · sin conexión",
-                color = DangerText,
-                fontFamily = Inter,
-                fontSize = FontSubtitle
-            )
-        } else if (isDemo && device.monthBytes != null) {
-            UsageBar(
-                fraction = if (maxBytes > 0) {
-                    device.monthBytes.toFloat() / maxBytes.toFloat()
-                } else {
-                    0f
-                },
-                color = Emerald,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = fmtBytes(device.monthBytes),
-                color = SecondaryText,
-                fontFamily = JetBrainsMono,
-                fontSize = 11.sp
-            )
-        } else {
+        // Consumo (dev-use): a 36 px del borde (28 de icono + 8 de
+        // hueco). En DEMO, la barra es la parte del total de los
+        // equipos; en real el módem no entrega este dato.
+        if (device.monthBytes != null) {
+            val pct = if (totalBytes > 0) {
+                ((device.monthBytes * 100L) / totalBytes).toInt()
+            } else {
+                0
+            }
+            Row(
+                modifier = Modifier.padding(start = 36.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                UsageBar(
+                    fraction = if (totalBytes > 0) {
+                        device.monthBytes.toFloat() / totalBytes.toFloat()
+                    } else {
+                        0f
+                    },
+                    color = if (device.blocked) {
+                        White.copy(alpha = 0.28f)
+                    } else {
+                        Emerald
+                    },
+                    barHeight = BarHeightSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = fmtBytes(device.monthBytes),
+                        color = White,
+                        fontFamily = JetBrainsMono,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        text = " · $pct %",
+                        color = TertiaryText,
+                        fontFamily = JetBrainsMono,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 10.5.sp
+                    )
+                }
+            }
+        } else if (!device.blocked) {
             Text(
                 text = "Consumo: no disponible",
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontSubtitle
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 36.dp, top = 4.dp)
             )
         }
+    }
+}
+
+/** Glifo de la vista por tipo de equipo (por el nombre que da el módem). */
+private fun deviceIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector {
+    val lower = name.lowercase()
+    return when {
+        "tv" in lower || "tele" in lower -> ViewIcons.Tv
+        "tablet" in lower || "ipad" in lower -> ViewIcons.Tablet
+        "portátil" in lower || "portatil" in lower || "laptop" in lower ||
+            "pc" in lower -> ViewIcons.Laptop
+        else -> ViewIcons.Phone
     }
 }

@@ -278,6 +278,9 @@ class RouterRepository(
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
         dataSource.setDeviceBlocked(device, blocked)
 
+    suspend fun changeRouterPassword(current: String, new: String): Boolean =
+        dataSource.changeRouterPassword(current, new)
+
     /** Búsqueda explícita de operadores; alimenta el escáner. */
     suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>> {
         val (dumps, errors) = dataSource.discoverNetworks()
@@ -361,6 +364,9 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
         repository.setDeviceBlocked(device, blocked)
+
+    suspend fun changeRouterPassword(current: String, new: String): Boolean =
+        repository.changeRouterPassword(current, new)
 
     suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>> =
         repository.discoverNetworks()

@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -30,11 +31,16 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
+import io.github.yaniel375.hua4gmonnueva.ui.theme.MintActiveAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.MintBorderAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.MintGlassAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.MintText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
@@ -43,7 +49,9 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
 /**
  * El ÚNICO botón de la app. Todos son píldora (radio = alto/2), 48 dp
- * de alto: Primario esmeralda sólido (texto negro), Secundario de
+ * de alto: Primario esmeralda sólido (texto negro), Tinte esmeralda
+ * sobre cristal (texto #C9FFE7, como `.btn.lav` de la vista: el botón
+ * «Bandas» del hero y «Desbloquear» de dispositivos), Secundario de
  * cristal (texto blanco) y Peligro (tinte rojo, texto #FFD7D7).
  *
  * Presión de la vista viva (Etapa 3): escala .97 + brillo 1.28 en
@@ -54,7 +62,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
  * las cuadrículas de Red usan texto 13 sp e icono 16 dp; el resto
  * usa los valores por defecto (14 sp / 18 dp).
  */
-enum class ButtonStyle { Primary, Secondary, Danger }
+enum class ButtonStyle { Primary, Secondary, Danger, Tint }
 
 @Composable
 fun CrystalButton(
@@ -77,6 +85,7 @@ fun CrystalButton(
         ButtonStyle.Primary -> Emerald to Black
         ButtonStyle.Secondary -> null to White
         ButtonStyle.Danger -> null to dangerText
+        ButtonStyle.Tint -> null to MintText
     }
     val reduced = LocalReducedMotion.current
     val disabledAlpha by animateFloatAsState(
@@ -93,6 +102,27 @@ fun CrystalButton(
                     style == ButtonStyle.Danger ->
                         Modifier.background(dangerFill, PillShape)
                             .border(BorderWidth, dangerBorder, PillShape)
+                    style == ButtonStyle.Tint ->
+                        // Tinte esmeralda sobre el mismo cristal
+                        // (`.btn.lav` de la vista): degradado esmeralda
+                        // .30 → .20 → .24 sobre el cristal, borde
+                        // esmeralda al 50 %, texto #C9FFE7.
+                        Modifier.glassSurface(PillShape)
+                            .background(
+                                Brush.linearGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Emerald.copy(alpha = MintGlassAlpha),
+                                        0.6f to EmeraldDark.copy(alpha = 0.20f),
+                                        1.0f to Emerald.copy(alpha = MintActiveAlpha)
+                                    )
+                                ),
+                                PillShape
+                            )
+                            .border(
+                                BorderWidth,
+                                Emerald.copy(alpha = MintBorderAlpha),
+                                PillShape
+                            )
                     else -> Modifier.glassSurface(PillShape)
                 }
             )

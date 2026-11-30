@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
 import io.github.yaniel375.hua4gmonnueva.data.RouterSocketBinder
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
@@ -46,9 +47,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.InfoDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
+import io.github.yaniel375.hua4gmonnueva.ui.components.ToggleSwitch
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
@@ -60,6 +63,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import kotlinx.coroutines.launch
 
 /**
@@ -100,7 +104,14 @@ fun ConnectionScreen(
     val scope = rememberCoroutineScope()
     var host by remember { mutableStateOf(settings.host) }
     var username by remember { mutableStateOf(settings.username) }
-    var password by remember { mutableStateOf("") }
+    // La contraseña solo viene rellena si el usuario activó
+    // «Guardar contraseña» (vista viva §8): si no, empieza vacía.
+    var password by remember {
+        mutableStateOf(
+            if (settings.remember && settings.passwordSaved) settings.password else ""
+        )
+    }
+    var savePassword by remember { mutableStateOf(settings.remember) }
     var showPassword by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var searching by remember { mutableStateOf(false) }
@@ -257,7 +268,7 @@ fun ConnectionScreen(
                     onValueChange = { password = it; errorText = null },
                     hint = "Contraseña del router",
                     password = !showPassword,
-                    leadingIcon = AppIcons.Lock,
+                    leadingIcon = ViewIcons.Lock,
                     focusRequester = passFocus,
                     trailingIcon = {
                         Text(
@@ -273,6 +284,45 @@ fun ConnectionScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+                // «Guardar contraseña» (vista viva §8, 2026-11-30):
+                // activada, la contraseña queda guardada y al
+                // desconectar el campo ya viene relleno; apagada,
+                // el campo vuelve vacío y se olvida la guardada.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Guardar contraseña",
+                            color = White,
+                            fontFamily = Inter,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = FontBody
+                        )
+                        Text(
+                            text = if (savePassword && settings.passwordSaved) {
+                                "Guardada en este dispositivo · se rellena sola"
+                            } else {
+                                "Entra más rápido la próxima vez, sin escribirla"
+                            },
+                            color = SecondaryText,
+                            fontFamily = Inter,
+                            fontSize = 13.sp
+                        )
+                    }
+                    ToggleSwitch(
+                        active = savePassword,
+                        onToggle = {
+                            val next = !savePassword
+                            savePassword = next
+                            if (!next) {
+                                settings.forgetPassword()
+                                password = ""
+                            }
+                        }
+                    )
+                }
                 if (errorText != null) {
                     Text(
                         text = errorText!!,
@@ -303,7 +353,7 @@ fun ConnectionScreen(
                 if (!validate()) return@CrystalButton
                 pendingDemo = false
                 awaitingConnection = true
-                onConnectReal(host.trim(), username.trim(), password, settings.remember)
+                onConnectReal(host.trim(), username.trim(), password, savePassword)
             },
             style = ButtonStyle.Primary,
             enabled = !busy && !searching,

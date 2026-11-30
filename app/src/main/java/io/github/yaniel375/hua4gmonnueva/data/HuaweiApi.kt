@@ -147,3 +147,14 @@ class DialUpApi(private val session: HuaweiSession) {
     suspend fun setMobileDataswitch(value: Int): String =
         session.post("dialup/mobile-dataswitch", mapOf("dataswitch" to value))
 }
+
+/**
+ * Usuario (api/User.py): el cambio de contraseña no existe en
+ * huawei-lte-api 2.0.1; [HuaweiSession.changePassword] lo implementa
+ * con la carga útil del panel web («Modify Password»).
+ */
+class UserApi(private val session: HuaweiSession) {
+    /** POST user/password: cambia la contraseña de administración. */
+    suspend fun changePassword(currentPassword: String, newPassword: String): Boolean =
+        session.changePassword(currentPassword, newPassword)
+}

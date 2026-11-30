@@ -72,6 +72,8 @@ class DemoModem(
     var networkMode: String = "00"
     var antenna: Int = AntennaMode.AUTO.code
     var dataOn: Boolean = true
+    /** Contraseña de administración del módem simulado («admin» de fábrica). */
+    var password: String = "admin"
     var bootId: Int = 0
     var offlineUntil: Double = 0.0
     var reregisterUntil: Double = 0.0
@@ -445,6 +447,15 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
 
     override suspend fun setMobileDataswitch(value: Int) {
         check().dataOn = value != 0
+    }
+
+    override suspend fun changeRouterPassword(current: String, new: String): Boolean {
+        val modem = check()
+        if (current != modem.password) {
+            throw RouterApiException(108002, "Contraseña actual incorrecta.")
+        }
+        modem.password = new
+        return true
     }
 
     override suspend fun getEndpoint(endpoint: String): Map<String, Any?> {

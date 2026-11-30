@@ -17,13 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
+import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
-import io.github.yaniel375.hua4gmonnueva.ui.theme.IconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MintActiveAlpha
@@ -60,11 +60,14 @@ private data class BarItem(
  * es llave inglesa, Menú es engranaje). `current = null` (Celda)
  * no activa ningún ítem.
  *
- * Los glifos son los Material Outlined de la familia única de la
- * app (Home, Tune, Signal, Build, Settings): el chat de diseño
- * sugirió replicar los paths SVG de la vista, pero el usuario
- * ordenó una sola familia de iconos ya incluidos, sin dibujos
- * hechos a mano.
+ * Los glifos son los SVG exactos de la vista viva (ViewIcons,
+ * MD §7): casita, 4 barras, círculo de información, Wi-Fi,
+ * hamburguesa en la principal; casita, deslizadores, 4 barras,
+ * llave inglesa y engranaje en la del grupo Inicio. Trazo 2 en
+ * todos salvo llave y engranaje (1,8), glifo de 23 dp, como en
+ * la vista. Antes eran los Material Outlined equivalentes; el
+ * usuario ordenó los iconos 100 % iguales a la vista («Y los
+ * Iconos igual», 2026-11-30) y el MD §7 pide replicar los paths.
  *
  * Nota: la distancia al borde inferior (22 dp) no vive aquí: se aplica
  * en MainActivity con el token BottomBarOffset (ya en 22 dp).
@@ -77,15 +80,19 @@ fun PillBottomBar(
     modifier: Modifier = Modifier
 ) {
     val items: List<BarItem> = when (variant) {
-        BottomBarVariant.Main -> NavDestination.entries
-            .filter { it.showInBottomBar }
-            .map { BarItem(it, it.icon, true) }
+        BottomBarVariant.Main -> listOf(
+            BarItem(NavDestination.Home, ViewIcons.BarHome, true),
+            BarItem(NavDestination.Signal, ViewIcons.BarSignal, true),
+            BarItem(NavDestination.Info, ViewIcons.BarInfo, true),
+            BarItem(NavDestination.Network, ViewIcons.BarWifi, true),
+            BarItem(NavDestination.Menu, ViewIcons.BarMenu, true)
+        )
         BottomBarVariant.HomeGroup -> listOf(
-            BarItem(NavDestination.Home, AppIcons.Home, true),
-            BarItem(NavDestination.Bands, AppIcons.Tune, false),
-            BarItem(NavDestination.Signal, AppIcons.Signal, false),
-            BarItem(NavDestination.Network, AppIcons.Wrench, false),
-            BarItem(NavDestination.Menu, AppIcons.Gear, false)
+            BarItem(NavDestination.Home, ViewIcons.BarHome, true),
+            BarItem(NavDestination.Bands, ViewIcons.BarTune, false),
+            BarItem(NavDestination.Signal, ViewIcons.BarSignal, false),
+            BarItem(NavDestination.Network, ViewIcons.BarWrench, false),
+            BarItem(NavDestination.Menu, ViewIcons.BarGear, false)
         )
     }
     Row(
@@ -128,7 +135,8 @@ fun PillBottomBar(
                 Icon(
                     imageVector = icon,
                     contentDescription = destination.label,
-                    modifier = Modifier.size(IconSize),
+                    // Glifo de la barra de la vista: 23×23 px (§7).
+                    modifier = Modifier.size(23.dp),
                     tint = iconTint
                 )
                 if (active && hasLabel) {

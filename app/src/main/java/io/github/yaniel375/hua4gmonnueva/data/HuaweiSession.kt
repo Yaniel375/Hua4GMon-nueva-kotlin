@@ -170,6 +170,40 @@ class HuaweiSession(
         }
     }
 
+    /**
+     * Cambia la contraseña de administración del router (POST
+     * api/user/password, como «Modify Password» del panel web:
+     * Advanced > System > Modify Password).
+     *
+     * Carga útil: `password_type` (el de state-login, como en el
+     * login) + `current_password`, `new_password` y
+     * `confirm_password`, los tres cifrados con el mismo esquema
+     * que el login ([encodePassword]).
+     *
+     * El router cierra la sesión al cambiar la contraseña (lo dice
+     * la propia documentación de Huawei), así que el llamador debe
+     * volver a entrar con la nueva ([RouterSession] lo hace).
+     * Errores del router: 108002 = contraseña actual incorrecta,
+     * 108007 = demasiados intentos, 115002 = no se pudo modificar.
+     * La carga útil no está en huawei-lte-api 2.0.1 (no tiene
+     * cambio de contraseña): se validará contra el E8372h-153 en
+     * la Fase 5.
+     */
+    suspend fun changePassword(currentPassword: String, newPassword: String): Boolean {
+        val state = stateLogin()
+        val passwordType = (state["password_type"] as? String)?.trim()?.toIntOrNull() ?: 0
+        val result = post(
+            "user/password",
+            linkedMapOf<String, Any?>(
+                "password_type" to passwordType,
+                "current_password" to encodePassword(username, currentPassword, passwordType),
+                "new_password" to encodePassword(username, newPassword, passwordType),
+                "confirm_password" to encodePassword(username, newPassword, passwordType)
+            )
+        )
+        return result == "OK"
+    }
+
     private fun encodePassword(user: String, pass: String?, passwordType: Int): String {
         if (pass.isNullOrEmpty()) return ""
         if (passwordType == 4) { // SHA256

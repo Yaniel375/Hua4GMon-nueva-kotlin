@@ -115,7 +115,9 @@ import kotlinx.coroutines.launch
  * interruptor 52×32 que refleja `isDemo`: al activar entra en
  * DEMO; al desactivar desconecta y vuelve a Conexión), CONEXIÓN
  * MÓVIL (APN, pantalla con los perfiles de datos móviles del
- * operador: lista, predeterminado, añadir, editar y eliminar) y
+ * operador: lista, predeterminado, añadir, editar y eliminar;
+ * Configuración rápida, asistente en 3 pasos: Wi-Fi,
+ * contraseña y resumen, con la guía rápida del módem) y
  * SEGURIDAD Y CONEXIÓN (Contraseña del router, hoja con tres campos y
  * validación; Wi-Fi, pantalla con el nombre, la clave y los
  * ajustes de la red inalámbrica; Filtro MAC, pantalla con el modo
@@ -157,6 +159,7 @@ fun MenuScreen(
     onNavigateToWifi: () -> Unit,
     onNavigateToMacFilter: () -> Unit,
     onNavigateToApn: () -> Unit,
+    onNavigateToQuickSetup: () -> Unit,
     onRestored: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
@@ -270,6 +273,14 @@ fun MenuScreen(
                 sub = "Perfiles de datos móviles del operador",
                 chevron = true,
                 onClick = onNavigateToApn
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Bolt,
+                title = "Configuración rápida",
+                sub = "Asistente: Wi-Fi, actualizaciones y contraseña",
+                chevron = true,
+                onClick = onNavigateToQuickSetup
             )
         }
         MenuGroup(title = "Seguridad y conexión", index = 3) {

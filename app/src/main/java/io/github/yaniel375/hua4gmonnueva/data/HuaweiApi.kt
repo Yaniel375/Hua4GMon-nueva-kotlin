@@ -253,6 +253,48 @@ class WlanApi(private val session: HuaweiSession) {
     /** POST wlan/handover-setting {Handover: 0|2} */
     suspend fun setHandoverSetting(value: Int): String =
         session.post("wlan/handover-setting", mapOf("Handover" to value))
+
+    /** GET wlan/wlan-guide-settings (SSID actual para la guía rápida). */
+    suspend fun guideSettings(): Map<String, Any?> =
+        session.get("wlan/wlan-guide-settings")
+
+    /**
+     * POST wlan/wlan-guide-settings (misma carga que api/WLan.py
+     * `set_wlan_guide_settings`: Ssids/Ssid[0] tal como se leyó,
+     * rebootInfo/isReboot: 0 y accountInfo con las contraseñas en
+     * texto plano dentro del cuerpo CIFRADO; refresh CSRF como el
+     * `reload()` de la librería antes del POST).
+     */
+    suspend fun setGuideSettings(data: Map<String, Any?>): String =
+        session.post(
+            "wlan/wlan-guide-settings",
+            data,
+            refreshCsrf = true,
+            encrypted = true
+        )
+}
+
+/**
+ * Actualizaciones de firmware en línea (huawei-lte-api 2.0.1,
+ * api/OnlineUpdate.py): solo la descarga automática, que es el
+ * paso 1 del asistente de configuración rápida.
+ */
+class OnlineUpdateApi(private val session: HuaweiSession) {
+    /** GET online-update/autoupdate-config (auto_update 0/1). */
+    suspend fun autoupdateConfig(): Map<String, Any?> =
+        session.get("online-update/autoupdate-config")
+
+    /**
+     * POST online-update/autoupdate-config {auto_update: 0|1,
+     * ui_download: 0} (misma carga que
+     * `OnlineUpdate.set_autoupdate_config`; `ui_download` siempre
+     * va a 0 en la librería).
+     */
+    suspend fun setAutoupdateConfig(enabled: Boolean): String =
+        session.post(
+            "online-update/autoupdate-config",
+            mapOf("auto_update" to if (enabled) 1 else 0, "ui_download" to 0)
+        )
 }
 
 class DialUpApi(private val session: HuaweiSession) {

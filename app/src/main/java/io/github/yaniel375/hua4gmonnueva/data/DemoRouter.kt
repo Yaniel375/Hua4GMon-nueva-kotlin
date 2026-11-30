@@ -428,6 +428,66 @@ class DemoModem(
         wifiHandover = value
     }
 
+    /**
+     * Guía rápida del simulador (SOLO demo): la entrada `Ssid`
+     * principal con su clave, como la devuelve
+     * `wlan/wlan-guide-settings` en el módem real.
+     */
+    var autoUpdate: Boolean = true
+
+    fun guideSettings(): Map<String, Any?> = mapOf(
+        "Ssids" to mapOf(
+            "Ssid" to listOf(
+                mapOf(
+                    "Index" to "0",
+                    "WifiEnable" to if (wifiEnabled) "1" else "0",
+                    "WifiSsid" to wifiSsid,
+                    "WifiMac" to "AA:BB:CC:DD:EE:FF",
+                    "WifiBroadcast" to if (wifiHide) "0" else "1",
+                    "WifiAuthmode" to wifiAuthMode,
+                    "WifiWpaencryptionmodes" to wifiWpaEncryption,
+                    "WifiWepKeyIndex" to "0",
+                    "wifiguestofftime" to "0",
+                    "wifiisguestnetwork" to "0",
+                    "WifiWpapsk" to wifiPsk
+                )
+            )
+        )
+    )
+
+    /**
+     * Aplica la guía rápida en el simulador: SSID, clave y ocultar
+     * de la entrada `Ssid`, y la contraseña de `accountInfo` (como
+     * el cambio normal en DEMO: la actual debe coincidir y la
+     * nueva se guarda; si no cambia, no se toca nada).
+     */
+    fun setGuideSettings(data: Map<String, Any?>) {
+        val ssids = (data["Ssids"] as? Map<*, *>)?.get("Ssid")
+        val items: List<Any?> = when (ssids) {
+            is List<*> -> ssids
+            else -> listOfNotNull(ssids)
+        }
+        (items.firstOrNull() as? Map<*, *>)?.let { ssid ->
+            ssid["WifiSsid"]?.toString()?.let { wifiSsid = it }
+            ssid["WifiWpapsk"]?.toString()?.let { wifiPsk = it }
+            ssid["WifiBroadcast"]?.toString()?.let { wifiHide = it == "0" }
+        }
+        val account = data["accountInfo"] as? Map<*, *>
+        val current = account?.get("currentpassword")?.toString().orEmpty()
+        val new = account?.get("newpassword")?.toString().orEmpty()
+        if (current != password) {
+            throw RouterApiException(108002, "Contraseña actual incorrecta.")
+        }
+        if (new.isNotEmpty() && new != password) password = new
+    }
+
+    fun autoupdateConfig(): Map<String, Any?> =
+        mapOf("auto_update" to if (autoUpdate) "1" else "0")
+
+    fun setAutoupdateConfig(enabled: Boolean) {
+        autoUpdate = enabled
+    }
+
     fun setNetMode(lteband: Any?, networkband: Any?, networkmode: Any?) {
         lteMask = lteband.toString().toLong(16)
         networkBand = networkband.toString()
@@ -618,6 +678,17 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
     override suspend fun handoverSetting(): Map<String, Any?> = check().handoverSetting()
     override suspend fun setHandoverSetting(value: Int) {
         check().setHandoverSetting(value)
+    }
+
+    override suspend fun guideSettings(): Map<String, Any?> = check().guideSettings()
+    override suspend fun setGuideSettings(data: Map<String, Any?>) {
+        check().setGuideSettings(data)
+    }
+
+    override suspend fun autoupdateConfig(): Map<String, Any?> =
+        check().autoupdateConfig()
+    override suspend fun setAutoupdateConfig(enabled: Boolean) {
+        check().setAutoupdateConfig(enabled)
     }
 
     override suspend fun mobileDataswitch(): Map<String, Any?> =

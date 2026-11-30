@@ -65,6 +65,12 @@ interface RouterClient {
     suspend fun setMultiBasicSettings(data: Map<String, Any?>)
     suspend fun handoverSetting(): Map<String, Any?>
     suspend fun setHandoverSetting(value: Int)
+    /** Guía rápida: GET/POST wlan/wlan-guide-settings. */
+    suspend fun guideSettings(): Map<String, Any?>
+    suspend fun setGuideSettings(data: Map<String, Any?>)
+    /** Descarga automática de actualizaciones. */
+    suspend fun autoupdateConfig(): Map<String, Any?>
+    suspend fun setAutoupdateConfig(enabled: Boolean)
     suspend fun mobileDataswitch(): Map<String, Any?>
     suspend fun setMobileDataswitch(value: Int)
     /** Perfiles APN (`dialup/profiles`): lectura y escrituras. */
@@ -87,6 +93,7 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     private val dialUp = DialUpApi(session)
     private val sms = SmsApi(session)
     private val wlan = WlanApi(session)
+    private val onlineUpdate = OnlineUpdateApi(session)
     private val user = UserApi(session)
 
     override suspend fun deviceInformation(): Map<String, Any?> = device.information()
@@ -178,6 +185,17 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     override suspend fun handoverSetting(): Map<String, Any?> = wlan.handoverSetting()
     override suspend fun setHandoverSetting(value: Int) {
         wlan.setHandoverSetting(value)
+    }
+
+    override suspend fun guideSettings(): Map<String, Any?> = wlan.guideSettings()
+    override suspend fun setGuideSettings(data: Map<String, Any?>) {
+        wlan.setGuideSettings(data)
+    }
+
+    override suspend fun autoupdateConfig(): Map<String, Any?> =
+        onlineUpdate.autoupdateConfig()
+    override suspend fun setAutoupdateConfig(enabled: Boolean) {
+        onlineUpdate.setAutoupdateConfig(enabled)
     }
 
     override suspend fun mobileDataswitch(): Map<String, Any?> = dialUp.mobileDataswitch()
@@ -357,6 +375,39 @@ interface RouterDataSource {
         psk: String
     ): WifiSettings?
     suspend fun setWifiHandover(value: Int): WifiSettings?
+    /**
+     * Configuración rápida (Quick Setup): descarga automática de
+     * actualizaciones (GET/POST `online-update/autoupdate-config`).
+     * La escritura devuelve el valor releído o null si el POST
+     * pasó pero la relectura no llegó (null NO es un error, es
+     * «enviado sin confirmar»; la pantalla lo dice así y no finge
+     * éxito). Si el firmware no trae el endpoint, la lectura
+     * lanza y la pantalla esconde esa sección.
+     */
+    suspend fun autoupdateConfig(): Boolean?
+    suspend fun setAutoupdateConfig(enabled: Boolean): Boolean?
+    /**
+     * Configuración rápida (Quick Setup): aplica SSID + clave
+     * Wi-Fi (+ ocultar SSID) y la contraseña de acceso en UNA
+     * sola llamada (POST `wlan/wlan-guide-settings`, cifrado).
+     * `currentPassword`/`newPassword` son null si el usuario
+     * saltó el paso de la contraseña: la llamada envía entonces
+     * la contraseña actual en los tres campos de `accountInfo`
+     * (la librería no tiene variante sin `accountInfo`) y la
+     * contraseña no cambia. El router cierra la sesión al
+     * cambiar la contraseña: se vuelve a entrar con la nueva
+     * (como [changeRouterPassword]) y se relee la Wi-Fi;
+     * `GuideApplyResult.wifi` es null si la relectura no llegó
+     * (al aplicar, la Wi-Fi se reinicia y el teléfono se
+     * desconecta: null NO es un error).
+     */
+    suspend fun applyGuideSettings(
+        ssid: String,
+        psk: String,
+        hide: Boolean,
+        currentPassword: String?,
+        newPassword: String?
+    ): GuideApplyResult
     /**
      * Perfiles APN del módem (`dialup/profiles`). Las escrituras
      * devuelven la lista releída o null si el POST pasó pero la
@@ -997,6 +1048,60 @@ class RouterSession(
         val c = requireClient()
         c.setHandoverSetting(value)
         rereadWifiLocked()
+    }
+
+    override suspend fun autoupdateConfig(): Boolean? = mutex.withLock {
+        parseAutoupdateConfig(requireClient().autoupdateConfig())
+    }
+
+    /**
+     * Relectura de la descarga automática tras escribirla (hasta 3
+     * intentos, 1 s entre ellos): el POST no desconecta nada, así
+     * que si no llega es que algo falló en la sesión; se devuelve
+     * null («enviado sin confirmar»), no un error.
+     */
+    override suspend fun setAutoupdateConfig(enabled: Boolean): Boolean? =
+        mutex.withLock {
+            requireClient().setAutoupdateConfig(enabled)
+            repeat(3) {
+                runCatching { parseAutoupdateConfig(requireClient().autoupdateConfig()) }
+                    .onSuccess { return it }
+                delay(1000)
+            }
+            null
+        }
+
+    override suspend fun applyGuideSettings(
+        ssid: String,
+        psk: String,
+        hide: Boolean,
+        currentPassword: String?,
+        newPassword: String?
+    ): GuideApplyResult {
+        val passwordChanged = newPassword != null
+        mutex.withLock {
+            val c = requireClient()
+            val entry = parseGuideSsid(c.guideSettings())
+            c.setGuideSettings(
+                buildGuideSettings(
+                    entry, ssid, psk, hide,
+                    currentPassword ?: password,
+                    newPassword ?: password
+                )
+            )
+            if (passwordChanged) password = newPassword
+        }
+        // Como changeRouterPassword: la reentrada va fuera del
+        // Mutex (open() lo toma). Si el SSID cambió, el teléfono
+        // ya no está conectado y la reentrada falla: el llamador
+        // desconecta a Conexión con la nueva prellenada.
+        val reconnected = if (passwordChanged) {
+            runCatching { open() }.isSuccess
+        } else {
+            true
+        }
+        val wifi = mutex.withLock { rereadWifiLocked() }
+        return GuideApplyResult(wifi, reconnected, passwordChanged)
     }
 
     // ---- perfiles APN (Dial-Up) ----

@@ -330,6 +330,21 @@ class RouterRepository(
     suspend fun setWifiHandover(value: Int): WifiSettings? =
         dataSource.setWifiHandover(value)
 
+    /** Configuración rápida (Quick Setup). */
+    suspend fun autoupdateConfig(): Boolean? = dataSource.autoupdateConfig()
+
+    suspend fun setAutoupdateConfig(enabled: Boolean): Boolean? =
+        dataSource.setAutoupdateConfig(enabled)
+
+    suspend fun applyGuideSettings(
+        ssid: String,
+        psk: String,
+        hide: Boolean,
+        currentPassword: String?,
+        newPassword: String?
+    ): GuideApplyResult =
+        dataSource.applyGuideSettings(ssid, psk, hide, currentPassword, newPassword)
+
     /** Perfiles APN del módem (`dialup/profiles`). */
     suspend fun apnProfiles(): List<ApnProfile> = dataSource.apnProfiles()
 
@@ -471,6 +486,20 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun setWifiHandover(value: Int): WifiSettings? =
         repository.setWifiHandover(value)
+
+    suspend fun autoupdateConfig(): Boolean? = repository.autoupdateConfig()
+
+    suspend fun setAutoupdateConfig(enabled: Boolean): Boolean? =
+        repository.setAutoupdateConfig(enabled)
+
+    suspend fun applyGuideSettings(
+        ssid: String,
+        psk: String,
+        hide: Boolean,
+        currentPassword: String?,
+        newPassword: String?
+    ): GuideApplyResult =
+        repository.applyGuideSettings(ssid, psk, hide, currentPassword, newPassword)
 
     suspend fun apnProfiles(): List<ApnProfile> = repository.apnProfiles()
 

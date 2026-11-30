@@ -61,6 +61,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.InfoScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.MacFilterScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.MenuScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.NetworkScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.QuickSetupScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SmsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.WifiScreen
@@ -291,15 +292,27 @@ fun Hua4GMonApp(activity: MainActivity) {
     val barVariant = if (current == NavDestination.Home ||
         current == NavDestination.Bands || current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
-    // Wi-Fi, Filtro MAC y APN no son ítem de ninguna barra (como SMS):
-    // ningún ítem queda activo.
+    // Wi-Fi, Filtro MAC, APN y Configuración rápida no son ítem
+    // de ninguna barra (como SMS): ningún ítem queda activo.
     val barCurrent: NavDestination? =
         if (current == NavDestination.Sms || current == NavDestination.Wifi ||
-            current == NavDestination.MacFilter || current == NavDestination.Apn
+            current == NavDestination.MacFilter || current == NavDestination.Apn ||
+            current == NavDestination.QuickSetup
         ) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
     val viewModel = activity.currentViewModel
+    // Desconectar (también al apagar el interruptor «Modo demo»,
+    // al cambiar la contraseña sin reconexión y al restaurar):
+    // vuelve a Conexión con solo el aviso (toast); la vista no
+    // muestra ningún texto fijo en Conexión (C-M8).
+    val doDisconnect = { notice: String ->
+        activity.disconnect()
+        toastHostState.show(notice)
+        navController.navigate(NavDestination.Connection.route) {
+            popUpTo(NavDestination.Home.route) { inclusive = true }
+        }
+    }
 
     // Botón atrás de Android (Fase 2 de la auditoría): en Inicio y
     // Conexión sale de la app; en el resto vuelve atrás.
@@ -368,18 +381,6 @@ fun Hua4GMonApp(activity: MainActivity) {
                     )
                 }
                 composable(NavDestination.Menu.route) {
-                    // Desconectar (también al apagar el interruptor
-                    // «Modo demo» y al cambiar la contraseña sin
-                    // reconexión): vuelve a Conexión con solo el
-                    // aviso (toast); la vista no muestra ningún
-                    // texto fijo en Conexión (C-M8).
-                    val doDisconnect = { notice: String ->
-                        activity.disconnect()
-                        toastHostState.show(notice)
-                        navController.navigate(NavDestination.Connection.route) {
-                            popUpTo(NavDestination.Home.route) { inclusive = true }
-                        }
-                    }
                     MenuScreen(
                         viewModel = viewModel,
                         isDemo = activity.isDemo,
@@ -409,6 +410,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onNavigateToApn = {
                             navController.navigate(NavDestination.Apn.route)
                         },
+                        onNavigateToQuickSetup = {
+                            navController.navigate(NavDestination.QuickSetup.route)
+                        },
                         onRestored = {
                             doDisconnect(
                                 "El router se está restaurando · " +
@@ -436,6 +440,19 @@ fun Hua4GMonApp(activity: MainActivity) {
                         viewModel = viewModel,
                         isDemo = activity.isDemo,
                         onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(NavDestination.QuickSetup.route) {
+                    QuickSetupScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() },
+                        onPasswordChanged = { newPassword, reconnected ->
+                            activity.updateStoredPassword(newPassword)
+                            if (!reconnected) {
+                                doDisconnect("Contraseña cambiada · inicia sesión de nuevo")
+                            }
+                        }
                     )
                 }
                 composable(NavDestination.Bands.route) {

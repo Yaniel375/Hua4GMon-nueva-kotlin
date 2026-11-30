@@ -293,6 +293,10 @@ class RouterRepository(
     suspend fun changeRouterPassword(current: String, new: String): Boolean =
         dataSource.changeRouterPassword(current, new)
 
+    /** Interruptor real de datos móviles del router (botón Cobertura). */
+    suspend fun setMobileData(enabled: Boolean): Boolean =
+        dataSource.setMobileData(enabled)
+
     /** Búsqueda explícita de operadores; alimenta el escáner. */
     suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>> {
         val (dumps, errors) = dataSource.discoverNetworks()
@@ -386,6 +390,10 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun changeRouterPassword(current: String, new: String): Boolean =
         repository.changeRouterPassword(current, new)
+
+    /** Interruptor real de datos móviles del router (botón Cobertura). */
+    suspend fun setMobileData(enabled: Boolean): Boolean =
+        repository.setMobileData(enabled)
 
     suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>> =
         repository.discoverNetworks()

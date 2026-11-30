@@ -226,6 +226,16 @@ interface RouterDataSource {
     suspend fun readConfig(): RouterConfig
     suspend fun reboot()
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean
+    /**
+     * Interruptor real de datos móviles del ROUTER
+     * (`dialup/mobile-dataswitch`): lo enciende o apaga y lo
+     * CONFIRMA releyendo el estado del módem. Devuelve true solo si
+     * la relectura coincide con lo pedido: un «OK» del POST no basta.
+     * Es la acción del botón Cobertura del hero de Inicio. NO toca
+     * `dataOffPending` (eso es solo del reattach): si el usuario
+     * apaga los datos con el botón, apagados se quedan al cerrar.
+     */
+    suspend fun setMobileData(enabled: Boolean): Boolean
     suspend fun collectDiagnostics(): Pair<Map<String, Any?>, Map<String, String>>
     /** Plan mensual de datos del módem (límite y umbral de aviso). */
     suspend fun startDate(): DataPlan
@@ -782,6 +792,34 @@ class RouterSession(
             }
         }
         return false
+    }
+
+    /**
+     * Interruptor real de datos móviles del router (botón Cobertura
+     * del hero): POST `dialup/mobile-dataswitch` {dataswitch: 0|1}
+     * con el token CSRF de la sesión (lo gestiona `HuaweiSession`:
+     * `__RequestVerificationToken` + `SesTokInfo`, como la librería
+     * huawei-lte-api 2.0.1) y CONFIRMACIÓN por relectura: un «OK»
+     * del POST no significa que los datos cambiaran; se lee
+     * `dialup/mobile-dataswitch` hasta 3 veces (500 ms entre
+     * lecturas, el módem tarda en aplicar el cambio) y solo se
+     * devuelve true si el estado leído coincide con lo pedido. Si
+     * la relectura falla (sesión, red), se devuelve false y el
+     * sondeo (cada 2 s) corregirá el botón solo. No toca el flag
+     * `dataOffPending` del reattach.
+     */
+    override suspend fun setMobileData(enabled: Boolean): Boolean = mutex.withLock {
+        val c = requireClient()
+        c.setMobileDataswitch(if (enabled) 1 else 0)
+        val wanted = if (enabled) "1" else "0"
+        repeat(3) {
+            delay(500)
+            val switch = runCatching {
+                (c.mobileDataswitch()["dataswitch"] as? String)?.trim()
+            }.getOrNull()
+            if (switch == wanted) return true
+        }
+        false
     }
 
     // ---- diagnóstico ----

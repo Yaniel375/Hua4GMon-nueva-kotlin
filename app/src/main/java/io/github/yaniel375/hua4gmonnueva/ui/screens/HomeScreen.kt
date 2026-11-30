@@ -1,6 +1,5 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,7 +43,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -56,8 +53,6 @@ import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.ConnectedDevice
 import io.github.yaniel375.hua4gmonnueva.data.DataPlan
 import io.github.yaniel375.hua4gmonnueva.data.earfcnToBand
-import io.github.yaniel375.hua4gmonnueva.data.isMobileDataEnabled
-import io.github.yaniel375.hua4gmonnueva.data.openMobileDataSettings
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.ui.components.bandShortLabel
@@ -122,8 +117,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.SpinMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.TertiaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -192,24 +185,20 @@ fun HomeScreen(
     }
     LaunchedEffect(Unit) { loadConfig() }
 
-    // Estado del interruptor de datos móviles del teléfono (hero,
-    // tanda 2): se lee de Settings.Global (sin permiso) al entrar,
-    // al pulsar actualizar y al volver de los ajustes; sin lectura,
-    // se muestra como activado (el caso habitual; el tinte verde es
-    // el aspecto anterior del hero).
-    val context = LocalContext.current
-    var dataState by remember { mutableStateOf(isMobileDataEnabled(context)) }
-    val activity = context as? ComponentActivity
-    DisposableEffect(activity) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                dataState = isMobileDataEnabled(context)
-            }
-        }
-        activity?.lifecycle?.addObserver(observer)
-        onDispose { activity?.lifecycle?.removeObserver(observer) }
-    }
-    val dataOn = dataState ?: true
+    // Estado REAL de los datos móviles del ROUTER (hero, 2026-11-30):
+    // `snap.dataEnabled` viene de `dialup/mobile-dataswitch`, que el
+    // sondeo relee en cada ciclo (2 s) con el resto del snapshot —
+    // así el botón refleja también los cambios hechos desde la página
+    // oficial 192.168.8.1, sin pulsar nada. Ya NO es el interruptor
+    // de datos del teléfono: `data/MobileData.kt` se eliminó (una app
+    // normal no puede tocar los datos del teléfono, pero el router
+    // sí se controla por su API HiLink). Sin lectura aún, se muestra
+    // como activado (el caso habitual; el tinte verde es el aspecto
+    // anterior del hero). `dataBusy` marca la operación en curso:
+    // mientras dura, el botón no acepta pulsaciones y la línea de
+    // estado dice «Cambiando datos móviles…».
+    var dataBusy by remember { mutableStateOf(false) }
+    val dataOn = snap?.dataEnabled ?: true
 
     val locked = config?.locked
     val lockDesc = when {
@@ -263,7 +252,6 @@ fun HomeScreen(
                             onClick = {
                                 spinAngle += 360f
                                 loadConfig()
-                                dataState = isMobileDataEnabled(context)
                                 refreshTick++
                                 toastHost.show("Datos actualizados")
                             }
@@ -313,9 +301,31 @@ fun HomeScreen(
                 CoverageControl(
                     rsrp = snap?.rsrp,
                     dataOn = dataOn,
+                    busy = dataBusy,
                     onToggleData = {
-                        openMobileDataSettings(context)
-                        toastHost.show("Cambia los datos en los ajustes del sistema")
+                        // Interruptor REAL del router (2026-11-30):
+                        // POST dialup/mobile-dataswitch + confirmación
+                        // por relectura; el estado NO se finge: si la
+                        // operación falla, el botón queda como estaba
+                        // y solo se avisa con el toast. El sondeo
+                        // (cada 2 s) actualiza el botón solo.
+                        if (dataBusy) return@CoverageControl
+                        val target = !dataOn
+                        dataBusy = true
+                        scope.launch {
+                            val ok = runCatching { viewModel.setMobileData(target) }
+                                .getOrElse { false }
+                            dataBusy = false
+                            if (ok) {
+                                toastHost.show(
+                                    if (target) "Datos móviles activados"
+                                    else "Datos móviles desactivados"
+                                )
+                                refreshTick++
+                            } else {
+                                toastHost.show("No se pudo cambiar los datos móviles")
+                            }
+                        }
                     }
                 )
                 Text(
@@ -423,11 +433,15 @@ private fun HeroKvRow(label: String, value: String, mono: Boolean) {
  * con los datos activos, borde esmeralda 32 % y fondo esmeralda
  * 7 %; apagados, borde rojo 32 % y fondo rojo 7 %.
  *
- * Al pulsarlo NO se apagan los datos directamente: una app normal
- * no puede hacerlo (ver `data/MobileData.kt`); se abren los ajustes
- * de uso de datos del sistema y al volver el hero relee el estado.
- * Apagados, las barras se apagan, la diagonal roja marca el estado
- * y la lectura pasa a «Sin datos · —».
+ * Al pulsarlo se encienden o apagan los datos móviles del ROUTER
+ * (POST `dialup/mobile-dataswitch` + confirmación por relectura,
+ * ver `RouterSession.setMobileData`): es el mismo interruptor de
+ * conexión de datos de la interfaz web oficial del Huawei. Mientras
+ * dura la operación (`busy`), el botón no acepta pulsaciones y la
+ * línea de estado dice «Cambiando datos móviles…»; el diseño no
+ * cambia (mismas medidas, colores y animación). Apagados, las barras
+ * se apagan, la diagonal roja marca el estado y la lectura pasa a
+ * «Sin datos · —».
  *
  * Presión de la vista (H-M11): `:active` escala .98 + brillo 1.25
  * (velo .10 en `pressEffect`). El `box-shadow: inset` superior de
@@ -438,6 +452,7 @@ private fun CoverageControl(
     rsrp: Double?,
     dataOn: Boolean,
     onToggleData: () -> Unit,
+    busy: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val quality = metricQuality("rsrp", rsrp)
@@ -464,6 +479,7 @@ private fun CoverageControl(
                 scale = 0.98f,
                 brighten = 0.10f,
                 shape = shape,
+                enabled = !busy,
                 onClick = onToggleData
             )
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -499,7 +515,9 @@ private fun CoverageControl(
                     )
                 }
                 Text(
-                    text = if (dataOn) "Datos móviles activados" else "Datos móviles desactivados",
+                    text = if (busy) "Cambiando datos móviles…"
+                    else if (dataOn) "Datos móviles activados"
+                    else "Datos móviles desactivados",
                     color = SecondaryText,
                     fontFamily = Inter,
                     fontSize = 13.5.sp

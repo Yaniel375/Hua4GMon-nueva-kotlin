@@ -1215,31 +1215,18 @@ private fun DevicesCard(
     LaunchedEffect(refreshTick) { loadDevices() }
 
     val currentDevices = devices
-    // Total del mes de la sesión viva (respaldo de la línea de
-    // cabecera en real, donde el módem no entrega consumo por
-    // equipo).
-    val snap by viewModel.snapshot.collectAsState()
-    val monthDl = snap?.monthDl
-    val monthUl = snap?.monthUl
-    val monthTotal = if (monthDl != null && monthUl != null) monthDl + monthUl else null
-    // La barra de cada equipo es su parte del TOTAL de los equipos
-    // (la vista: 4,1 de 9,5 GB = 43 %), no del máximo.
-    val totalBytes = currentDevices?.mapNotNull { it.monthBytes }?.sum() ?: 0L
-    // La línea de cabecera usa la suma de los consumos de los
-    // equipos (H-M19, como `renderDevices` de la vista); en real
-    // no hay consumo por equipo y se usa el total del mes.
-    val countBytes = if (totalBytes > 0) totalBytes else monthTotal
+    // Solo equipos conectados y el botón de bloquear (2026-11-30):
+    // sin consumo por equipo (el módem no lo entrega) ni total del
+    // mes en la línea de cabecera.
     val connectedCount = currentDevices?.count { !it.blocked } ?: 0
     val blockedCount = currentDevices?.count { it.blocked } ?: 0
     val countLine = if (currentDevices == null) {
         null
     } else if (blockedCount > 0) {
         "$connectedCount ${if (connectedCount == 1) "conectado" else "conectados"} · " +
-            "$blockedCount ${if (blockedCount == 1) "bloqueado" else "bloqueados"} · " +
-            "${fmtBytes(countBytes)} este mes"
+            "$blockedCount ${if (blockedCount == 1) "bloqueado" else "bloqueados"}"
     } else {
-        "$connectedCount ${if (connectedCount == 1) "conectado" else "conectados"} · " +
-            "${fmtBytes(countBytes)} este mes"
+        "$connectedCount ${if (connectedCount == 1) "conectado" else "conectados"}"
     }
 
     CrystalCard(
@@ -1308,14 +1295,6 @@ private fun DevicesCard(
                     )
                 }
                 else -> {
-                    if (!isDemo) {
-                        Text(
-                            text = "El módem no entrega el consumo por dispositivo.",
-                            color = SecondaryText,
-                            fontFamily = Inter,
-                            fontSize = 12.5.sp
-                        )
-                    }
                     currentDevices.forEachIndexed { index, device ->
                         if (index > 0) {
                             Box(
@@ -1328,7 +1307,6 @@ private fun DevicesCard(
                         DeviceRow(
                             device = device,
                             isDemo = isDemo,
-                            totalBytes = totalBytes,
                             busy = busyMac == device.mac,
                             onToggleBlock = { confirmTarget = device },
                             modifier = Modifier.padding(
@@ -1386,18 +1364,17 @@ private fun DevicesCard(
 }
 
 /**
- * Una fila de la tarjeta de dispositivos (achique del 2026-11-30):
- * icono 26 px por tipo de equipo, nombre 12,5 px, meta 11 px (IP;
- * en DEMO el S21+ es «Este teléfono · IP»), botón compacto
- * `BlockButton` de 36 px de alto y ancho fijo (ver su KDoc), y,
- * debajo, la barra de 5 px con la cifra del mes. Bloqueado:
- * nombre y meta atenuados, meta en rojo y barra gris.
+ * Una fila de la tarjeta de dispositivos (2026-11-30): solo nombre,
+ * IP y el botón de bloquear. Icono 26 px por tipo de equipo, nombre
+ * 12,5 px, meta 11 px (IP; en DEMO el S21+ es «Este teléfono ·
+ * IP»), botón compacto `BlockButton` de 36 px de alto y ancho fijo
+ * (ver su KDoc). Bloqueado: nombre y meta atenuados, meta en rojo
+ * («Bloqueado · sin conexión») y botón «Desbloquear».
  */
 @Composable
 private fun DeviceRow(
     device: ConnectedDevice,
     isDemo: Boolean,
-    totalBytes: Long,
     busy: Boolean,
     onToggleBlock: () -> Unit,
     modifier: Modifier = Modifier
@@ -1453,60 +1430,6 @@ private fun DeviceRow(
                 blocked = device.blocked,
                 busy = busy,
                 onClick = onToggleBlock
-            )
-        }
-        // Consumo (dev-use): a 34 px del borde (26 de icono + 8 de
-        // hueco). En DEMO, la barra es la parte del total de los
-        // equipos; en real el módem no entrega este dato.
-        if (device.monthBytes != null) {
-            val pct = if (totalBytes > 0) {
-                ((device.monthBytes * 100L) / totalBytes).toInt()
-            } else {
-                0
-            }
-            Row(
-                modifier = Modifier.padding(start = 34.dp, top = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                UsageBar(
-                    fraction = if (totalBytes > 0) {
-                        device.monthBytes.toFloat() / totalBytes.toFloat()
-                    } else {
-                        0f
-                    },
-                    color = if (device.blocked) {
-                        White.copy(alpha = 0.28f)
-                    } else {
-                        Emerald
-                    },
-                    barHeight = 5.dp,
-                    modifier = Modifier.weight(1f)
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = fmtBytes(device.monthBytes),
-                        color = White,
-                        fontFamily = JetBrainsMono,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.5.sp
-                    )
-                    Text(
-                        text = " · $pct %",
-                        color = TertiaryText,
-                        fontFamily = JetBrainsMono,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 10.sp
-                    )
-                }
-            }
-        } else if (!device.blocked) {
-            Text(
-                text = "Consumo: no disponible",
-                color = SecondaryText,
-                fontFamily = Inter,
-                fontSize = 11.5.sp,
-                modifier = Modifier.padding(start = 34.dp, top = 3.dp)
             )
         }
     }

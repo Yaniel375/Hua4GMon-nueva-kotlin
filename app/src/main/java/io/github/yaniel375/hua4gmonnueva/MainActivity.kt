@@ -59,6 +59,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.InfoScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.MenuScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.NetworkScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.SmsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
@@ -274,13 +275,15 @@ fun Hua4GMonApp(activity: MainActivity) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = NavDestination.fromRoute(backStackEntry?.destination?.route)
     // Barra del grupo Inicio (Inicio, Bandas, Señal, Red, Menú) para
-    // Inicio/Bandas/Celda; principal para el resto. En Bandas el
-    // activo es Bandas (icono en esmeralda, sin texto); en Celda
-    // ningún ítem queda activo (Celda no es ítem de ninguna barra).
+    // Inicio/Bandas/Celda/SMS; principal para el resto. En Bandas el
+    // activo es Bandas (icono en esmeralda, sin texto); en Celda y
+    // en SMS ningún ítem queda activo (no son ítems de ninguna barra).
     val barVariant = if (current == NavDestination.Home ||
-        current == NavDestination.Bands || current == NavDestination.Cell
+        current == NavDestination.Bands || current == NavDestination.Cell ||
+        current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
-    val barCurrent: NavDestination? = if (current == NavDestination.Cell) null else current
+    val barCurrent: NavDestination? =
+        if (current == NavDestination.Cell || current == NavDestination.Sms) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
     val viewModel = activity.currentViewModel
@@ -329,6 +332,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         },
                         onNavigateToCell = {
                             navController.navigate(NavDestination.Cell.route)
+                        },
+                        onNavigateToSms = {
+                            navController.navigate(NavDestination.Sms.route)
                         },
                         fixedCell = activity.fixedCell
                     )
@@ -400,6 +406,13 @@ fun Hua4GMonApp(activity: MainActivity) {
                             activity.clearFixedCell()
                             navController.popBackStack()
                         }
+                    )
+                }
+                composable(NavDestination.Sms.route) {
+                    SmsScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(NavDestination.Connection.route) {

@@ -251,7 +251,32 @@ class HuaweiSession(
         encrypted: Boolean = false,
         timeoutSeconds: Double? = null
     ): String {
-        return postInternal(endpoint, data, refreshCsrf, encrypted, timeoutSeconds, retried = false)
+        return when (
+            val parsed = postInternal(endpoint, data, refreshCsrf, encrypted, timeoutSeconds, retried = false)
+        ) {
+            is HuaweiResponse.Ok -> "OK"
+            is HuaweiResponse.ApiError -> throw RouterApiException(parsed.code, parsed.message)
+        }
+    }
+
+    /**
+     * POST api/{endpoint} que devuelve datos (como `sms/sms-list`):
+     * mismo envío que [post], pero devuelve el mapa parseado en vez
+     * de «OK» (en la librería Python es `post_get`).
+     */
+    suspend fun postGet(
+        endpoint: String,
+        data: Map<String, Any?>? = null,
+        refreshCsrf: Boolean = false,
+        encrypted: Boolean = false,
+        timeoutSeconds: Double? = null
+    ): Map<String, Any?> {
+        return when (
+            val parsed = postInternal(endpoint, data, refreshCsrf, encrypted, timeoutSeconds, retried = false)
+        ) {
+            is HuaweiResponse.Ok -> parsed.data
+            is HuaweiResponse.ApiError -> throw RouterApiException(parsed.code, parsed.message)
+        }
     }
 
     private suspend fun postInternal(
@@ -261,7 +286,7 @@ class HuaweiSession(
         encrypted: Boolean,
         timeoutSeconds: Double?,
         retried: Boolean
-    ): String {
+    ): HuaweiResponse {
         return withContext(Dispatchers.IO) {
             val client = if (timeoutSeconds != null) {
                 defaultClient.newBuilder()
@@ -287,29 +312,22 @@ class HuaweiSession(
                 .header("Content-Type", contentType)
             if (token != null) builder.header("__RequestVerificationToken", token)
             for ((k, v) in extraHeaders) builder.header(k, v)
-            val result: String
-            try {
-                client.newCall(builder.build()).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw HttpStatusException(response.code, "HTTP ${response.code}")
-                    }
-                    // refresh_csrf limpia ANTES de recoger los tokens nuevos
-                    // (como Session._post de la librería).
-                    if (refreshCsrf) csrfTokens.clear()
-                    collectResponseTokens(response.headers)
-                    val body = response.body?.bytes() ?: ByteArray(0)
-                    result = when (val parsed = parseHuaweiXml(body)) {
-                        is HuaweiResponse.Ok -> "OK"
-                        is HuaweiResponse.ApiError -> throw RouterApiException(parsed.code, parsed.message)
-                    }
+            val result: HuaweiResponse
+            client.newCall(builder.build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw HttpStatusException(response.code, "HTTP ${response.code}")
                 }
-            } catch (e: RouterApiException) {
-                if (e.code == 125002 && !retried) {
-                    // Error CSRF: recargar la sesión y reintentar una vez (como la librería).
-                    reload()
-                    return@withContext postInternal(endpoint, data, refreshCsrf, encrypted, timeoutSeconds, retried = true)
-                }
-                throw e
+                // refresh_csrf limpia ANTES de recoger los tokens nuevos
+                // (como Session._post de la librería).
+                if (refreshCsrf) csrfTokens.clear()
+                collectResponseTokens(response.headers)
+                val body = response.body?.bytes() ?: ByteArray(0)
+                result = parseHuaweiXml(body)
+            }
+            if (result is HuaweiResponse.ApiError && result.code == 125002 && !retried) {
+                // Error CSRF: recargar la sesión y reintentar una vez (como la librería).
+                reload()
+                return@withContext postInternal(endpoint, data, refreshCsrf, encrypted, timeoutSeconds, retried = true)
             }
             result
         }

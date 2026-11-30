@@ -38,6 +38,12 @@ interface RouterClient {
     suspend fun monitoringStatus(): Map<String, Any?>
     suspend fun trafficStatistics(): Map<String, Any?>
     suspend fun monthStatistics(): Map<String, Any?>
+    suspend fun startDate(): Map<String, Any?>
+    suspend fun setStartDate(startDay: Int, dataLimit: String, monthThreshold: Int)
+    suspend fun smsCount(): Map<String, Any?>
+    suspend fun smsList(page: Int = 1, readCount: Int = 20): Map<String, Any?>
+    suspend fun setSmsRead(index: Int)
+    suspend fun deleteSms(index: Int)
     suspend fun mobileDataswitch(): Map<String, Any?>
     suspend fun setMobileDataswitch(value: Int)
     suspend fun getEndpoint(endpoint: String): Map<String, Any?>
@@ -50,6 +56,7 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     private val net = NetApi(session)
     private val monitoring = MonitoringApi(session)
     private val dialUp = DialUpApi(session)
+    private val sms = SmsApi(session)
 
     override suspend fun deviceInformation(): Map<String, Any?> = device.information()
     override suspend fun deviceSignal(): Map<String, Any?> = device.signal()
@@ -83,6 +90,23 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     override suspend fun monitoringStatus(): Map<String, Any?> = monitoring.status()
     override suspend fun trafficStatistics(): Map<String, Any?> = monitoring.trafficStatistics()
     override suspend fun monthStatistics(): Map<String, Any?> = monitoring.monthStatistics()
+    override suspend fun startDate(): Map<String, Any?> = monitoring.startDate()
+    override suspend fun setStartDate(startDay: Int, dataLimit: String, monthThreshold: Int) {
+        monitoring.setStartDate(startDay, dataLimit, monthThreshold)
+    }
+
+    override suspend fun smsCount(): Map<String, Any?> = sms.smsCount()
+    override suspend fun smsList(page: Int, readCount: Int): Map<String, Any?> =
+        sms.smsList(page, readCount)
+
+    override suspend fun setSmsRead(index: Int) {
+        sms.setRead(index)
+    }
+
+    override suspend fun deleteSms(index: Int) {
+        sms.deleteSms(index)
+    }
+
     override suspend fun mobileDataswitch(): Map<String, Any?> = dialUp.mobileDataswitch()
     override suspend fun setMobileDataswitch(value: Int) {
         dialUp.setMobileDataswitch(value)
@@ -182,6 +206,14 @@ interface RouterDataSource {
     suspend fun reboot()
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean
     suspend fun collectDiagnostics(): Pair<Map<String, Any?>, Map<String, String>>
+    /** Plan mensual de datos del módem (límite y umbral de aviso). */
+    suspend fun startDate(): DataPlan
+    suspend fun setStartDate(plan: DataPlan)
+    /** Bandeja de entrada SMS del módem (local, más recientes primero). */
+    suspend fun smsCount(): Pair<Int, Int>
+    suspend fun smsList(page: Int = 1, readCount: Int = 20): List<SmsMessage>
+    suspend fun setSmsRead(index: Int)
+    suspend fun deleteSms(index: Int)
 }
 
 class RouterSession(
@@ -587,6 +619,36 @@ class RouterSession(
 
     override suspend fun reboot() {
         mutex.withLock { requireClient().setControl(1) }
+    }
+
+    // ---- plan de datos y SMS (solo lecturas/escrituras directas al módem) ----
+
+    override suspend fun startDate(): DataPlan = mutex.withLock {
+        parseDataPlan(requireClient().startDate())
+    }
+
+    override suspend fun setStartDate(plan: DataPlan) {
+        val limit = plan.limitBytes?.let { formatDataLimit(it) } ?: "0"
+        mutex.withLock {
+            requireClient().setStartDate(plan.startDay, limit, plan.threshold)
+        }
+    }
+
+    override suspend fun smsCount(): Pair<Int, Int> = mutex.withLock {
+        parseSmsCount(requireClient().smsCount())
+    }
+
+    override suspend fun smsList(page: Int, readCount: Int): List<SmsMessage> =
+        mutex.withLock {
+            parseSmsList(requireClient().smsList(page, readCount))
+        }
+
+    override suspend fun setSmsRead(index: Int) {
+        mutex.withLock { requireClient().setSmsRead(index) }
+    }
+
+    override suspend fun deleteSms(index: Int) {
+        mutex.withLock { requireClient().deleteSms(index) }
     }
 
     /**

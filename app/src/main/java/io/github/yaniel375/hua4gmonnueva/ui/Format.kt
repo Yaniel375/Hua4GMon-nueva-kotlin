@@ -50,7 +50,7 @@ fun fmtRate(bytesPerSec: Int?): String {
 }
 
 /** Volumen en bytes → «512 B», «1,5 KB», «12,3 MB» (core/format.py). */
-fun fmtBytes(value: Int?): String {
+fun fmtBytes(value: Long?): String {
     if (value == null || value < 0) return "—"
     val b = value.toDouble()
     val (v, unit) = when {
@@ -60,6 +60,18 @@ fun fmtBytes(value: Int?): String {
         else -> (b / 1_073_741_824.0) to "GB"
     }
     return String.format(Locale.US, "%.1f %s", v, unit).replace(".", ",")
+}
+
+/** Fecha de SMS del módem («2026-11-30 15:04:20») → «30/11/2026 15:04». */
+fun fmtSmsDate(value: String?): String {
+    if (value.isNullOrBlank()) return "—"
+    val parts = value.trim().split(" ")
+    if (parts.size < 2) return value
+    val date = parts[0].split("-")
+    if (date.size != 3) return value
+    val time = parts[1].split(":")
+    if (time.size < 2) return value
+    return "${date[2]}/${date[1]}/${date[0]} ${time[0]}:${time[1]}"
 }
 
 /** Segundos → «3 s», «1 min 30 s» (core/format.py). */

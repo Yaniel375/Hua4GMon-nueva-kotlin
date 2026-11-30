@@ -33,9 +33,13 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.DataUsage
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.SimCard
+import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
@@ -106,4 +110,8 @@ object AppIcons {
     val ChevronRight: ImageVector = Icons.Outlined.ChevronRight
     val Gear: ImageVector = Icons.Outlined.Settings
     val Check: ImageVector = Icons.Outlined.Check
+    val DataUsage: ImageVector = Icons.Outlined.DataUsage
+    val Sms: ImageVector = Icons.Outlined.Sms
+    val Delete: ImageVector = Icons.Outlined.Delete
+    val Stats: ImageVector = Icons.Outlined.BarChart
 }

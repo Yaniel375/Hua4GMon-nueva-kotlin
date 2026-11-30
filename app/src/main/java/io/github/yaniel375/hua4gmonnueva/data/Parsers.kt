@@ -39,6 +39,16 @@ fun toInt(value: Any?): Int? {
     return if (n == kotlin.math.floor(n) && n >= Int.MIN_VALUE && n <= Int.MAX_VALUE) n.toInt() else null
 }
 
+/**
+ * Entero largo a partir de un valor crudo del API. Los contadores
+ * de tráfico (TotalDownload, CurrentMonthDownload…) superan 2 GB
+ * con facilidad y no caben en un Int: `toInt` devolvería null.
+ */
+fun toLong(value: Any?): Long? {
+    val n = extractNumber(value) ?: return null
+    return if (n == kotlin.math.floor(n) && n >= Long.MIN_VALUE && n <= Long.MAX_VALUE) n.toLong() else null
+}
+
 /** cell_id (ECI) → (eNodeB, sector). */
 fun parseCellId(raw: Any?): Pair<Int?, Int?> {
     if (raw == null || raw == "") return null to null

@@ -210,6 +210,34 @@ class DemoModem(
         "CurrentMonthUpload" to (1024L * 1024 * 1024 + totalUl).toString()
     )
 
+    /** Plan mensual del simulador: sin límite hasta que se configure uno. */
+    var planStartDay: Int = 1
+    var planDataLimit: String = "0"
+    var planThreshold: Int = 90
+
+    fun startDate(): Map<String, Any?> = mapOf(
+        "StartDay" to planStartDay.toString(),
+        "DataLimit" to planDataLimit,
+        "MonthThreshold" to planThreshold.toString()
+    )
+
+    fun setStartDate(startDay: Int, dataLimit: String, monthThreshold: Int) {
+        planStartDay = startDay
+        planDataLimit = dataLimit
+        planThreshold = monthThreshold
+    }
+
+    /** El simulador no tiene SIM con mensajes: bandeja vacía, sin inventar. */
+    fun smsCount(): Map<String, Any?> = mapOf(
+        "LocalInbox" to "0",
+        "LocalUnread" to "0"
+    )
+
+    fun smsList(): Map<String, Any?> = mapOf(
+        "Count" to "0",
+        "Messages" to mapOf("Message" to emptyList<Any?>())
+    )
+
     fun setNetMode(lteband: Any?, networkband: Any?, networkmode: Any?) {
         lteMask = lteband.toString().toLong(16)
         networkBand = networkband.toString()
@@ -330,6 +358,23 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
     override suspend fun trafficStatistics(): Map<String, Any?> = check().traffic()
 
     override suspend fun monthStatistics(): Map<String, Any?> = check().monthStatistics()
+
+    override suspend fun startDate(): Map<String, Any?> = check().startDate()
+    override suspend fun setStartDate(startDay: Int, dataLimit: String, monthThreshold: Int) {
+        check().setStartDate(startDay, dataLimit, monthThreshold)
+    }
+
+    override suspend fun smsCount(): Map<String, Any?> = check().smsCount()
+    override suspend fun smsList(page: Int, readCount: Int): Map<String, Any?> =
+        check().smsList()
+
+    override suspend fun setSmsRead(index: Int) {
+        check()
+    }
+
+    override suspend fun deleteSms(index: Int) {
+        check()
+    }
 
     override suspend fun mobileDataswitch(): Map<String, Any?> =
         mapOf("dataswitch" to if (check().dataOn) "1" else "0")

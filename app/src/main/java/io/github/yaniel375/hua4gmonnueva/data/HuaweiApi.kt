@@ -2,8 +2,8 @@ package io.github.yaniel375.hua4gmonnueva.data
 
 /**
  * Grupos tipados del API Huawei (huawei-lte-api 2.0.1: api/Device.py,
- * api/Net.py, api/Monitoring.py, api/DialUp.py). Solo los endpoints
- * que usa la app; cada método indica su endpoint exacto.
+ * api/Net.py, api/Monitoring.py, api/DialUp.py, api/Sms.py). Solo los
+ * endpoints que usa la app; cada método indica su endpoint exacto.
  */
 
 class DeviceApi(private val session: HuaweiSession) {
@@ -74,6 +74,51 @@ class MonitoringApi(private val session: HuaweiSession) {
 
     /** GET monitoring/month_statistics */
     suspend fun monthStatistics(): Map<String, Any?> = session.get("monitoring/month_statistics")
+
+    /** GET monitoring/start_date (día de inicio, límite y umbral del mes). */
+    suspend fun startDate(): Map<String, Any?> = session.get("monitoring/start_date")
+
+    /** POST monitoring/start_date {StartDay, DataLimit («1GB»), MonthThreshold, SetMonthData: 1} */
+    suspend fun setStartDate(startDay: Int, dataLimit: String, monthThreshold: Int): String =
+        session.post(
+            "monitoring/start_date",
+            linkedMapOf<String, Any?>(
+                "StartDay" to startDay,
+                "DataLimit" to dataLimit,
+                "MonthThreshold" to monthThreshold,
+                "SetMonthData" to 1
+            )
+        )
+}
+
+class SmsApi(private val session: HuaweiSession) {
+    /** GET sms/sms-count (bandeja y sin leer). */
+    suspend fun smsCount(): Map<String, Any?> = session.get("sms/sms-count")
+
+    /**
+     * POST sms/sms-list (bandeja local, más recientes primero).
+     * Es un POST que devuelve datos, por eso usa postGet.
+     */
+    suspend fun smsList(page: Int = 1, readCount: Int = 20): Map<String, Any?> =
+        session.postGet(
+            "sms/sms-list",
+            linkedMapOf<String, Any?>(
+                "PageIndex" to page,
+                "ReadCount" to readCount,
+                "BoxType" to 1,
+                "SortType" to 0,
+                "Ascending" to 0,
+                "UnreadPreferred" to 0
+            )
+        )
+
+    /** POST sms/set-read {Index} (marcar un mensaje como leído). */
+    suspend fun setRead(index: Int): String =
+        session.post("sms/set-read", mapOf("Index" to index))
+
+    /** POST sms/delete-sms {Index} (eliminar un mensaje). */
+    suspend fun deleteSms(index: Int): String =
+        session.post("sms/delete-sms", mapOf("Index" to index))
 }
 
 class DialUpApi(private val session: HuaweiSession) {

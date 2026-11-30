@@ -146,11 +146,11 @@ fun buildSnapshot(raw: Map<String, Any?>, knownBands: Iterable<Int>? = null): Sn
         temperature = strValue(data, listOf("Temperature")),
         dlRate = toInt(data["CurrentDownloadRate"]),
         ulRate = toInt(data["CurrentUploadRate"]),
-        totalDl = toInt(data["TotalDownload"]),
-        totalUl = toInt(data["TotalUpload"]),
+        totalDl = toLong(data["TotalDownload"]),
+        totalUl = toLong(data["TotalUpload"]),
         connectTime = toInt(firstPresent(data, listOf("CurrentConnectTime", "ConnectionTime"))),
-        monthDl = toInt(data["CurrentMonthDownload"]),
-        monthUl = toInt(data["CurrentMonthUpload"]),
+        monthDl = toLong(data["CurrentMonthDownload"]),
+        monthUl = toLong(data["CurrentMonthUpload"]),
         dataEnabled = flagValue(data["dataswitch"]),
         raw = data
     )

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,31 +32,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.yaniel375.hua4gmonnueva.data.DataPlan
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
+import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
+import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
+import io.github.yaniel375.hua4gmonnueva.ui.components.KvRow
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
 import io.github.yaniel375.hua4gmonnueva.ui.components.PillAccent
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
+import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
+import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
-import io.github.yaniel375.hua4gmonnueva.ui.fmtG
-import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
-import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
+import io.github.yaniel375.hua4gmonnueva.ui.fmtBytes
+import io.github.yaniel375.hua4gmonnueva.ui.fmtRate
+import io.github.yaniel375.hua4gmonnueva.ui.fmtSeconds
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
-import io.github.yaniel375.hua4gmonnueva.ui.ratLabelEs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarHeightLarge
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeightSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
@@ -76,23 +87,29 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpinMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
-import io.github.yaniel375.hua4gmonnueva.ui.totalBandwidth
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /**
  * Inicio, como la vista interactiva v32 (Inicio vivo, verificado
- * contra el artefacto): cabecera «Hua4GMon» con botón circular de
- * actualizar, hero «Estado de fijación», tarjeta Conexión y
- * tarjeta Banda. Sin cuadrícula 2×2, sin anillo y sin tarjeta
- * Velocidad (viven en Señal); sin chips VoLTE/VoWiFi (el núcleo
- * no entrega ese dato y no se inventa); las filas clave-valor
- * viven en Información → Estación.
+ * contra el artefacto) + rediseño 2026-11-30: cabecera «Hua4GMon»
+ * con botón circular de actualizar, hero «Estado de fijación»,
+ * tarjeta «Consumo de datos» y tarjeta «Mensajes SMS».
+ *
+ * Las tarjetas de Conexión y Banda se quitaron SOLO de Inicio:
+ * la conexión sigue en su pantalla y las bandas en Red/Bandas,
+ * con todo funcionando. La información que mostraban (ancho de
+ * banda, RSRP/RSRQ/SINR, banda primaria) sigue en Señal y Red.
+ *
+ * Consumo de datos y SMS usan solo datos reales del E8372h-153
+ * (monitoring/traffic-statistics, monitoring/start_date y
+ * sms/sms-list): si el módem no entrega un dato, se muestra «—»
+ * y nunca se inventa.
  *
  * El botón de actualizar gira 360° en .7s con `ease` solo al
  * pulsar (Etapa 3, vista viva); al cargar no gira.
@@ -110,9 +127,9 @@ fun HomeScreen(
     isDemo: Boolean,
     onNavigateToBands: () -> Unit,
     onNavigateToCell: () -> Unit,
+    onNavigateToSms: () -> Unit,
     fixedCell: Pair<Int, Int>? = null
 ) {
-    val snap by viewModel.snapshot.collectAsState()
     val scope = rememberCoroutineScope()
     val toastHost = LocalToastHost.current
     var config by remember { mutableStateOf<RouterConfig?>(null) }
@@ -125,6 +142,9 @@ fun HomeScreen(
         animationSpec = motionSpec(SpinMs, CssEase, reduced),
         label = "spin"
     )
+    // Cada pulsación de actualizar recarga también el plan de datos
+    // y el contador de SMS de las tarjetas de abajo.
+    var refreshTick by remember { mutableStateOf(0) }
 
     fun loadConfig() {
         scope.launch {
@@ -146,25 +166,6 @@ fun HomeScreen(
         locked.size == 1 -> "B${locked[0]} fijada."
         else -> locked.joinToString(" + ") { "B$it" } + " fijadas."
     }
-
-    val (bwText, bwFraction) = snap?.let { totalBandwidth(it) } ?: ("—" to 0f)
-    val carrierCount = snap?.let {
-        if (it.lteCarriers.isNotEmpty()) it.lteCarriers.size
-        else if (it.bandLabel != "-") 1 else 0
-    } ?: 0
-    val connSubtitle = snap?.let {
-        "${fmtVal(it.operator)} · ${ratLabelEs(it.rat)}, $carrierCount " +
-            if (carrierCount == 1) "portadora" else "portadoras"
-    } ?: "—"
-    val bandBw = snap?.lteCarriers?.firstOrNull()?.bandwidth?.let { "${fmtG(it)} MHz" }
-        ?: snap?.dlBandwidth?.ifEmpty { "—" } ?: "—"
-    val bandTitle = snap?.let {
-        if (it.bandLabel == "-") "—" else "${it.bandLabel} ${fmtG(it.freqMhz)}"
-    } ?: "—"
-    val bandDetail = snap?.let {
-        "${ratLabelEs(it.rat)} · EARFCN ${it.earfcn ?: "—"} · PCI ${it.pci ?: "—"} · $bandBw"
-    } ?: "— · EARFCN — · PCI — · —"
-    val rsrpChip = snap?.rsrp?.let { "${fmtNum(it)} dBm" } ?: "—"
 
     ScreenScaffold(
         isDemo = isDemo,
@@ -199,6 +200,7 @@ fun HomeScreen(
                             onClick = {
                                 spinAngle += 360f
                                 loadConfig()
+                                refreshTick++
                                 toastHost.show("Datos actualizados")
                             }
                         ),
@@ -275,196 +277,254 @@ fun HomeScreen(
                 )
             }
         }
-        // Tarjeta Conexión.
-        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(1)) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(IconTileSize)
-                            .clip(RoundedCornerShape(11.dp))
-                            .glassSurface(RoundedCornerShape(11.dp))
-                            .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Signal,
-                            contentDescription = null,
-                            modifier = Modifier.size(IconTileIconSize),
-                            tint = Emerald
+        // Tarjeta Consumo de datos (datos reales del módem).
+        DataUsageCard(
+            viewModel = viewModel,
+            refreshTick = refreshTick,
+            modifier = Modifier.fillMaxWidth().staggeredEnter(1)
+        )
+        // Tarjeta Mensajes SMS (abre la bandeja).
+        SmsCard(
+            viewModel = viewModel,
+            refreshTick = refreshTick,
+            onNavigateToSms = onNavigateToSms,
+            modifier = Modifier.fillMaxWidth().staggeredEnter(2)
+        )
+    }
+}
+
+/** Baldosa de 48 px con icono, como la del hero y las tarjetas de Red. */
+@Composable
+private fun CardTile(icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Box(
+        modifier = Modifier
+            .size(IconTileSize)
+            .clip(RoundedCornerShape(11.dp))
+            .glassSurface(RoundedCornerShape(11.dp))
+            .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(IconTileIconSize),
+            tint = Emerald
+        )
+    }
+}
+
+/**
+ * Tarjeta «Consumo de datos»: bajada y subida del mes, total del
+ * mes y barra de progreso contra el límite del módem
+ * (`monitoring/start_date`). Sin límite, la barra reparte el mes
+ * entre bajada (esmeralda) y subida (cian). «Estadísticas» abre la
+ * hoja con todos los contadores; «Límite» abre el formulario para
+ * configurar el plan mensual en el router.
+ */
+@Composable
+private fun DataUsageCard(
+    viewModel: RouterViewModel,
+    refreshTick: Int,
+    modifier: Modifier = Modifier
+) {
+    val snap by viewModel.snapshot.collectAsState()
+    val toastHost = LocalToastHost.current
+    val scope = rememberCoroutineScope()
+    var plan by remember { mutableStateOf<DataPlan?>(null) }
+    var planError by remember { mutableStateOf(false) }
+    var showStats by remember { mutableStateOf(false) }
+    var showLimit by remember { mutableStateOf(false) }
+
+    fun loadPlan() {
+        scope.launch {
+            runCatching { viewModel.startDate() }
+                .onSuccess { plan = it; planError = false }
+                .onFailure { planError = true }
+        }
+    }
+    LaunchedEffect(refreshTick) { loadPlan() }
+
+    val monthDl = snap?.monthDl
+    val monthUl = snap?.monthUl
+    val monthTotal = if (monthDl != null && monthUl != null) monthDl + monthUl else null
+    val totalDl = snap?.totalDl
+    val totalUl = snap?.totalUl
+    val total = if (totalDl != null && totalUl != null) totalDl + totalUl else null
+    val limit = plan?.limitBytes
+    val pct = if (limit != null && monthTotal != null && limit > 0) {
+        ((monthTotal * 100L) / limit).toInt()
+    } else {
+        null
+    }
+    val overThreshold = pct != null && plan != null && pct >= plan.threshold
+
+    CrystalCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CardTile(AppIcons.DataUsage)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = SpaceXS),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Consumo de datos",
+                        color = White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = FontSectionTitle
+                    )
+                    Text(
+                        text = "Período actual",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontSubtitle
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = fmtBytes(monthTotal),
+                        color = White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = FontConnBw
+                    )
+                    Text(
+                        text = "Este mes",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontLabel
+                    )
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                UsageValue("Bajada", monthDl, Modifier.weight(1f))
+                UsageValue("Subida", monthUl, Modifier.weight(1f))
+                UsageValue("Total", total, Modifier.weight(1f))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(SpaceXXS)) {
+                when {
+                    limit != null && monthTotal != null -> {
+                        UsageBar(
+                            fraction = monthTotal.toFloat() / limit.toFloat(),
+                            color = if (overThreshold) Amber else Emerald,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "${fmtBytes(monthTotal)} de ${fmtBytes(limit)} · $pct %",
+                            color = if (overThreshold) Amber else SecondaryText,
+                            fontFamily = JetBrainsMono,
+                            fontSize = 11.sp
                         )
                     }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = SpaceXS),
-                        // Vista viva (build c3e6d443) + decisión del usuario:
-                        // el título va centrado; el valor «20 MHz» se queda
-                        // a la derecha, así que el título se centra en el
-                        // hueco entre la baldosa y ese valor.
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "Conexión",
-                            color = White,
-                            fontFamily = Inter,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = FontSectionTitle
+                    monthTotal != null && monthTotal > 0 -> {
+                        SplitBar(
+                            dlFraction = (monthDl ?: 0L).toFloat() / monthTotal.toFloat(),
+                            modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            text = connSubtitle,
+                            text = "Sin límite configurado",
+                            color = SecondaryText,
+                            fontFamily = JetBrainsMono,
+                            fontSize = 11.sp
+                        )
+                    }
+                    else -> {
+                        Text(
+                            text = "Sin datos de consumo del módem",
                             color = SecondaryText,
                             fontFamily = Inter,
                             fontSize = FontSubtitle
                         )
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = bwText,
-                            color = White,
-                            fontFamily = Inter,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = FontConnBw
-                        )
-                        Text(
-                            text = "Ancho total",
-                            color = SecondaryText,
-                            fontFamily = Inter,
-                            fontSize = FontLabel
-                        )
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(SpaceXXS)) {
-                    SegmentedBar(fraction = bwFraction, modifier = Modifier.fillMaxWidth())
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "0",
-                            color = SecondaryText,
-                            fontFamily = JetBrainsMono,
-                            fontSize = 11.sp
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            text = "20 MHz",
-                            color = SecondaryText,
-                            fontFamily = JetBrainsMono,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    MetricTriple("RSRP", fmtNum(snap?.rsrp), "dBm", Modifier.weight(1f))
-                    MetricTriple("RSRQ", fmtNum(snap?.rsrq), "dB", Modifier.weight(1f))
-                    MetricTriple("SINR", fmtNum(snap?.sinr), "dB", Modifier.weight(1f))
                 }
             }
-        }
-        // Tarjeta Banda.
-        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(2)) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                // Vista viva (build c3e6d443): el título «Banda» va centrado
-                // a lo ancho de la tarjeta, sin baldosa en la cabecera; la
-                // baldosa queda en el cuerpo, junto al nombre de la banda.
+            if (planError) {
                 Text(
-                    text = "Banda",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    color = White,
+                    text = "No se pudo leer el plan de datos del módem.",
+                    color = DangerText,
                     fontFamily = Inter,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = FontSectionTitle
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(IconTileSize)
-                            .clip(RoundedCornerShape(11.dp))
-                            .glassSurface(RoundedCornerShape(11.dp))
-                            .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.CellTower,
-                            contentDescription = null,
-                            modifier = Modifier.size(IconTileIconSize),
-                            tint = Emerald
-                        )
-                    }
-                    Text(
-                        text = bandTitle,
-                        modifier = Modifier.padding(start = SpaceXS),
-                        color = White,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    )
-                    if (snap != null) {
-                        Pill(
-                            text = "Primaria",
-                            accent = PillAccent.Mint,
-                            height = 26.dp,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(start = SpaceXS)
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Pill(
-                        text = rsrpChip,
-                        fontFamily = JetBrainsMono,
-                        fontSize = 13.5.sp,
-                        modifier = Modifier.padding(start = SpaceXS)
-                    )
-                }
-                Text(
-                    text = bandDetail,
-                    color = SecondaryText,
-                    fontFamily = JetBrainsMono,
                     fontSize = FontSubtitle
                 )
             }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpaceXS)
+            ) {
+                CrystalButton(
+                    text = "Estadísticas",
+                    onClick = { showStats = true },
+                    icon = AppIcons.Stats,
+                    modifier = Modifier.weight(1f)
+                )
+                CrystalButton(
+                    text = "Límite",
+                    onClick = { showLimit = true },
+                    icon = AppIcons.DataUsage,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
+    }
+
+    if (showStats) {
+        CrystalSheet(onDismiss = { showStats = false }) {
+            SheetCard {
+                SheetTitle("Estadísticas de datos")
+                Spacer(Modifier.height(SpaceXS))
+                KvRow("Descarga total", fmtBytes(totalDl), mono = true)
+                KvRow("Subida total", fmtBytes(totalUl), mono = true)
+                KvRow("Total", fmtBytes(total), mono = true)
+                KvRow("Descarga este mes", fmtBytes(monthDl), mono = true)
+                KvRow("Subida este mes", fmtBytes(monthUl), mono = true)
+                KvRow("Total este mes", fmtBytes(monthTotal), mono = true)
+                KvRow("Tiempo conectado", fmtSeconds(snap?.connectTime))
+                KvRow("Velocidad de bajada", fmtRate(snap?.dlRate))
+                KvRow("Velocidad de subida", fmtRate(snap?.ulRate))
+                KvRow(
+                    "Día de inicio del ciclo",
+                    plan?.startDay?.toString() ?: "—",
+                    mono = true
+                )
+                KvRow(
+                    "Límite mensual",
+                    limit?.let { fmtBytes(it) } ?: "Sin límite",
+                    mono = true
+                )
+                KvRow(
+                    "Umbral de aviso",
+                    plan?.threshold?.let { "$it %" } ?: "—",
+                    mono = true
+                )
+                Spacer(Modifier.height(SpaceS))
+                CrystalButton(
+                    text = "Cerrar",
+                    onClick = { showStats = false },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+
+    if (showLimit) {
+        DataLimitSheet(
+            viewModel = viewModel,
+            plan = plan,
+            onDismiss = { showLimit = false },
+            onSaved = { saved ->
+                plan = saved
+                planError = false
+                showLimit = false
+                toastHost.show("Límite actualizado")
+            }
+        )
     }
 }
 
-/** Barra de ancho de banda segmentada (10 tramos de 2 MHz, 12 dp). */
+/** Una columna de volumen (etiqueta + valor mono). */
 @Composable
-private fun SegmentedBar(fraction: Float, modifier: Modifier = Modifier) {
-    // El ancho anima en .8s con la curva del token (vista viva).
-    val reduced = LocalReducedMotion.current
-    val animatedFraction by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = motionSpec(BarMs, EaseToken, reduced),
-        label = "barFraction"
-    )
-    val segments = 10
-    val filled = (animatedFraction * segments).roundToInt()
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        repeat(segments) { index ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(BarHeightLarge)
-                    .clip(PillShape)
-                    .background(
-                        if (index < filled) Emerald
-                        else Color.White.copy(alpha = RingTrackAlpha)
-                    )
-            )
-        }
-    }
-}
-
-/** Una columna de métrica de la tarjeta Conexión (etiqueta + valor mono). */
-@Composable
-private fun MetricTriple(
-    label: String,
-    value: String,
-    unit: String,
-    modifier: Modifier = Modifier
-) {
+private fun UsageValue(label: String, bytes: Long?, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -474,19 +534,306 @@ private fun MetricTriple(
             fontSize = FontLabel,
             letterSpacing = LabelTracking
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = value,
-                color = White,
-                fontFamily = JetBrainsMono,
-                fontWeight = FontWeight.Bold,
-                fontSize = 19.sp
+        Text(
+            text = fmtBytes(bytes),
+            color = White,
+            fontFamily = JetBrainsMono,
+            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Barra de progreso lineal (12 dp), con la animación de la vista. */
+@Composable
+private fun UsageBar(fraction: Float, color: Color, modifier: Modifier = Modifier) {
+    val reduced = LocalReducedMotion.current
+    val animated by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = motionSpec(BarMs, EaseToken, reduced),
+        label = "usageBar"
+    )
+    Box(
+        modifier = modifier
+            .height(BarHeightLarge)
+            .clip(PillShape)
+            .background(Color.White.copy(alpha = RingTrackAlpha))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(animated)
+                .clip(PillShape)
+                .background(color)
+        )
+    }
+}
+
+/** Barra repartida entre bajada (esmeralda) y subida (cian). */
+@Composable
+private fun SplitBar(dlFraction: Float, modifier: Modifier = Modifier) {
+    val reduced = LocalReducedMotion.current
+    val animated by animateFloatAsState(
+        targetValue = dlFraction.coerceIn(0f, 1f),
+        animationSpec = motionSpec(BarMs, EaseToken, reduced),
+        label = "splitBar"
+    )
+    Box(
+        modifier = modifier
+            .height(BarHeightLarge)
+            .clip(PillShape)
+            .background(Color.White.copy(alpha = RingTrackAlpha))
+    ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .weight(animated.coerceAtLeast(0.01f))
+                    .background(Emerald)
             )
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .weight((1f - animated).coerceAtLeast(0.01f))
+                    .background(Cyan)
+            )
+        }
+    }
+}
+
+/**
+ * Hoja para configurar el plan mensual en el módem: límite, día de
+ * inicio del ciclo y umbral de aviso. Se guarda con
+ * `monitoring/start_date`; el módem lo aplica y lo devuelve al
+ * leerlo. Los valores se validan antes de enviar.
+ */
+@Composable
+private fun DataLimitSheet(
+    viewModel: RouterViewModel,
+    plan: DataPlan?,
+    onDismiss: () -> Unit,
+    onSaved: (DataPlan) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val toastHost = LocalToastHost.current
+    val gb = 1_024L * 1_024L * 1_024L
+    val mb = 1_024L * 1_024L
+    val initialLimit = plan?.limitBytes
+    val initialUnit = if (initialLimit != null && initialLimit % gb == 0L) "GB" else "MB"
+    val initialValue = when {
+        initialLimit == null -> ""
+        initialLimit % gb == 0L -> (initialLimit / gb).toString()
+        else -> (initialLimit / mb).toString()
+    }
+    var limitText by remember { mutableStateOf(initialValue) }
+    var unit by remember { mutableStateOf(initialUnit) }
+    var dayText by remember { mutableStateOf((plan?.startDay ?: 1).toString()) }
+    var thresholdText by remember { mutableStateOf((plan?.threshold ?: 90).toString()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
+
+    CrystalSheet(onDismiss = onDismiss) {
+        SheetCard {
+            SheetTitle("Límite de consumo")
+            Spacer(Modifier.height(SpaceXS))
             Text(
-                text = " $unit",
+                text = "El módem avisa cuando el consumo del mes llega al umbral.",
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontLabel
+                fontSize = FontSubtitle
+            )
+            Spacer(Modifier.height(SpaceXS))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpaceXS),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CrystalTextField(
+                    value = limitText,
+                    onValueChange = { limitText = it.filter { c -> c.isDigit() } },
+                    hint = "Límite",
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f)
+                )
+                CrystalButton(
+                    text = "MB",
+                    onClick = { unit = "MB" },
+                    style = if (unit == "MB") ButtonStyle.Primary else ButtonStyle.Secondary,
+                    height = ButtonHeightSmall,
+                    modifier = Modifier.weight(0.5f)
+                )
+                CrystalButton(
+                    text = "GB",
+                    onClick = { unit = "GB" },
+                    style = if (unit == "GB") ButtonStyle.Primary else ButtonStyle.Secondary,
+                    height = ButtonHeightSmall,
+                    modifier = Modifier.weight(0.5f)
+                )
+            }
+            Spacer(Modifier.height(SpaceXS))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpaceXS)
+            ) {
+                CrystalTextField(
+                    value = dayText,
+                    onValueChange = { dayText = it.filter { c -> c.isDigit() } },
+                    hint = "Día de inicio (1-31)",
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f)
+                )
+                CrystalTextField(
+                    value = thresholdText,
+                    onValueChange = { thresholdText = it.filter { c -> c.isDigit() } },
+                    hint = "Umbral % (1-100)",
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (error != null) {
+                Spacer(Modifier.height(SpaceXS))
+                Text(
+                    text = error!!,
+                    color = DangerText,
+                    fontFamily = Inter,
+                    fontSize = FontSubtitle
+                )
+            }
+            Spacer(Modifier.height(SpaceS))
+            CrystalButton(
+                text = if (saving) "Guardando…" else "Guardar límite",
+                onClick = {
+                    val limit = limitText.toIntOrNull()
+                    val day = dayText.toIntOrNull()
+                    val threshold = thresholdText.toIntOrNull()
+                    when {
+                        limit == null || limit <= 0 -> error = "Escribe un límite mayor que 0."
+                        day == null || day !in 1..31 -> error = "El día de inicio va de 1 a 31."
+                        threshold == null || threshold !in 1..100 -> error = "El umbral va de 1 a 100 %."
+                        else -> {
+                            error = null
+                            saving = true
+                            val bytes = limit.toLong() * if (unit == "GB") gb else mb
+                            val newPlan = DataPlan(day, bytes, threshold)
+                            scope.launch {
+                                runCatching { viewModel.setStartDate(newPlan) }
+                                    .onSuccess { onSaved(newPlan) }
+                                    .onFailure {
+                                        saving = false
+                                        toastHost.show("No se pudo guardar el límite")
+                                    }
+                            }
+                        }
+                    }
+                },
+                style = ButtonStyle.Primary,
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/**
+ * Tarjeta «Mensajes SMS»: contador de la bandeja y de los no
+ * leídos (`sms/sms-count`). Toda la tarjeta abre la pantalla de
+ * la bandeja. Si el módem no responde, muestra «—» sin bloquear
+ * el resto de Inicio.
+ */
+@Composable
+private fun SmsCard(
+    viewModel: RouterViewModel,
+    refreshTick: Int,
+    onNavigateToSms: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    var counts by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var countError by remember { mutableStateOf(false) }
+
+    fun loadCounts() {
+        scope.launch {
+            runCatching { viewModel.smsCount() }
+                .onSuccess { counts = it; countError = false }
+                .onFailure { countError = true }
+        }
+    }
+    LaunchedEffect(refreshTick) { loadCounts() }
+
+    val inbox = counts?.first
+    val unread = counts?.second
+
+    CrystalCard(
+        modifier = modifier.pressEffect(
+            scale = 0.97f,
+            brighten = 0.12f,
+            shape = RoundedCornerShape(16.dp),
+            onClick = onNavigateToSms
+        )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CardTile(AppIcons.Sms)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = SpaceXS),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Mensajes SMS",
+                        color = White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = FontSectionTitle
+                    )
+                    Text(
+                        text = "Bandeja de la SIM",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontSubtitle
+                    )
+                }
+                if (unread != null && unread > 0) {
+                    Pill(
+                        text = "$unread sin leer",
+                        accent = PillAccent.Mint,
+                        height = 26.dp,
+                        fontSize = 12.sp
+                    )
+                } else if (countError) {
+                    Text(
+                        text = "—",
+                        color = SecondaryText,
+                        fontFamily = JetBrainsMono,
+                        fontSize = FontSubtitle
+                    )
+                }
+                Icon(
+                    imageVector = AppIcons.ChevronRight,
+                    contentDescription = "Abrir bandeja",
+                    modifier = Modifier
+                        .size(20.dp)
+                        .padding(start = SpaceXXS),
+                    tint = SecondaryText
+                )
+            }
+            Text(
+                text = when {
+                    inbox == null -> if (countError) {
+                        "No se pudo leer la bandeja del módem."
+                    } else {
+                        "Cargando bandeja…"
+                    }
+                    inbox == 0 -> "Sin mensajes en la bandeja."
+                    inbox == 1 -> "1 mensaje en la bandeja."
+                    else -> "$inbox mensajes en la bandeja."
+                },
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontSize = FontBody
             )
         }
     }

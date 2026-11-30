@@ -97,11 +97,12 @@ data class Snapshot(
     val temperature: String = "",
     val dlRate: Int? = null,
     val ulRate: Int? = null,
-    val totalDl: Int? = null,
-    val totalUl: Int? = null,
+    /** Bytes acumulados (Long: superan 2 GB con facilidad). */
+    val totalDl: Long? = null,
+    val totalUl: Long? = null,
     val connectTime: Int? = null,
-    val monthDl: Int? = null,
-    val monthUl: Int? = null,
+    val monthDl: Long? = null,
+    val monthUl: Long? = null,
     val dataEnabled: Boolean? = null,
     val raw: Map<String, Any?> = emptyMap()
 ) {

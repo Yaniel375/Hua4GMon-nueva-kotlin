@@ -257,6 +257,21 @@ class RouterRepository(
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean =
         dataSource.reattach(pauseSeconds)
 
+    /** Plan mensual de datos del módem (límite y umbral de aviso). */
+    suspend fun startDate(): DataPlan = dataSource.startDate()
+
+    suspend fun setStartDate(plan: DataPlan) = dataSource.setStartDate(plan)
+
+    /** Bandeja de entrada SMS del módem. */
+    suspend fun smsCount(): Pair<Int, Int> = dataSource.smsCount()
+
+    suspend fun smsList(page: Int = 1, readCount: Int = 20): List<SmsMessage> =
+        dataSource.smsList(page, readCount)
+
+    suspend fun setSmsRead(index: Int) = dataSource.setSmsRead(index)
+
+    suspend fun deleteSms(index: Int) = dataSource.deleteSms(index)
+
     /** Búsqueda explícita de operadores; alimenta el escáner. */
     suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>> {
         val (dumps, errors) = dataSource.discoverNetworks()
@@ -322,6 +337,19 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
     suspend fun reboot() = repository.reboot()
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean =
         repository.reattach(pauseSeconds)
+
+    suspend fun startDate(): DataPlan = repository.startDate()
+
+    suspend fun setStartDate(plan: DataPlan) = repository.setStartDate(plan)
+
+    suspend fun smsCount(): Pair<Int, Int> = repository.smsCount()
+
+    suspend fun smsList(page: Int = 1, readCount: Int = 20): List<SmsMessage> =
+        repository.smsList(page, readCount)
+
+    suspend fun setSmsRead(index: Int) = repository.setSmsRead(index)
+
+    suspend fun deleteSms(index: Int) = repository.deleteSms(index)
 
     suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>> =
         repository.discoverNetworks()

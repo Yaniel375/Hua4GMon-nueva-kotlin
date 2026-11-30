@@ -82,9 +82,6 @@ object AppIcons {
     val Speed: ImageVector = Icons.Outlined.Speed
     /** SIM de la tarjeta «SIM y dispositivo» de Información. */
     val SimCard: ImageVector = Icons.Outlined.SimCard
-    /** Flechas de descarga y subida de la tarjeta Velocidades (tanda 2). */
-    val ArrowDownward: ImageVector = Icons.Outlined.ArrowDownward
-    val ArrowUpward: ImageVector = Icons.Outlined.ArrowUpward
     /** Persona (usuario), matraz (Modo de prueba), entrar (Conectar) y ayuda de Conexión. */
     val Person: ImageVector = Icons.Outlined.Person
     val Pin: ImageVector = Icons.Outlined.Place

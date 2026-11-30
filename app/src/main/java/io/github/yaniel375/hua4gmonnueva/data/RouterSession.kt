@@ -235,6 +235,8 @@ interface RouterDataSource {
     suspend fun smsList(page: Int = 1, readCount: Int = 20): List<SmsMessage>
     suspend fun setSmsRead(index: Int)
     suspend fun deleteSms(index: Int)
+    /** Envía un SMS desde la SIM del módem (`sms/send-sms`). */
+    suspend fun sendSms(phone: String, message: String)
     /** Equipos conectados a la Wi-Fi y bloqueo por filtro MAC. */
     suspend fun connectedDevices(): List<ConnectedDevice>
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean

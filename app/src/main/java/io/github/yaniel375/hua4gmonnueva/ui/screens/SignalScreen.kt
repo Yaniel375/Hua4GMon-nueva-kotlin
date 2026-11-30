@@ -55,6 +55,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
 import io.github.yaniel375.hua4gmonnueva.ui.metricQuality
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.ratLabelEs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ArcMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
@@ -404,7 +405,7 @@ fun SignalScreen(
                     SpeedSide(
                         label = "Descarga",
                         bytesPerSec = snap?.dlRate,
-                        icon = AppIcons.ArrowDownward,
+                        icon = ViewIcons.Download,
                         tint = Emerald,
                         modifier = Modifier.weight(1f)
                     )
@@ -417,7 +418,7 @@ fun SignalScreen(
                     SpeedSide(
                         label = "Subida",
                         bytesPerSec = snap?.ulRate,
-                        icon = AppIcons.ArrowUpward,
+                        icon = ViewIcons.Upload,
                         tint = Red,
                         modifier = Modifier.weight(1f)
                     )

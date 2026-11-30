@@ -748,4 +748,44 @@ object ViewIcons {
             }
         }.build()
     }
+
+    /** Flecha de descarga de Velocidades (trazo 2, SVG exacto de la vista). */
+    val Download: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Download", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 3f)
+                verticalLineTo(15f)
+                moveTo(6.5f, 9.5f)
+                lineTo(12f, 15f)
+                lineTo(17.5f, 9.5f)
+                moveTo(4f, 20.5f)
+                horizontalLineTo(20f)
+            }
+        }.build()
+    }
+
+    /** Flecha de subida de Velocidades (trazo 2, SVG exacto de la vista). */
+    val Upload: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Upload", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 15f)
+                verticalLineTo(3f)
+                moveTo(6.5f, 8.5f)
+                lineTo(12f, 3f)
+                lineTo(17.5f, 8.5f)
+                moveTo(4f, 20.5f)
+                horizontalLineTo(20f)
+            }
+        }.build()
+    }
 }

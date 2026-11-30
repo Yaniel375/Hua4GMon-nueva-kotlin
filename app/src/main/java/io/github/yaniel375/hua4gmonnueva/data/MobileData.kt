@@ -10,8 +10,9 @@ import android.provider.Settings
  * y la tarjeta se tiñe de verde o de rojo según el estado.
  *
  * Límites de Android (se documentan, no se fingen):
- * - Leer el estado NO necesita permiso: se lee
- *   `Settings.Global.MOBILE_DATA` (1 = activados, 0 = desactivados).
+ * - Leer el estado NO necesita permiso: se lee la clave
+ *   "mobile_data" de `Settings.Global` (1 = activados,
+ *   0 = desactivados; no existe la constante `MOBILE_DATA`).
  *   Si la lectura falla, el estado queda desconocido (`null`).
  * - Una app normal NO puede apagar ni encender los datos móviles:
  *   `TelephonyManager.setDataEnabled` exige MODIFY_PHONE_STATE, un
@@ -25,7 +26,9 @@ import android.provider.Settings
  */
 fun isMobileDataEnabled(context: Context): Boolean? {
     return try {
-        Settings.Global.getInt(context.contentResolver, Settings.Global.MOBILE_DATA, -1)
+        // No existe la constante `Settings.Global.MOBILE_DATA`: la
+        // clave del ajuste es la cadena "mobile_data" (run #37).
+        Settings.Global.getInt(context.contentResolver, "mobile_data", -1)
             .let { if (it < 0) null else it != 0 }
     } catch (_: Exception) {
         null

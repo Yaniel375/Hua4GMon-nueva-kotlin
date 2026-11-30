@@ -262,6 +262,76 @@ class DialUpApi(private val session: HuaweiSession) {
     /** POST dialup/mobile-dataswitch {dataswitch: 0|1} */
     suspend fun setMobileDataswitch(value: Int): String =
         session.post("dialup/mobile-dataswitch", mapOf("dataswitch" to value))
+
+    /**
+     * Perfiles APN (huawei-lte-api 2.0.1, api/DialUp.py): GET
+     * `dialup/profiles` → `Profiles/Profile[]`. Las escrituras van
+     * CIFRADAS (la librería usa `is_encrypted=True` en las cuatro).
+     */
+    /** GET dialup/profiles (lista de perfiles APN). */
+    suspend fun profiles(): Map<String, Any?> = session.get("dialup/profiles")
+
+    /**
+     * POST dialup/profiles {SetDefault: índice, Delete: 0, Modify: 0}
+     * (cifrado): marca el perfil como predeterminado.
+     */
+    suspend fun setDefaultProfile(index: Int): String =
+        session.post(
+            "dialup/profiles",
+            linkedMapOf<String, Any?>(
+                "SetDefault" to index,
+                "Delete" to 0,
+                "Modify" to 0
+            ),
+            encrypted = true
+        )
+
+    /**
+     * POST dialup/profiles {SetDefault: 0, Delete: índice, Modify: 0}
+     * (cifrado): elimina el perfil.
+     */
+    suspend fun deleteProfile(index: Int): String =
+        session.post(
+            "dialup/profiles",
+            linkedMapOf<String, Any?>(
+                "SetDefault" to 0,
+                "Delete" to index,
+                "Modify" to 0
+            ),
+            encrypted = true
+        )
+
+    /**
+     * POST dialup/profiles {SetDefault: 0|1, Delete: 0, Modify: 1,
+     * Profile} (cifrado): crea el perfil (misma carga que
+     * `DialUp.create_profile`).
+     */
+    suspend fun createProfile(profile: ApnProfile): String =
+        session.post(
+            "dialup/profiles",
+            buildApnProfileMap(
+                profile,
+                modify = 1,
+                setDefault = if (profile.isDefault) 1 else 0
+            ),
+            encrypted = true
+        )
+
+    /**
+     * POST dialup/profiles {SetDefault: índice|0, Delete: 0,
+     * Modify: 2, Profile} (cifrado): modifica el perfil (misma
+     * carga que `DialUp.update_profile`).
+     */
+    suspend fun updateProfile(profile: ApnProfile): String =
+        session.post(
+            "dialup/profiles",
+            buildApnProfileMap(
+                profile,
+                modify = 2,
+                setDefault = if (profile.isDefault) profile.index else 0
+            ),
+            encrypted = true
+        )
 }
 
 /**

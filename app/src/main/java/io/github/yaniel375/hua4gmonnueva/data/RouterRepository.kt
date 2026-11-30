@@ -330,6 +330,21 @@ class RouterRepository(
     suspend fun setWifiHandover(value: Int): WifiSettings? =
         dataSource.setWifiHandover(value)
 
+    /** Perfiles APN del módem (`dialup/profiles`). */
+    suspend fun apnProfiles(): List<ApnProfile> = dataSource.apnProfiles()
+
+    suspend fun setDefaultApnProfile(index: Int): List<ApnProfile>? =
+        dataSource.setDefaultApnProfile(index)
+
+    suspend fun deleteApnProfile(index: Int): List<ApnProfile>? =
+        dataSource.deleteApnProfile(index)
+
+    suspend fun createApnProfile(profile: ApnProfile): List<ApnProfile>? =
+        dataSource.createApnProfile(profile)
+
+    suspend fun updateApnProfile(profile: ApnProfile): List<ApnProfile>? =
+        dataSource.updateApnProfile(profile)
+
     suspend fun changeRouterPassword(current: String, new: String): Boolean =
         dataSource.changeRouterPassword(current, new)
 
@@ -456,6 +471,20 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun setWifiHandover(value: Int): WifiSettings? =
         repository.setWifiHandover(value)
+
+    suspend fun apnProfiles(): List<ApnProfile> = repository.apnProfiles()
+
+    suspend fun setDefaultApnProfile(index: Int): List<ApnProfile>? =
+        repository.setDefaultApnProfile(index)
+
+    suspend fun deleteApnProfile(index: Int): List<ApnProfile>? =
+        repository.deleteApnProfile(index)
+
+    suspend fun createApnProfile(profile: ApnProfile): List<ApnProfile>? =
+        repository.createApnProfile(profile)
+
+    suspend fun updateApnProfile(profile: ApnProfile): List<ApnProfile>? =
+        repository.updateApnProfile(profile)
 
     suspend fun changeRouterPassword(current: String, new: String): Boolean =
         repository.changeRouterPassword(current, new)

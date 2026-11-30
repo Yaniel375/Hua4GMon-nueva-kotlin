@@ -314,6 +314,52 @@ class DemoModem(
         blockedMacs = next
     }
 
+    /**
+     * Perfiles APN del simulador (SOLO demo, no son del módem real):
+     * «CUBACEL» preconfigurado y predeterminado, como lo trae el
+     * E8372, y un segundo perfil «Internet». El de CUBACEL es de
+     * solo lectura, como el perfil del operador en el router real.
+     */
+    var apnProfiles: MutableList<ApnProfile> = mutableListOf(
+        ApnProfile(
+            index = 0, name = "CUBACEL", apn = "nauta",
+            username = "", password = "",
+            authMode = ApnAuthMode.AUTO, ipType = ApnIpType.IPV4_IPV6,
+            dialupNumber = "*99#", isDefault = true, readOnly = true
+        ),
+        ApnProfile(
+            index = 1, name = "Internet", apn = "internet",
+            username = "", password = "",
+            authMode = ApnAuthMode.AUTO, ipType = ApnIpType.IPV4_IPV6,
+            dialupNumber = "*99#", isDefault = false, readOnly = false
+        )
+    )
+
+    fun apnProfiles(): Map<String, Any?> = mapOf(
+        "Profiles" to mapOf("Profile" to apnProfiles.map { it.toResponseMap() })
+    )
+
+    fun setDefaultApnProfile(index: Int) {
+        apnProfiles.replaceAll { it.copy(isDefault = it.index == index) }
+    }
+
+    fun deleteApnProfile(index: Int) {
+        apnProfiles.removeAll { it.index == index }
+    }
+
+    fun createApnProfile(profile: ApnProfile) {
+        val nextIndex = (apnProfiles.maxOfOrNull { it.index } ?: -1) + 1
+        if (profile.isDefault) apnProfiles.replaceAll { it.copy(isDefault = false) }
+        apnProfiles.add(profile.copy(index = nextIndex))
+    }
+
+    fun updateApnProfile(profile: ApnProfile) {
+        val i = apnProfiles.indexOfFirst { it.index == profile.index }
+        if (i < 0) return
+        if (profile.isDefault) apnProfiles.replaceAll { it.copy(isDefault = false) }
+        apnProfiles[i] = profile
+    }
+
     /** Ajustes Wi-Fi del simulador (sin red de invitados, como el E8372). */
     fun basicSettings(): Map<String, Any?> = mapOf(
         "WifiSsid" to wifiSsid,
@@ -579,6 +625,24 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
 
     override suspend fun setMobileDataswitch(value: Int) {
         check().dataOn = value != 0
+    }
+
+    override suspend fun apnProfiles(): Map<String, Any?> = check().apnProfiles()
+
+    override suspend fun setDefaultApnProfile(index: Int) {
+        check().setDefaultApnProfile(index)
+    }
+
+    override suspend fun deleteApnProfile(index: Int) {
+        check().deleteApnProfile(index)
+    }
+
+    override suspend fun createApnProfile(profile: ApnProfile) {
+        check().createApnProfile(profile)
+    }
+
+    override suspend fun updateApnProfile(profile: ApnProfile) {
+        check().updateApnProfile(profile)
     }
 
     override suspend fun changeRouterPassword(current: String, new: String): Boolean {

@@ -53,6 +53,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.PillBottomBar
 import io.github.yaniel375.hua4gmonnueva.ui.components.ToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ToastHostState
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
+import io.github.yaniel375.hua4gmonnueva.ui.screens.ApnScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.BandsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.ConnectionScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.HomeScreen
@@ -290,11 +291,11 @@ fun Hua4GMonApp(activity: MainActivity) {
     val barVariant = if (current == NavDestination.Home ||
         current == NavDestination.Bands || current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
-    // Wi-Fi y Filtro MAC no son ítem de ninguna barra (como SMS):
+    // Wi-Fi, Filtro MAC y APN no son ítem de ninguna barra (como SMS):
     // ningún ítem queda activo.
     val barCurrent: NavDestination? =
         if (current == NavDestination.Sms || current == NavDestination.Wifi ||
-            current == NavDestination.MacFilter
+            current == NavDestination.MacFilter || current == NavDestination.Apn
         ) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
@@ -405,6 +406,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onNavigateToMacFilter = {
                             navController.navigate(NavDestination.MacFilter.route)
                         },
+                        onNavigateToApn = {
+                            navController.navigate(NavDestination.Apn.route)
+                        },
                         onRestored = {
                             doDisconnect(
                                 "El router se está restaurando · " +
@@ -422,6 +426,13 @@ fun Hua4GMonApp(activity: MainActivity) {
                 }
                 composable(NavDestination.MacFilter.route) {
                     MacFilterScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(NavDestination.Apn.route) {
+                    ApnScreen(
                         viewModel = viewModel,
                         isDemo = activity.isDemo,
                         onBack = { navController.popBackStack() }

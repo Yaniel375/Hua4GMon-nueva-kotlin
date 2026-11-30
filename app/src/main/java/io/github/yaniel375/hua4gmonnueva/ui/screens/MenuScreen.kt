@@ -106,15 +106,17 @@ import kotlinx.coroutines.launch
  * Menú (rediseño 2026-11-30, §13): cabecera «Menú» +
  * «Herramientas y ajustes», sin píldora DEMO ni botón de actualizar.
  *
- * Tres grupos con cabecera de sección, cada uno en una tarjeta
+ * Cuatro grupos con cabecera de sección, cada uno en una tarjeta
  * compacta de cristal con filas de 60 dp (glifo lineal esmeralda
  * de 22 dp, sin baldosa) separadas por un divisor blanco 6 %:
  * HERRAMIENTAS (Escáner, chip «Beta», chevron, hoja con radar y
  * las celdas observadas en vivo), PERSONALIZACIÓN (Tema, valor
  * «Esmeralda», hoja con solo «Acento esmeralda»; Modo demo,
  * interruptor 52×32 que refleja `isDemo`: al activar entra en
- * DEMO; al desactivar desconecta y vuelve a Conexión) y SEGURIDAD
- * Y CONEXIÓN (Contraseña del router, hoja con tres campos y
+ * DEMO; al desactivar desconecta y vuelve a Conexión), CONEXIÓN
+ * MÓVIL (APN, pantalla con los perfiles de datos móviles del
+ * operador: lista, predeterminado, añadir, editar y eliminar) y
+ * SEGURIDAD Y CONEXIÓN (Contraseña del router, hoja con tres campos y
  * validación; Wi-Fi, pantalla con el nombre, la clave y los
  * ajustes de la red inalámbrica; Filtro MAC, pantalla con el modo
  * y la lista de equipos permitidos/bloqueados; Estado de conexión:
@@ -154,6 +156,7 @@ fun MenuScreen(
     onPasswordChanged: (String, Boolean) -> Unit,
     onNavigateToWifi: () -> Unit,
     onNavigateToMacFilter: () -> Unit,
+    onNavigateToApn: () -> Unit,
     onRestored: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
@@ -217,7 +220,7 @@ fun MenuScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 30.dp)
-                    .staggeredEnter(3),
+                    .staggeredEnter(4),
                 textAlign = TextAlign.Center
             )
         }
@@ -260,7 +263,16 @@ fun MenuScreen(
                 }
             )
         }
-        MenuGroup(title = "Seguridad y conexión", index = 2) {
+        MenuGroup(title = "Conexión móvil", index = 2) {
+            MenuRow(
+                icon = AppIcons.SimCard,
+                title = "APN",
+                sub = "Perfiles de datos móviles del operador",
+                chevron = true,
+                onClick = onNavigateToApn
+            )
+        }
+        MenuGroup(title = "Seguridad y conexión", index = 3) {
             MenuRow(
                 icon = ViewIcons.Key,
                 title = "Contraseña del router",

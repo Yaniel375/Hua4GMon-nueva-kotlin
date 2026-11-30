@@ -67,6 +67,12 @@ interface RouterClient {
     suspend fun setHandoverSetting(value: Int)
     suspend fun mobileDataswitch(): Map<String, Any?>
     suspend fun setMobileDataswitch(value: Int)
+    /** Perfiles APN (`dialup/profiles`): lectura y escrituras. */
+    suspend fun apnProfiles(): Map<String, Any?>
+    suspend fun setDefaultApnProfile(index: Int)
+    suspend fun deleteApnProfile(index: Int)
+    suspend fun createApnProfile(profile: ApnProfile)
+    suspend fun updateApnProfile(profile: ApnProfile)
     /** POST user/password: cambia la contraseña de administración. */
     suspend fun changeRouterPassword(current: String, new: String): Boolean
     suspend fun getEndpoint(endpoint: String): Map<String, Any?>
@@ -177,6 +183,23 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     override suspend fun mobileDataswitch(): Map<String, Any?> = dialUp.mobileDataswitch()
     override suspend fun setMobileDataswitch(value: Int) {
         dialUp.setMobileDataswitch(value)
+    }
+
+    override suspend fun apnProfiles(): Map<String, Any?> = dialUp.profiles()
+    override suspend fun setDefaultApnProfile(index: Int) {
+        dialUp.setDefaultProfile(index)
+    }
+
+    override suspend fun deleteApnProfile(index: Int) {
+        dialUp.deleteProfile(index)
+    }
+
+    override suspend fun createApnProfile(profile: ApnProfile) {
+        dialUp.createProfile(profile)
+    }
+
+    override suspend fun updateApnProfile(profile: ApnProfile) {
+        dialUp.updateProfile(profile)
     }
 
     override suspend fun changeRouterPassword(current: String, new: String): Boolean =
@@ -334,6 +357,19 @@ interface RouterDataSource {
         psk: String
     ): WifiSettings?
     suspend fun setWifiHandover(value: Int): WifiSettings?
+    /**
+     * Perfiles APN del módem (`dialup/profiles`). Las escrituras
+     * devuelven la lista releída o null si el POST pasó pero la
+     * relectura no llegó (null NO es un error, es «enviado sin
+     * confirmar»; la pantalla lo dice así y no finge éxito).
+     * Cambiar el perfil predeterminado corta los datos móviles
+     * hasta que el módem vuelva a conectar con el perfil nuevo.
+     */
+    suspend fun apnProfiles(): List<ApnProfile>
+    suspend fun setDefaultApnProfile(index: Int): List<ApnProfile>?
+    suspend fun deleteApnProfile(index: Int): List<ApnProfile>?
+    suspend fun createApnProfile(profile: ApnProfile): List<ApnProfile>?
+    suspend fun updateApnProfile(profile: ApnProfile): List<ApnProfile>?
     /**
      * Contraseña de administración del router: la cambia en el
      * módem y vuelve a entrar con la nueva (el router cierra la
@@ -962,6 +998,51 @@ class RouterSession(
         c.setHandoverSetting(value)
         rereadWifiLocked()
     }
+
+    // ---- perfiles APN (Dial-Up) ----
+
+    override suspend fun apnProfiles(): List<ApnProfile> = mutex.withLock {
+        parseApnProfiles(requireClient().apnProfiles())
+    }
+
+    /**
+     * Relectura tras una escritura de perfiles (hasta 3 intentos,
+     * 1 s entre ellos): el cambio de perfil puede tardar un
+     * momento en aplicarse en el módem. Si no llega, se devuelve
+     * null («enviado sin confirmar»), no un error.
+     */
+    private suspend fun rereadApnProfilesLocked(): List<ApnProfile>? {
+        repeat(3) {
+            runCatching { parseApnProfiles(requireClient().apnProfiles()) }
+                .onSuccess { return it }
+            delay(1000)
+        }
+        return null
+    }
+
+    override suspend fun setDefaultApnProfile(index: Int): List<ApnProfile>? =
+        mutex.withLock {
+            requireClient().setDefaultApnProfile(index)
+            rereadApnProfilesLocked()
+        }
+
+    override suspend fun deleteApnProfile(index: Int): List<ApnProfile>? =
+        mutex.withLock {
+            requireClient().deleteApnProfile(index)
+            rereadApnProfilesLocked()
+        }
+
+    override suspend fun createApnProfile(profile: ApnProfile): List<ApnProfile>? =
+        mutex.withLock {
+            requireClient().createApnProfile(profile)
+            rereadApnProfilesLocked()
+        }
+
+    override suspend fun updateApnProfile(profile: ApnProfile): List<ApnProfile>? =
+        mutex.withLock {
+            requireClient().updateApnProfile(profile)
+            rereadApnProfilesLocked()
+        }
 
     /**
      * Cambia la contraseña de administración del router. El router

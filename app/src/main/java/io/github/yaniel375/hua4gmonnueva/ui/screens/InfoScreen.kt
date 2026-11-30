@@ -208,7 +208,13 @@ private fun CardHeader(
     icon: ImageVector,
     title: String
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Vista viva (build c3e6d443): toda la cabecera (baldosa + título)
+    // queda centrada como grupo.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(
             modifier = Modifier
                 .size(IconTileSize)

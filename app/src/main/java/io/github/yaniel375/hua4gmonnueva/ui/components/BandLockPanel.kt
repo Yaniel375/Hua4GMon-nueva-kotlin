@@ -58,7 +58,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RowHighlightRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
@@ -376,12 +375,13 @@ private fun BandRow(
     modifier: Modifier = Modifier
 ) {
     val info = BandInfoTable[band]
-    val (title, sub) = if (info != null) {
-        "B$band · ${info.freq}" to "EARFCN ${info.earfcn} · hasta ${info.maxBw} MHz"
+    // Vista viva (build c3e6d443): la fila lleva SOLO «B1 | 2100»,
+    // sin EARFCN ni ancho (ese detalle ya no se ve en la fila).
+    val title = if (info != null) {
+        "B$band | ${info.freq.removeSuffix(" MHz")}"
     } else {
         val freq = BandFreqMap[band]
-        val t = "B$band" + if (freq != null && freq.all { it.isDigit() }) " · $freq MHz" else ""
-        t to "EARFCN —"
+        "B$band" + if (freq != null && freq.all { it.isDigit() }) " | $freq" else ""
     }
     // Fila marcada de la vista viva: fondo esmeralda 7 % + borde
     // interior 16 %, con transición de .28s; la fila se presiona
@@ -414,36 +414,26 @@ private fun BandRow(
                 shape = RoundedCornerShape(RowHighlightRadius),
                 onClick = onToggle
             )
-            .padding(horizontal = SpaceXXS),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(SpaceXXS)
-        ) {
-            Text(
-                text = title,
-                color = White,
-                fontFamily = Inter,
-                fontWeight = FontWeight.Bold,
-                fontSize = FontBandName
-            )
-            Text(
-                text = sub,
-                color = SecondaryText,
-                fontFamily = Inter,
-                fontSize = FontBody
-            )
-        }
+        Text(
+            text = title,
+            color = White,
+            fontFamily = Inter,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = FontBandName,
+            modifier = Modifier.weight(1f)
+        )
         SmallToggleSwitch(active = selected, onToggle = onToggle)
     }
 }
 
 /**
  * El panel de Band Lock de la vista viva v32: cabecera dentro de la
- * tarjeta, «Bandas actuales» + instrucción, filas de 46 dp con
- * interruptor pequeño (42×24 dp), línea «Estado:» y tarjeta interior
- * «Acciones» 2×2. Lo usan Red y Bandas con el mismo BandLockUiState.
+ * tarjeta, «Bandas actuales» + instrucción, filas de 40 dp con
+ * solo «B1 | 2100» (sin EARFCN ni ancho) e interruptor pequeño
+ * (42×24 dp), línea «Estado:» y tarjeta interior «Acciones» 2×2. Lo usan Red y Bandas con el mismo BandLockUiState.
  *
  * El estado de la última operación lo muestra la pantalla en su línea
  * de estado (bajo la cabecera en Red, que pasa `showStatus = false`);
@@ -533,7 +523,13 @@ fun BandLockPanel(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(SpaceXS)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Cabecera de «Acciones»: baldosa 28 dp + título en
+                        // esmeralda, centrados como grupo (vista, build c3e6d443).
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(28.dp)
@@ -554,7 +550,7 @@ fun BandLockPanel(
                                 color = Emerald,
                                 fontFamily = Inter,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = FontChip,
+                                fontSize = FontSectionTitle,
                                 modifier = Modifier.padding(start = SpaceXS)
                             )
                         }
@@ -629,7 +625,13 @@ private fun CardHeader(
     icon: ImageVector,
     title: String
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Vista viva (build c3e6d443): toda la cabecera (baldosa + título)
+    // queda centrada como grupo.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(
             modifier = Modifier
                 .size(IconTileSize)

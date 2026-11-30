@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,7 +35,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.yaniel375.hua4gmonnueva.data.CellStats
+import io.github.yaniel375.hua4gmonnueva.data.LteBandTable
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
+import io.github.yaniel375.hua4gmonnueva.data.earfcnToBand
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.MetricCard
@@ -162,6 +166,15 @@ private fun metricQuality(param: String, value: Double?): Pair<String, Color> {
         }
         else -> "Sin datos" to SecondaryText
     }
+}
+
+/** «B1 | 2100» de la vista para una celda de Mejores celdas: banda por
+ * EARFCN + frecuencia nominal de la tabla. Sin banda derivable (p. ej.
+ * celda 5G), la etiqueta tal cual viene del núcleo. */
+private fun cellBandLine(cell: CellStats): String {
+    val band = earfcnToBand(cell.key.earfcn)
+    val freq = band?.let { LteBandTable[it]?.name }
+    return if (band != null && freq != null) "B$band | $freq" else fmtVal(cell.bandLabel)
 }
 
 /** Fracción 0,04–1 de la barra de una métrica, con la fórmula de la vista. */
@@ -335,45 +348,62 @@ fun SignalScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(1.dp)
-                                        .background(Color.White.copy(alpha = 0.07f))
+                                        .background(Color.White.copy(alpha = 0.06f))
                                 )
                             }
+                            // Vista viva (build c3e6d443): una sola línea en
+                            // mono 12,5 sp — «B1 | 2100 · eNb 4821 : 105 · −98 dBm»,
+                            // banda en negrita (esmeralda solo la primera fila),
+                            // eNb atenuado al 65 % y nivel a la derecha en su
+                            // color de calidad. Sin PCI ni EARFCN en la tarjeta.
+                            val cellRsrpQ = metricQuality("rsrp", cell.bestRsrp)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(vertical = 10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        top = if (index == 0) 2.dp else 7.dp,
+                                        bottom = if (index == topCells.lastIndex) 0.dp else 7.dp
+                                    )
                             ) {
-                                Pill(
-                                    text = fmtVal(cell.bandLabel),
-                                    accent = PillAccent.Mint,
-                                    solid = cell.isCurrent(snap),
-                                    height = PillHeight
+                                Text(
+                                    text = cellBandLine(cell),
+                                    color = if (index == 0) Emerald else White,
+                                    fontFamily = JetBrainsMono,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1
                                 )
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = SpaceXS)
-                                ) {
-                                    Text(
-                                        text = "eNb ${fmtVal(cell.enodeb)} : ${fmtVal(cell.sector)}",
-                                        color = White,
-                                        fontFamily = Inter,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.5.sp
-                                    )
-                                    Text(
-                                        text = "PCI ${fmtVal(cell.key.pci)} · EARFCN ${fmtVal(cell.key.earfcn)}",
-                                        color = SecondaryText,
-                                        fontFamily = Inter,
-                                        fontSize = FontSubtitle
-                                    )
-                                }
-                                val cellRsrpQ = metricQuality("rsrp", cell.bestRsrp)
+                                Text(
+                                    text = "·",
+                                    color = Color.White.copy(alpha = 0.45f),
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "eNb ${fmtVal(cell.enodeb)} : ${fmtVal(cell.sector)}",
+                                    color = Color.White.copy(alpha = 0.65f),
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "·",
+                                    color = Color.White.copy(alpha = 0.45f),
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1
+                                )
+                                Spacer(modifier = Modifier.weight(1f))
                                 Text(
                                     text = "${fmtNum(cell.bestRsrp)} dBm",
                                     color = cellRsrpQ.second,
                                     fontFamily = JetBrainsMono,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = FontBody
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -403,7 +433,13 @@ private fun CardHeader(
     icon: ImageVector,
     title: String
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Vista viva (build c3e6d443): toda la cabecera (baldosa + título)
+    // queda centrada como grupo.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box(
             modifier = Modifier
                 .size(IconTileSize)

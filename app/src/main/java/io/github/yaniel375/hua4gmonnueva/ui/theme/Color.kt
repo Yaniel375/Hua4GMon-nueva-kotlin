@@ -109,7 +109,7 @@ val SwitchOff = Color(0xFF3A3A3C)
 val RingTrackAlpha = 0.08f
 val RingHaloAlpha = 0.20f
 val GraphBgAlpha = 0.04f
-val GridLineAlpha = 0.08f
+val GridLineAlpha = 0.06f // Separador entre filas de banda (vista: 1 px blanco 6 %).
 
 /** Alfa del resplandor (halo) detrás de las tarjetas. */
 val GlowAlpha = 0.14f

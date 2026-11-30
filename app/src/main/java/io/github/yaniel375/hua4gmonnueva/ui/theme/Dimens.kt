@@ -75,7 +75,7 @@ val ToggleSmallKnobSize = 18.dp
 val ToggleSmallKnobInset = 2.dp
 
 /** Fila de banda estilo Apple. */
-val BandRowHeight = 46.dp
+val BandRowHeight = 40.dp
 
 /** Mini-tarjeta de métrica de Señal. */
 val MetricCardHeight = 124.dp

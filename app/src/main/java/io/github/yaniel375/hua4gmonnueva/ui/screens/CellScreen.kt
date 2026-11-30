@@ -151,7 +151,13 @@ fun CellScreen(
         CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
                 // Cabecera interior: baldosa 36 dp con pin en cian.
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // Vista viva (build c3e6d443): toda la cabecera
+                // (baldosa + título) queda centrada como grupo.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box(
                         modifier = Modifier
                             .size(IconTileSize)

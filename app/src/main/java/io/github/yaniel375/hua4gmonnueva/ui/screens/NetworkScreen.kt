@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.AntennaMode
@@ -339,7 +341,14 @@ fun NetworkScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(SpaceXS)
             ) {
-                CardHeaderRow(icon = AppIcons.Router, title = "Gestión del router")
+                CardHeaderRow(
+                    icon = AppIcons.Router,
+                    title = "Gestión del router",
+                    titleColor = Emerald,
+                    tileSize = 28.dp,
+                    iconSize = 15.dp,
+                    tileRadius = 8.dp
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
                     CrystalButton(
                         text = "Reconectar enlace",
@@ -454,44 +463,54 @@ private fun antennaIcon(mode: AntennaMode): ImageVector = when (mode) {
 }
 
 /**
- * Cabecera interior de tarjeta de Red: baldosa 30 dp + título 14 px
- * negrita, con texto opcional a la derecha (Antena actual).
+ * Cabecera de tarjeta de Red (vista, build c3e6d443): título a 15 px
+ * centrado. Sin texto a la derecha (Gestión), toda la cabecera
+ * (baldosa + título) se centra como grupo; con texto a la derecha
+ * (Antena, «Antena actual: …»), el título se centra en el hueco entre
+ * la baldosa y ese texto, que se queda a la derecha.
  */
 @Composable
 private fun CardHeaderRow(
     icon: ImageVector,
     title: String,
-    rightText: String? = null
+    rightText: String? = null,
+    titleColor: Color = White,
+    tileSize: Dp = 30.dp,
+    iconSize: Dp = 16.dp,
+    tileRadius: Dp = 9.dp
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (rightText == null) Arrangement.Center else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(30.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .glassSurface(RoundedCornerShape(9.dp))
-                .border(BorderWidth, GlassBorder, RoundedCornerShape(9.dp)),
+                .size(tileSize)
+                .clip(RoundedCornerShape(tileRadius))
+                .glassSurface(RoundedCornerShape(tileRadius))
+                .border(BorderWidth, GlassBorder, RoundedCornerShape(tileRadius)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(iconSize),
                 tint = Emerald
             )
         }
         Text(
             text = title,
-            color = White,
+            color = titleColor,
             fontFamily = Inter,
             fontWeight = FontWeight.Bold,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(start = SpaceXS)
+            fontSize = FontSectionTitle,
+            textAlign = if (rightText == null) TextAlign.Start else TextAlign.Center,
+            modifier = Modifier
+                .padding(start = SpaceXS)
+                .then(if (rightText == null) Modifier else Modifier.weight(1f))
         )
         if (rightText != null) {
-            Spacer(Modifier.weight(1f))
             Text(
                 text = rightText,
                 color = SecondaryText,

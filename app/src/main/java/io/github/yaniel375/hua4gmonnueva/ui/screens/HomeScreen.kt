@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
@@ -296,7 +297,12 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(start = SpaceXS)
+                            .padding(start = SpaceXS),
+                        // Vista viva (build c3e6d443) + decisión del usuario:
+                        // el título va centrado; el valor «20 MHz» se queda
+                        // a la derecha, así que el título se centra en el
+                        // hueco entre la baldosa y ese valor.
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = "Conexión",
@@ -356,6 +362,18 @@ fun HomeScreen(
         // Tarjeta Banda.
         CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(2)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                // Vista viva (build c3e6d443): el título «Banda» va centrado
+                // a lo ancho de la tarjeta, sin baldosa en la cabecera; la
+                // baldosa queda en el cuerpo, junto al nombre de la banda.
+                Text(
+                    text = "Banda",
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                    color = White,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = FontSectionTitle
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -373,17 +391,8 @@ fun HomeScreen(
                         )
                     }
                     Text(
-                        text = "Banda",
-                        modifier = Modifier.padding(start = SpaceXS),
-                        color = White,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = FontSectionTitle
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
                         text = bandTitle,
+                        modifier = Modifier.padding(start = SpaceXS),
                         color = White,
                         fontFamily = Inter,
                         fontWeight = FontWeight.Bold,

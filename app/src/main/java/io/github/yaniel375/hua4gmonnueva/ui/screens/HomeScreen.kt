@@ -36,18 +36,18 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.yaniel375.hua4gmonnueva.data.ConnectedDevice
 import io.github.yaniel375.hua4gmonnueva.data.DataPlan
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
+import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
 import io.github.yaniel375.hua4gmonnueva.ui.components.KvRow
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
-import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
-import io.github.yaniel375.hua4gmonnueva.ui.components.PillAccent
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
@@ -98,18 +98,23 @@ import kotlinx.coroutines.launch
 /**
  * Inicio, como la vista interactiva v32 (Inicio vivo, verificado
  * contra el artefacto) + rediseño 2026-11-30: cabecera «Hua4GMon»
- * con botón circular de actualizar, hero «Estado de fijación»,
- * tarjeta «Consumo de datos» y tarjeta «Mensajes SMS».
+ * con botón circular de actualizar y un icono de mensaje con la
+ * pastilla de no leídos (abre la bandeja SMS), hero «Estado de
+ * fijación», tarjeta «Consumo de datos» y tarjeta «Dispositivos
+ * conectados».
  *
  * Las tarjetas de Conexión y Banda se quitaron SOLO de Inicio:
  * la conexión sigue en su pantalla y las bandas en Red/Bandas,
  * con todo funcionando. La información que mostraban (ancho de
  * banda, RSRP/RSRQ/SINR, banda primaria) sigue en Señal y Red.
  *
- * Consumo de datos y SMS usan solo datos reales del E8372h-153
- * (monitoring/traffic-statistics, monitoring/start_date y
- * sms/sms-list): si el módem no entrega un dato, se muestra «—»
- * y nunca se inventa.
+ * Consumo de datos, SMS y dispositivos usan solo datos reales del
+ * E8372h-153 (monitoring/traffic-statistics, monitoring/start_date,
+ * sms/sms-list y wlan/host-list): si el módem no entrega un dato,
+ * se muestra «—» y nunca se inventa. El módem no entrega el
+ * consumo por dispositivo, así que la tarjeta de dispositivos lo
+ * muestra como no disponible; el bloqueo usa la lista negra del
+ * filtro MAC (wlan/multi-macfilter-settings).
  *
  * El botón de actualizar gira 360° en .7s con `ease` solo al
  * pulsar (Etapa 3, vista viva); al cargar no gira.
@@ -188,6 +193,14 @@ fun HomeScreen(
                         fontSize = FontHeaderSubtitle
                     )
                 }
+                // Icono de mensaje con la pastilla de no leídos:
+                // abre la misma bandeja que la tarjeta de antes.
+                SmsHeaderButton(
+                    viewModel = viewModel,
+                    refreshTick = refreshTick,
+                    onNavigateToSms = onNavigateToSms,
+                    modifier = Modifier.padding(end = SpaceXS)
+                )
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -283,11 +296,11 @@ fun HomeScreen(
             refreshTick = refreshTick,
             modifier = Modifier.fillMaxWidth().staggeredEnter(1)
         )
-        // Tarjeta Mensajes SMS (abre la bandeja).
-        SmsCard(
+        // Tarjeta Dispositivos conectados (Wi-Fi del router).
+        DevicesCard(
             viewModel = viewModel,
+            isDemo = isDemo,
             refreshTick = refreshTick,
-            onNavigateToSms = onNavigateToSms,
             modifier = Modifier.fillMaxWidth().staggeredEnter(2)
         )
     }
@@ -740,45 +753,111 @@ private fun DataLimitSheet(
 }
 
 /**
- * Tarjeta «Mensajes SMS»: contador de la bandeja y de los no
- * leídos (`sms/sms-count`). Toda la tarjeta abre la pantalla de
- * la bandeja. Si el módem no responde, muestra «—» sin bloquear
- * el resto de Inicio.
+ * Icono circular de mensaje en la cabecera de Inicio, con la
+ * pastilla de no leídos (`sms/sms-count`). Abre la bandeja SMS.
+ * Sin no leídos, el icono queda solo; si el módem no responde,
+ * tampoco se muestra pastilla.
  */
 @Composable
-private fun SmsCard(
+private fun SmsHeaderButton(
     viewModel: RouterViewModel,
     refreshTick: Int,
     onNavigateToSms: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
-    var counts by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var countError by remember { mutableStateOf(false) }
+    var unread by remember { mutableStateOf<Int?>(null) }
 
     fun loadCounts() {
         scope.launch {
             runCatching { viewModel.smsCount() }
-                .onSuccess { counts = it; countError = false }
-                .onFailure { countError = true }
+                .onSuccess { unread = it.second }
+                .onFailure { unread = null }
         }
     }
     LaunchedEffect(refreshTick) { loadCounts() }
 
-    val inbox = counts?.first
-    val unread = counts?.second
-
-    CrystalCard(
-        modifier = modifier.pressEffect(
-            scale = 0.97f,
-            brighten = 0.12f,
-            shape = RoundedCornerShape(16.dp),
-            onClick = onNavigateToSms
-        )
+    // `unread` es una propiedad delegada: se copia a un val local
+    // para que el smart cast funcione (como `plan` en DataUsageCard).
+    val unreadCount = unread
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .glassSurface(CircleShape)
+            .border(BorderWidth, GlassBorder, CircleShape)
+            .pressEffect(
+                scale = 0.97f,
+                brighten = 0.12f,
+                shape = CircleShape,
+                onClick = onNavigateToSms
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+        Icon(
+            imageVector = AppIcons.Sms,
+            contentDescription = "Mensajes SMS",
+            modifier = Modifier.size(20.dp),
+            tint = White
+        )
+        if (unreadCount != null && unreadCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(Emerald),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (unreadCount > 9) "9+" else unreadCount.toString(),
+                    color = Color.Black,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 10.sp
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Tarjeta «Dispositivos conectados»: equipos de la Wi-Fi del
+ * router (`wlan/host-list`) con su IP y el botón de bloquear o
+ * desbloquear (lista negra del filtro MAC, con confirmación).
+ * El módem no entrega el consumo por dispositivo: en modo real
+ * se muestra «No disponible»; en modo DEMO el simulador trae los
+ * valores de muestra de la vista (con su barra).
+ */
+@Composable
+private fun DevicesCard(
+    viewModel: RouterViewModel,
+    isDemo: Boolean,
+    refreshTick: Int,
+    modifier: Modifier = Modifier
+) {
+    val scope = rememberCoroutineScope()
+    val toastHost = LocalToastHost.current
+    var devices by remember { mutableStateOf<List<ConnectedDevice>?>(null) }
+    var loadError by remember { mutableStateOf(false) }
+    var busyMac by remember { mutableStateOf<String?>(null) }
+    var confirmTarget by remember { mutableStateOf<ConnectedDevice?>(null) }
+
+    fun loadDevices() {
+        scope.launch {
+            runCatching { viewModel.connectedDevices() }
+                .onSuccess { devices = it; loadError = false }
+                .onFailure { loadError = true }
+        }
+    }
+    LaunchedEffect(refreshTick) { loadDevices() }
+
+    val currentDevices = devices
+    val maxBytes = currentDevices?.mapNotNull { it.monthBytes }?.maxOrNull() ?: 0L
+
+    CrystalCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CardTile(AppIcons.Sms)
+                CardTile(AppIcons.Devices)
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -786,57 +865,205 @@ private fun SmsCard(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Mensajes SMS",
+                        text = "Dispositivos conectados",
                         color = White,
                         fontFamily = Inter,
                         fontWeight = FontWeight.Bold,
                         fontSize = FontSectionTitle
                     )
                     Text(
-                        text = "Bandeja de la SIM",
+                        text = "Wi-Fi del router",
                         color = SecondaryText,
                         fontFamily = Inter,
                         fontSize = FontSubtitle
                     )
                 }
-                if (unread != null && unread > 0) {
-                    Pill(
-                        text = "$unread sin leer",
-                        accent = PillAccent.Mint,
-                        height = 26.dp,
-                        fontSize = 12.sp
-                    )
-                } else if (countError) {
+                Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "—",
+                        text = currentDevices?.size?.toString() ?: "—",
+                        color = White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = FontConnBw
+                    )
+                    Text(
+                        text = "Conectados",
                         color = SecondaryText,
-                        fontFamily = JetBrainsMono,
+                        fontFamily = Inter,
+                        fontSize = FontLabel
+                    )
+                }
+            }
+            when {
+                loadError -> {
+                    Text(
+                        text = "No se pudo leer los dispositivos del módem.",
+                        color = DangerText,
+                        fontFamily = Inter,
                         fontSize = FontSubtitle
                     )
                 }
-                Icon(
-                    imageVector = AppIcons.ChevronRight,
-                    contentDescription = "Abrir bandeja",
-                    modifier = Modifier
-                        .size(20.dp)
-                        .padding(start = SpaceXXS),
-                    tint = SecondaryText
+                currentDevices == null -> {
+                    Text(
+                        text = "Cargando dispositivos…",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontSubtitle
+                    )
+                }
+                currentDevices.isEmpty() -> {
+                    Text(
+                        text = "Sin dispositivos conectados.",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontSubtitle
+                    )
+                }
+                else -> {
+                    if (!isDemo) {
+                        Text(
+                            text = "El módem no entrega el consumo por dispositivo.",
+                            color = SecondaryText,
+                            fontFamily = Inter,
+                            fontSize = FontSubtitle
+                        )
+                    }
+                    currentDevices.forEach { device ->
+                        DeviceRow(
+                            device = device,
+                            isDemo = isDemo,
+                            maxBytes = maxBytes,
+                            busy = busyMac == device.mac,
+                            onToggleBlock = { confirmTarget = device }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val target = confirmTarget
+    if (target != null) {
+        ConfirmDialog(
+            title = if (target.blocked) {
+                "Desbloquear a ${target.name}?"
+            } else {
+                "Bloquear a ${target.name}?"
+            },
+            message = if (target.blocked) {
+                "Volverá a poder conectarse a la Wi-Fi del router."
+            } else {
+                "No podrá conectarse a la Wi-Fi del router hasta que lo desbloquees."
+            },
+            confirmText = if (target.blocked) "Desbloquear" else "Bloquear",
+            confirmDanger = !target.blocked,
+            onConfirm = {
+                confirmTarget = null
+                busyMac = target.mac
+                scope.launch {
+                    runCatching { viewModel.setDeviceBlocked(target, !target.blocked) }
+                        .onSuccess { ok ->
+                            if (ok) {
+                                toastHost.show(
+                                    if (target.blocked) {
+                                        "Dispositivo desbloqueado"
+                                    } else {
+                                        "Dispositivo bloqueado"
+                                    }
+                                )
+                                loadDevices()
+                            } else {
+                                toastHost.show("No se pudo aplicar el bloqueo")
+                            }
+                        }
+                        .onFailure { toastHost.show("No se pudo aplicar el bloqueo") }
+                    busyMac = null
+                }
+            },
+            onDismiss = { confirmTarget = null }
+        )
+    }
+}
+
+/** Una fila de la tarjeta de dispositivos: nombre, IP y bloqueo. */
+@Composable
+private fun DeviceRow(
+    device: ConnectedDevice,
+    isDemo: Boolean,
+    maxBytes: Long,
+    busy: Boolean,
+    onToggleBlock: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.graphicsLayer {
+            alpha = if (device.blocked) 0.55f else 1f
+        },
+        verticalArrangement = Arrangement.spacedBy(SpaceXXS)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = device.name,
+                    color = White,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = FontBody,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = device.ip,
+                    color = SecondaryText,
+                    fontFamily = JetBrainsMono,
+                    fontSize = FontSubtitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                text = when {
-                    inbox == null -> if (countError) {
-                        "No se pudo leer la bandeja del módem."
-                    } else {
-                        "Cargando bandeja…"
-                    }
-                    inbox == 0 -> "Sin mensajes en la bandeja."
-                    inbox == 1 -> "1 mensaje en la bandeja."
-                    else -> "$inbox mensajes en la bandeja."
+            CrystalButton(
+                text = if (device.blocked) "Desbloquear" else "Bloquear",
+                onClick = onToggleBlock,
+                style = if (device.blocked) {
+                    ButtonStyle.Secondary
+                } else {
+                    ButtonStyle.Danger
                 },
+                height = ButtonHeightSmall,
+                fontSize = 13.sp,
+                enabled = !busy,
+                modifier = Modifier.padding(start = SpaceXS)
+            )
+        }
+        if (device.blocked) {
+            Text(
+                text = "Bloqueado · sin conexión",
+                color = DangerText,
+                fontFamily = Inter,
+                fontSize = FontSubtitle
+            )
+        } else if (isDemo && device.monthBytes != null) {
+            UsageBar(
+                fraction = if (maxBytes > 0) {
+                    device.monthBytes.toFloat() / maxBytes.toFloat()
+                } else {
+                    0f
+                },
+                color = Emerald,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = fmtBytes(device.monthBytes),
+                color = SecondaryText,
+                fontFamily = JetBrainsMono,
+                fontSize = 11.sp
+            )
+        } else {
+            Text(
+                text = "Consumo: no disponible",
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontBody
+                fontSize = FontSubtitle
             )
         }
     }

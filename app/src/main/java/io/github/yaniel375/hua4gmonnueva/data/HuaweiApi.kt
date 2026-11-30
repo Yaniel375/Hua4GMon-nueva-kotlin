@@ -121,6 +121,24 @@ class SmsApi(private val session: HuaweiSession) {
         session.post("sms/delete-sms", mapOf("Index" to index))
 }
 
+/**
+ * Dispositivos conectados y filtro MAC (huawei-lte-api 2.0.1,
+ * api/WLan.py). El consumo por dispositivo no existe en el API
+ * del módem: host-list no trae tráfico.
+ */
+class WlanApi(private val session: HuaweiSession) {
+    /** GET wlan/host-list (equipos conectados a la Wi-Fi). */
+    suspend fun hostList(): Map<String, Any?> = session.get("wlan/host-list")
+
+    /** GET wlan/multi-macfilter-settings (lista negra/blanca). */
+    suspend fun macFilterSettings(): Map<String, Any?> =
+        session.get("wlan/multi-macfilter-settings")
+
+    /** POST wlan/multi-macfilter-settings (escribe la lista completa). */
+    suspend fun setMacFilterSettings(data: Map<String, Any?>): String =
+        session.post("wlan/multi-macfilter-settings", data)
+}
+
 class DialUpApi(private val session: HuaweiSession) {
     /** GET dialup/mobile-dataswitch */
     suspend fun mobileDataswitch(): Map<String, Any?> = session.get("dialup/mobile-dataswitch")

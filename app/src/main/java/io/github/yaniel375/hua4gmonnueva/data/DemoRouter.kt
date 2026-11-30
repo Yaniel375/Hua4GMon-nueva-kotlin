@@ -238,6 +238,62 @@ class DemoModem(
         "Messages" to mapOf("Message" to emptyList<Any?>())
     )
 
+    /**
+     * Equipos de muestra del simulador, como los de la vista: 4
+     * equipos con su consumo del mes (4,1 + 2,8 + 1,9 GB y 717 MB
+     * suman los 9,5 GB del mes demo). El módem real no entrega
+     * consumo por dispositivo; estos valores solo existen en DEMO.
+     */
+    private val demoDevices = listOf(
+        Triple("Galaxy S21+", "192.168.8.101", "AA:BB:CC:DD:EE:01") to 4_402_342_478L,
+        Triple("Portátil", "192.168.8.102", "AA:BB:CC:DD:EE:02") to 3_006_477_107L,
+        Triple("Smart TV", "192.168.8.103", "AA:BB:CC:DD:EE:03") to 2_040_109_466L,
+        Triple("Tablet", "192.168.8.104", "AA:BB:CC:DD:EE:04") to 751_828_992L
+    )
+    var blockedMacs = mutableSetOf<String>()
+
+    fun hostList(): Map<String, Any?> = mapOf(
+        "Hosts" to mapOf(
+            "Host" to demoDevices.map { (info, monthBytes) ->
+                mapOf(
+                    "WifiHostName" to info.first,
+                    "WifiHostIp" to info.second,
+                    "WifiHostMac" to info.third,
+                    "MonthBytes" to monthBytes.toString()
+                )
+            }
+        )
+    )
+
+    fun macFilterSettings(): Map<String, Any?> {
+        val ssid = linkedMapOf<String, Any?>(
+            "Index" to "0",
+            "WifiMacFilterStatus" to "2"
+        )
+        blockedMacs.toList().forEachIndexed { i, mac ->
+            val name = demoDevices.firstOrNull { it.first.third == mac }?.first?.first.orEmpty()
+            ssid["WifiMacFilterMac$i"] = mac
+            ssid["wifihostname$i"] = name
+        }
+        return mapOf("Ssids" to mapOf("Ssid" to listOf(ssid)))
+    }
+
+    fun setMacFilterSettings(data: Map<String, Any?>) {
+        val ssids = (data["Ssids"] as? Map<*, *>)?.get("Ssid")
+        val items: List<Any?> = when (ssids) {
+            is List<*> -> ssids
+            else -> listOfNotNull(ssids)
+        }
+        val next = mutableSetOf<String>()
+        (items.firstOrNull() as? Map<*, *>)?.let { ssid ->
+            for (i in 0..31) {
+                val mac = ssid["WifiMacFilterMac$i"]?.toString().orEmpty()
+                if (mac.isNotBlank()) next.add(mac)
+            }
+        }
+        blockedMacs = next
+    }
+
     fun setNetMode(lteband: Any?, networkband: Any?, networkmode: Any?) {
         lteMask = lteband.toString().toLong(16)
         networkBand = networkband.toString()
@@ -374,6 +430,14 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
 
     override suspend fun deleteSms(index: Int) {
         check()
+    }
+
+    override suspend fun hostList(): Map<String, Any?> = check().hostList()
+    override suspend fun macFilterSettings(): Map<String, Any?> =
+        check().macFilterSettings()
+
+    override suspend fun setMacFilterSettings(data: Map<String, Any?>) {
+        check().setMacFilterSettings(data)
     }
 
     override suspend fun mobileDataswitch(): Map<String, Any?> =

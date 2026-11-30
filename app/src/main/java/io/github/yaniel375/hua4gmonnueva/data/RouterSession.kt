@@ -44,6 +44,9 @@ interface RouterClient {
     suspend fun smsList(page: Int = 1, readCount: Int = 20): Map<String, Any?>
     suspend fun setSmsRead(index: Int)
     suspend fun deleteSms(index: Int)
+    suspend fun hostList(): Map<String, Any?>
+    suspend fun macFilterSettings(): Map<String, Any?>
+    suspend fun setMacFilterSettings(data: Map<String, Any?>)
     suspend fun mobileDataswitch(): Map<String, Any?>
     suspend fun setMobileDataswitch(value: Int)
     suspend fun getEndpoint(endpoint: String): Map<String, Any?>
@@ -57,6 +60,7 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     private val monitoring = MonitoringApi(session)
     private val dialUp = DialUpApi(session)
     private val sms = SmsApi(session)
+    private val wlan = WlanApi(session)
 
     override suspend fun deviceInformation(): Map<String, Any?> = device.information()
     override suspend fun deviceSignal(): Map<String, Any?> = device.signal()
@@ -105,6 +109,12 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
 
     override suspend fun deleteSms(index: Int) {
         sms.deleteSms(index)
+    }
+
+    override suspend fun hostList(): Map<String, Any?> = wlan.hostList()
+    override suspend fun macFilterSettings(): Map<String, Any?> = wlan.macFilterSettings()
+    override suspend fun setMacFilterSettings(data: Map<String, Any?>) {
+        wlan.setMacFilterSettings(data)
     }
 
     override suspend fun mobileDataswitch(): Map<String, Any?> = dialUp.mobileDataswitch()
@@ -214,6 +224,9 @@ interface RouterDataSource {
     suspend fun smsList(page: Int = 1, readCount: Int = 20): List<SmsMessage>
     suspend fun setSmsRead(index: Int)
     suspend fun deleteSms(index: Int)
+    /** Equipos conectados a la Wi-Fi y bloqueo por filtro MAC. */
+    suspend fun connectedDevices(): List<ConnectedDevice>
+    suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean
 }
 
 class RouterSession(
@@ -650,6 +663,45 @@ class RouterSession(
     override suspend fun deleteSms(index: Int) {
         mutex.withLock { requireClient().deleteSms(index) }
     }
+
+    /**
+     * Equipos conectados a la Wi-Fi, con el bloqueo marcado según
+     * la lista negra del filtro MAC. Si la lista no se puede leer,
+     * los equipos se devuelven sin marcar (el bloqueo se lee de
+     * nuevo al pulsar Bloquear/Desbloquear).
+     */
+    override suspend fun connectedDevices(): List<ConnectedDevice> = mutex.withLock {
+        val c = requireClient()
+        val devices = parseHostList(c.hostList())
+        val settings = runCatching { parseMacFilterSettings(c.macFilterSettings()) }
+            .getOrDefault(MacFilterSettings())
+        markBlocked(devices, settings)
+    }
+
+    /**
+     * Bloquea o desbloquea un equipo por su MAC (lista negra del
+     * filtro MAC, estado 2). Read-modify-write: se lee la lista
+     * actual, se añade o se quita solo esa MAC y se escribe la
+     * lista completa, para no perder los demás equipos. Si el
+     * filtro estaba apagado o en lista blanca, escribir la lista
+     * negra lo pasa a lista negra: solo quedan bloqueadas las MAC
+     * de la lista, el resto de los equipos sigue conectado. La
+     * confirmación es una relectura de la lista tras escribir.
+     */
+    override suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
+        mutex.withLock {
+            val c = requireClient()
+            val mac = normalizeMac(device.mac)
+            val settings = parseMacFilterSettings(c.macFilterSettings())
+            val entries = settings.entries
+                .filter { normalizeMac(it.first) != mac }
+                .toMutableList()
+            if (blocked) entries.add(mac to device.name)
+            c.setMacFilterSettings(buildMacFilterSettings("2", entries))
+            val after = parseMacFilterSettings(c.macFilterSettings())
+            val isListed = after.entries.any { normalizeMac(it.first) == mac }
+            if (blocked) isListed else !isListed
+        }
 
     /**
      * Reconectar los datos móviles sin reiniciar el router.

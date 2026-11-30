@@ -112,6 +112,7 @@ object AppIcons {
     val Check: ImageVector = Icons.Outlined.Check
     val DataUsage: ImageVector = Icons.Outlined.DataUsage
     val Sms: ImageVector = Icons.Outlined.Sms
+    val Devices: ImageVector = Icons.Outlined.Devices
     val Delete: ImageVector = Icons.Outlined.Delete
     val Stats: ImageVector = Icons.Outlined.BarChart
 }

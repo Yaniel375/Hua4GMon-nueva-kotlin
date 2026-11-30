@@ -272,6 +272,12 @@ class RouterRepository(
 
     suspend fun deleteSms(index: Int) = dataSource.deleteSms(index)
 
+    /** Equipos conectados a la Wi-Fi y bloqueo por filtro MAC. */
+    suspend fun connectedDevices(): List<ConnectedDevice> = dataSource.connectedDevices()
+
+    suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
+        dataSource.setDeviceBlocked(device, blocked)
+
     /** Búsqueda explícita de operadores; alimenta el escáner. */
     suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>> {
         val (dumps, errors) = dataSource.discoverNetworks()
@@ -350,6 +356,11 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
     suspend fun setSmsRead(index: Int) = repository.setSmsRead(index)
 
     suspend fun deleteSms(index: Int) = repository.deleteSms(index)
+
+    suspend fun connectedDevices(): List<ConnectedDevice> = repository.connectedDevices()
+
+    suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
+        repository.setDeviceBlocked(device, blocked)
 
     suspend fun discoverNetworks(): Pair<Map<String, Any?>, Map<String, String>> =
         repository.discoverNetworks()

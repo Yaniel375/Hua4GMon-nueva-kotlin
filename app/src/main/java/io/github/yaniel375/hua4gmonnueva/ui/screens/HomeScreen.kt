@@ -356,7 +356,10 @@ private fun DataUsageCard(
     } else {
         null
     }
-    val overThreshold = pct != null && plan != null && pct >= plan.threshold
+    // `plan` es una propiedad delegada (by remember): el smart cast
+    // tras `plan != null` no funciona y hay que copiarla a un val local.
+    val currentPlan = plan
+    val overThreshold = pct != null && currentPlan != null && pct >= currentPlan.threshold
 
     CrystalCard(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {

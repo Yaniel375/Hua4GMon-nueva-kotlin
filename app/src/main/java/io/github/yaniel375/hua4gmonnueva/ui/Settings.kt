@@ -7,8 +7,13 @@ import androidx.compose.runtime.setValue
 
 /**
  * Ajustes persistentes (Fase 2 de la auditoría, H-01): credenciales
- * de conexión y última pantalla, en SharedPreferences (en la app
- * Python, settings.json). La contraseña se guarda igual que en Python.
+ * de conexión en SharedPreferences (en la app Python, settings.json).
+ * La contraseña se guarda igual que en Python (decisión registrada
+ * en la Etapa 2 de Conexión), aunque la pantalla Conexión arranque
+ * con el campo vacío por la vista. Fase 3: se quitaron `demoMode` y
+ * `lastScreen`, que se guardaban pero nunca se leían — la app
+ * arranca siempre en Conexión, nunca directa en DEMO ni en la
+ * última pantalla, así que ese estado no se podía usar.
  */
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("hua4gmonnueva", Context.MODE_PRIVATE)
@@ -20,10 +25,6 @@ class AppSettings(context: Context) {
     var password by mutableStateOf(prefs.getString("password", "admin") ?: "admin")
         private set
     var remember by mutableStateOf(prefs.getBoolean("remember", true))
-        private set
-    var demoMode by mutableStateOf(prefs.getBoolean("demo_mode", true))
-        private set
-    var lastScreen by mutableStateOf(prefs.getString("last_screen", "home") ?: "home")
         private set
 
     fun saveCredentials(host: String, username: String, password: String, remember: Boolean) {
@@ -37,15 +38,5 @@ class AppSettings(context: Context) {
             .putString("password", password)
             .putBoolean("remember", remember)
             .apply()
-    }
-
-    fun saveDemoMode(demo: Boolean) {
-        demoMode = demo
-        prefs.edit().putBoolean("demo_mode", demo).apply()
-    }
-
-    fun saveLastScreen(route: String) {
-        lastScreen = route
-        prefs.edit().putString("last_screen", route).apply()
     }
 }

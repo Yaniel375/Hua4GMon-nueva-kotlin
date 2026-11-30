@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -213,7 +212,6 @@ class MainActivity : ComponentActivity() {
     fun connectReal(host: String, username: String, password: String, remember: Boolean) {
         settings.saveCredentials(host, username, password, remember)
         isDemo = false
-        settings.saveDemoMode(false)
         // La creación de la sesión pide la red Wi-Fi al sistema
         // (puede esperar unos segundos): fuera del hilo principal.
         lifecycleScope.launch {
@@ -235,7 +233,6 @@ class MainActivity : ComponentActivity() {
     /** Usar el modo DEMO (datos simulados, sin router). */
     fun connectDemo() {
         isDemo = true
-        settings.saveDemoMode(true)
         currentViewModel?.swapDataSource(RouterRepositoryProvider.createDemoSession())
         currentViewModel?.connect()
     }
@@ -287,13 +284,6 @@ fun Hua4GMonApp(activity: MainActivity) {
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
     val viewModel = activity.currentViewModel
-
-    // Última pantalla persistente (Fase 2 de la auditoría).
-    LaunchedEffect(current) {
-        if (current != NavDestination.Connection) {
-            activity.settings.saveLastScreen(current.route)
-        }
-    }
 
     // Botón atrás de Android (Fase 2 de la auditoría): en Inicio y
     // Conexión sale de la app; en el resto vuelve atrás.

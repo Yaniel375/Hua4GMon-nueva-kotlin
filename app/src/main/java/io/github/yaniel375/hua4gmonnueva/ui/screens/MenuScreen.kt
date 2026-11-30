@@ -255,7 +255,6 @@ fun MenuScreen(
  * `onClick == null` → fila sin botón (Modo demo: solo el
  * interruptor actúa).
  */
-@Composable
 /**
  * Hoja «Contraseña del router» (vista viva §13, 2026-11-30):
  * tres campos (actual, nueva, repetir) con Mostrar/Ocultar,
@@ -415,6 +414,7 @@ private fun PasswordField(
     )
 }
 
+@Composable
 private fun MenuRow(
     icon: ImageVector,
     title: String,

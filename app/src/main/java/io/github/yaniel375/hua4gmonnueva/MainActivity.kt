@@ -57,6 +57,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.BandsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.ConnectionScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.HomeScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.InfoScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.MacFilterScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.MenuScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.NetworkScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
@@ -289,9 +290,12 @@ fun Hua4GMonApp(activity: MainActivity) {
     val barVariant = if (current == NavDestination.Home ||
         current == NavDestination.Bands || current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
-    // Wi-Fi no es ítem de ninguna barra (como SMS): ningún ítem queda activo.
+    // Wi-Fi y Filtro MAC no son ítem de ninguna barra (como SMS):
+    // ningún ítem queda activo.
     val barCurrent: NavDestination? =
-        if (current == NavDestination.Sms || current == NavDestination.Wifi) null else current
+        if (current == NavDestination.Sms || current == NavDestination.Wifi ||
+            current == NavDestination.MacFilter
+        ) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
     val viewModel = activity.currentViewModel
@@ -397,11 +401,27 @@ fun Hua4GMonApp(activity: MainActivity) {
                         },
                         onNavigateToWifi = {
                             navController.navigate(NavDestination.Wifi.route)
+                        },
+                        onNavigateToMacFilter = {
+                            navController.navigate(NavDestination.MacFilter.route)
+                        },
+                        onRestored = {
+                            doDisconnect(
+                                "El router se está restaurando · " +
+                                    "vuelve a configurarlo y reconecta"
+                            )
                         }
                     )
                 }
                 composable(NavDestination.Wifi.route) {
                     WifiScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(NavDestination.MacFilter.route) {
+                    MacFilterScreen(
                         viewModel = viewModel,
                         isDemo = activity.isDemo,
                         onBack = { navController.popBackStack() }

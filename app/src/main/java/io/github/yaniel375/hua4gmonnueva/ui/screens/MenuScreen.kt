@@ -56,6 +56,7 @@ import io.github.yaniel375.hua4gmonnueva.data.RouterApiException
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
+import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
@@ -115,10 +116,13 @@ import kotlinx.coroutines.launch
  * DEMO; al desactivar desconecta y vuelve a Conexión) y SEGURIDAD
  * Y CONEXIÓN (Contraseña del router, hoja con tres campos y
  * validación; Wi-Fi, pantalla con el nombre, la clave y los
- * ajustes de la red inalámbrica; Estado de conexión: modelo Huawei
- * E8372h-153, estado y host; Desconectar, fila roja compacta, SIN
- * confirmación: va directo a Conexión con el aviso «Sesión
- * cerrada · inicia sesión de nuevo»).
+ * ajustes de la red inalámbrica; Filtro MAC, pantalla con el modo
+ * y la lista de equipos permitidos/bloqueados; Estado de conexión:
+ * modelo Huawei E8372h-153, estado y host; Desconectar, fila roja
+ * compacta, SIN confirmación: va directo a Conexión con el aviso
+ * «Sesión cerrada · inicia sesión de nuevo»; Restaurar valores de
+ * fábrica, fila roja con confirmación explícita: borra toda la
+ * configuración del router y desconecta la app).
  *
  * Pie «Hua4GMon · v1.5.0» (12,5 sp, blanco 45 %, centrado) anclado
  * abajo con el slot `footer` del scaffold (`.app-footer` de la
@@ -148,12 +152,44 @@ fun MenuScreen(
     onDemoChange: (Boolean) -> Unit,
     onDisconnect: () -> Unit,
     onPasswordChanged: (String, Boolean) -> Unit,
-    onNavigateToWifi: () -> Unit
+    onNavigateToWifi: () -> Unit,
+    onNavigateToMacFilter: () -> Unit,
+    onRestored: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
+    var showRestore by remember { mutableStateOf(false) }
+    var restoreBusy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val toastHost = LocalToastHost.current
+
+    /**
+     * Restaurar valores de fábrica: solo se ejecuta tras confirmar
+     * en el diálogo. En modo real desconecta la app (el router
+     * vuelve a fábrica y hay que reconfigurarlo); en DEMO no se
+     * restaura nada y no se desconecta. Si falla, aviso de error
+     * sin desconectar ni fingir.
+     */
+    fun doRestore() {
+        if (restoreBusy) return
+        restoreBusy = true
+        scope.launch {
+            val result = runCatching { viewModel.restoreDefaults() }
+            restoreBusy = false
+            result
+                .onSuccess {
+                    if (isDemo) {
+                        toastHost.show("En el modo demo no se restaura nada.")
+                    } else {
+                        onRestored()
+                    }
+                }
+                .onFailure { exc ->
+                    toastHost.show(humanizeError(exc))
+                }
+        }
+    }
 
     ScreenScaffold(
         isDemo = isDemo,
@@ -242,6 +278,14 @@ fun MenuScreen(
             )
             MenuDivider()
             MenuRow(
+                icon = AppIcons.ShieldCheck,
+                title = "Filtro MAC",
+                sub = "Quién puede conectarse a la Wi-Fi",
+                chevron = true,
+                onClick = onNavigateToMacFilter
+            )
+            MenuDivider()
+            MenuRow(
                 icon = AppIcons.Router,
                 title = "Huawei E8372h-153",
                 sub = if (isDemo) "Modo demo · $host" else "Sesión activa · $host",
@@ -256,6 +300,14 @@ fun MenuScreen(
                 danger = true,
                 onClick = onDisconnect
             )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Restore,
+                title = "Restaurar valores de fábrica",
+                sub = "Borra toda la configuración del router",
+                danger = true,
+                onClick = { showRestore = true }
+            )
         }
     }
     if (showScanner) {
@@ -269,6 +321,22 @@ fun MenuScreen(
             viewModel = viewModel,
             onPasswordChanged = onPasswordChanged,
             onDismiss = { showPassword = false }
+        )
+    }
+    if (showRestore) {
+        ConfirmDialog(
+            title = "Restaurar valores de fábrica",
+            message = "Borra el nombre y la clave del Wi-Fi, la contraseña " +
+                "del router y toda la configuración. El router vuelve " +
+                "a los valores de fábrica y habrá que reconfigurarlo " +
+                "y volver a conectarse. Esta acción no se puede deshacer.",
+            confirmText = "Restaurar",
+            confirmDanger = true,
+            onConfirm = {
+                showRestore = false
+                doRestore()
+            },
+            onDismiss = { showRestore = false }
         )
     }
 }

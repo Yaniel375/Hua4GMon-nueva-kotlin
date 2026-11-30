@@ -265,6 +265,8 @@ class DemoModem(
         Triple("Tablet", "192.168.8.104", "AA:BB:CC:DD:EE:04") to 751_828_992L
     )
     var blockedMacs = mutableSetOf<String>()
+    /** Modo del filtro MAC del simulador: "2" lista negra, como el E8372. */
+    var macFilterStatus: String = "2"
 
     fun hostList(): Map<String, Any?> = mapOf(
         "Hosts" to mapOf(
@@ -282,7 +284,7 @@ class DemoModem(
     fun macFilterSettings(): Map<String, Any?> {
         val ssid = linkedMapOf<String, Any?>(
             "Index" to "0",
-            "WifiMacFilterStatus" to "2"
+            "WifiMacFilterStatus" to macFilterStatus
         )
         blockedMacs.toList().forEachIndexed { i, mac ->
             val name = demoDevices.firstOrNull { it.first.third == mac }?.first?.first.orEmpty()
@@ -300,6 +302,10 @@ class DemoModem(
         }
         val next = mutableSetOf<String>()
         (items.firstOrNull() as? Map<*, *>)?.let { ssid ->
+            // El modo también se guarda: la pantalla lo cambia y la
+            // relectura debe devolverlo, como en el módem real.
+            val status = ssid["WifiMacFilterStatus"]?.toString()?.trim().orEmpty()
+            if (status in listOf("0", "1", "2")) macFilterStatus = status
             for (i in 0..31) {
                 val mac = ssid["WifiMacFilterMac$i"]?.toString().orEmpty()
                 if (mac.isNotBlank()) next.add(mac)
@@ -439,6 +445,9 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
         val modem = check()
         if (control == 1) {
             modem.reboot()
+        } else if (control == 2) {
+            // Restaurar valores de fábrica en DEMO: no hay nada que
+            // restaurar en el simulador; se acepta sin tocar nada.
         } else {
             throw RouterApiException(100002, "No support")
         }

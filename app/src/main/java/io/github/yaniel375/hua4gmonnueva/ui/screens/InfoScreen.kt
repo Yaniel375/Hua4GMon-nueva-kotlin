@@ -55,8 +55,10 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 /**
  * Información (vista viva v32, `#scr-info`): solo lectura, cabecera
  * «Información» + «Estación, SIM y dispositivo» + píldora de
- * tecnología, tarjeta Estación (7 filas) y tarjeta SIM y dispositivo
- * (6 filas).
+ * tecnología, tarjeta Estación (7 filas), tarjeta SIM y dispositivo
+ * (6 filas) y tarjeta Dispositivo (6 filas, Fase 1 WebUI: modelo,
+ * serie, IMEI y versiones, datos que ya se leían y no se
+ * mostraban).
  *
  * No están 5G NR, Mejores celdas ni Velocidades (viven al final de
  * Señal); tampoco hay botón de actualizar ni aviso DEMO en esta
@@ -214,6 +216,33 @@ fun InfoScreen(
                         Triple("Modulación DL", dlModulation, false),
                         Triple("MIMO", mimo, false),
                         Triple("Estado RRC", rrcLabel(snap?.rrc), false)
+                    )
+                )
+            }
+        }
+        // Dispositivo (Fase 1 WebUI, «lo barato»): los datos ya se
+        // leían en `deviceInfo` y solo faltaba mostrarlos. Sin
+        // duplicar IMSI ni número (ya están en «SIM y dispositivo»).
+        CrystalCard(
+            modifier = Modifier.fillMaxWidth().staggeredEnter(2),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                CardHeader(
+                    icon = AppIcons.Router,
+                    title = "Dispositivo",
+                    tileSize = 32.dp,
+                    iconSize = 17.dp,
+                    titleSize = 14.sp
+                )
+                InfoRows(
+                    listOf(
+                        Triple("Modelo", fmtVal(device?.deviceName), false),
+                        Triple("Número de serie", fmtVal(device?.serialNumber), true),
+                        Triple("IMEI", fmtVal(device?.imei), true),
+                        Triple("Versión de software", fmtVal(device?.softwareVersion), false),
+                        Triple("Versión de hardware", fmtVal(device?.hardwareVersion), false),
+                        Triple("Familia", fmtVal(device?.productFamily), false)
                     )
                 )
             }

@@ -32,7 +32,7 @@ class DeviceApi(private val session: HuaweiSession) {
     suspend fun setAntennaSettings(code: Int): String =
         session.post("device/antenna_settings", mapOf("antenna_type" to code))
 
-    /** POST device/control {Control: 1 = reiniciar} */
+    /** POST device/control {Control: 1 = reiniciar, 2 = restaurar valores de fábrica} */
     suspend fun setControl(control: Int): String =
         session.post("device/control", mapOf("Control" to control))
 }

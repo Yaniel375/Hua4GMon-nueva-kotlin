@@ -272,6 +272,8 @@ class RouterRepository(
 
     suspend fun reboot() = dataSource.reboot()
 
+    suspend fun restoreDefaults() = dataSource.restoreDefaults()
+
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean =
         dataSource.reattach(pauseSeconds)
 
@@ -300,6 +302,12 @@ class RouterRepository(
 
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
         dataSource.setDeviceBlocked(device, blocked)
+
+    /** Ajustes del filtro MAC (modo + lista). */
+    suspend fun macFilterSettings(): MacFilterSettings = dataSource.macFilterSettings()
+
+    suspend fun setMacFilterSettings(settings: MacFilterSettings): MacFilterSettings? =
+        dataSource.setMacFilterSettings(settings)
 
     /** Ajustes Wi-Fi del módem (SSID, clave, modos, invitado, handover). */
     suspend fun wifiSettings(): WifiSettings = dataSource.wifiSettings()
@@ -397,6 +405,7 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
     suspend fun applyAntenna(code: Int): Int? = repository.applyAntenna(code)
     suspend fun readConfig(): RouterConfig = repository.readConfig()
     suspend fun reboot() = repository.reboot()
+    suspend fun restoreDefaults() = repository.restoreDefaults()
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean =
         repository.reattach(pauseSeconds)
 
@@ -422,6 +431,11 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
         repository.setDeviceBlocked(device, blocked)
+
+    suspend fun macFilterSettings(): MacFilterSettings = repository.macFilterSettings()
+
+    suspend fun setMacFilterSettings(settings: MacFilterSettings): MacFilterSettings? =
+        repository.setMacFilterSettings(settings)
 
     suspend fun wifiSettings(): WifiSettings = repository.wifiSettings()
 

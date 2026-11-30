@@ -274,6 +274,13 @@ interface RouterDataSource {
     suspend fun applyAntenna(code: Int): Int?
     suspend fun readConfig(): RouterConfig
     suspend fun reboot()
+    /**
+     * Restaura los valores de fábrica del router
+     * (`device/control`, Control 2 = RESET). Borra el nombre y la
+     * clave del Wi-Fi, la contraseña de administración y toda la
+     * configuración; el router vuelve a arrancar de fábrica.
+     */
+    suspend fun restoreDefaults()
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean
     /**
      * Interruptor real de datos móviles del ROUTER
@@ -301,6 +308,14 @@ interface RouterDataSource {
     /** Equipos conectados a la Wi-Fi y bloqueo por filtro MAC. */
     suspend fun connectedDevices(): List<ConnectedDevice>
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean
+    /**
+     * Ajustes del filtro MAC (modo + lista). La escritura devuelve
+     * la lista releída o null si el POST pasó pero la relectura no
+     * llegó (null NO es un error, es «enviado sin confirmar»; la
+     * pantalla lo dice así y no finge éxito).
+     */
+    suspend fun macFilterSettings(): MacFilterSettings
+    suspend fun setMacFilterSettings(settings: MacFilterSettings): MacFilterSettings?
     /**
      * Ajustes Wi-Fi del módem (SSID, clave, modos, invitado,
      * handover). Las escrituras devuelven la configuración
@@ -733,6 +748,11 @@ class RouterSession(
         mutex.withLock { requireClient().setControl(1) }
     }
 
+    /** Valores de fábrica: `device/control` con Control 2 (RESET). */
+    override suspend fun restoreDefaults() {
+        mutex.withLock { requireClient().setControl(2) }
+    }
+
     // ---- plan de datos y SMS (solo lecturas/escrituras directas al módem) ----
 
     override suspend fun startDate(): DataPlan = mutex.withLock {
@@ -823,6 +843,25 @@ class RouterSession(
             val after = parseMacFilterSettings(c.macFilterSettings())
             val isListed = after.entries.any { normalizeMac(it.first) == mac }
             if (blocked) isListed else !isListed
+        }
+
+    // ---- filtro MAC (modo + lista) ----
+
+    override suspend fun macFilterSettings(): MacFilterSettings = mutex.withLock {
+        parseMacFilterSettings(requireClient().macFilterSettings())
+    }
+
+    /**
+     * Escribe el modo y la lista completa del filtro MAC. El modo
+     * que se envía es el que trae `settings`: la pantalla lo
+     * inicializa con el leído del módem y solo cambia si el usuario
+     * lo cambia en el selector; no se toca el modo por otro lado.
+     */
+    override suspend fun setMacFilterSettings(settings: MacFilterSettings): MacFilterSettings? =
+        mutex.withLock {
+            val c = requireClient()
+            c.setMacFilterSettings(buildMacFilterSettings(settings.status, settings.entries))
+            runCatching { parseMacFilterSettings(c.macFilterSettings()) }.getOrNull()
         }
 
     // ---- Wi-Fi (SSID, clave, handover) ----

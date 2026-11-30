@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1144,20 +1143,22 @@ private fun SmsHeaderButton(
         )
         if (unreadCount != null && unreadCount > 0) {
             // Pastilla de la vista (H-M7, HTML :1006-1015): mín.
-            // 20×20 px, 11 px/800, degradado esmeralda 135°,
-            // borde 2 px negro, sombra esmeralda, desplazada −3 px
-            // y el número tal cual, sin topar en «9+».
+            // 22×22 dp, 11 px/800, degradado esmeralda 135°,
+            // borde 2 px negro, sombra esmeralda. Va DENTRO del
+            // círculo (sin desplazamiento hacia fuera): con el
+            // desplazamiento de −3 dp el número quedaba cortado
+            // por el borde superior. El número va tal cual, sin
+            // topar en «9+».
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .offset(x = 3.dp, y = (-3).dp)
                     .shadow(
                         elevation = 4.dp,
                         shape = CircleShape,
                         spotColor = Emerald.copy(alpha = 0.45f),
                         ambientColor = Emerald.copy(alpha = 0.45f)
                     )
-                    .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+                    .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
                     .background(
                         Brush.linearGradient(
                             colors = listOf(Emerald, EmeraldDark),
@@ -1167,7 +1168,7 @@ private fun SmsHeaderButton(
                         CircleShape
                     )
                     .border(2.dp, Color.Black, CircleShape)
-                    .padding(horizontal = 5.dp),
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

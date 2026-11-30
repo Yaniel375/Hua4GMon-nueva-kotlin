@@ -175,33 +175,72 @@ class HuaweiSession(
      * api/user/password, como «Modify Password» del panel web:
      * Advanced > System > Modify Password).
      *
-     * Carga útil: `password_type` (el de state-login, como en el
-     * login) + `current_password`, `new_password` y
-     * `confirm_password`, los tres cifrados con el mismo esquema
-     * que el login ([encodePassword]).
+     * API real (Huawei-Router-Tool, Form1.cs:2447-2499, misma
+     * generación HiLink/WebUI 17.100.x que el E8372h-153):
+     * `<oldpassword>` / `<newpassword>` con `SHA256andB64` =
+     * base64 del hex del SHA256 de la contraseña en plano, sin
+     * usuario ni token, más `<passwordtype>4</passwordtype>`.
+     * La carga anterior (`current_password` / `new_password` /
+     * `confirm_password` con el cifrado del login) era una
+     * suposición sin validar y el router la rechaza con 100008.
+     *
+     * Si el firmware usa SCRAM (rama de la WebUI nueva), el
+     * endpoint es `user/password_scram` con las contraseñas en
+     * texto plano (`username` / `currentpassword` /
+     * `newpassword`); se detecta por la respuesta de
+     * `state-login`. Si la variante A falla con 100002 o 108002
+     * se prueba la variante B (`Username` / `CurrentPassword` /
+     * `NewPassword`, mismo cifrado), documentada en la tabla de
+     * endpoints de la misma herramienta.
      *
      * El router cierra la sesión al cambiar la contraseña (lo dice
      * la propia documentación de Huawei), así que el llamador debe
      * volver a entrar con la nueva ([RouterSession] lo hace).
      * Errores del router: 108002 = contraseña actual incorrecta,
-     * 108007 = demasiados intentos, 115002 = no se pudo modificar.
-     * La carga útil no está en huawei-lte-api 2.0.1 (no tiene
-     * cambio de contraseña): se validará contra el E8372h-153 en
-     * la Fase 5.
+     * 108007 = demasiados intentos (la cuenta se bloquea: esperar
+     * o reiniciar el router), 100002 = no soportado, 100008 = el
+     * router no pudo procesar el cambio.
      */
     suspend fun changePassword(currentPassword: String, newPassword: String): Boolean {
         val state = stateLogin()
-        val passwordType = (state["password_type"] as? String)?.trim()?.toIntOrNull() ?: 0
-        val result = post(
-            "user/password",
-            linkedMapOf<String, Any?>(
-                "password_type" to passwordType,
-                "current_password" to encodePassword(username, currentPassword, passwordType),
-                "new_password" to encodePassword(username, newPassword, passwordType),
-                "confirm_password" to encodePassword(username, newPassword, passwordType)
+        val scram = state.keys.any { it.contains("scram", ignoreCase = true) } ||
+            state.values.any { it.toString().contains("scram", ignoreCase = true) }
+        if (scram) {
+            val result = post(
+                "user/password_scram",
+                linkedMapOf<String, Any?>(
+                    "username" to username,
+                    "currentpassword" to currentPassword,
+                    "newpassword" to newPassword
+                )
             )
+            return result == "OK"
+        }
+        val variantA = linkedMapOf<String, Any?>(
+            "oldpassword" to sha256AndB64(currentPassword),
+            "newpassword" to sha256AndB64(newPassword),
+            "passwordtype" to 4
         )
-        return result == "OK"
+        try {
+            return post("user/password", variantA) == "OK"
+        } catch (e: RouterApiException) {
+            if (e.code != 100002 && e.code != 108002) throw e
+            // Variante B: mismos campos con mayúscula inicial.
+            val variantB = linkedMapOf<String, Any?>(
+                "Username" to username,
+                "CurrentPassword" to sha256AndB64(currentPassword),
+                "NewPassword" to sha256AndB64(newPassword)
+            )
+            return post("user/password", variantB) == "OK"
+        }
+    }
+
+    /** base64 del hex (minúsculas) del SHA256 del texto en plano. */
+    private fun sha256AndB64(text: String): String {
+        val hex = MessageDigest.getInstance("SHA-256")
+            .digest(text.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+        return Base64.getEncoder().encodeToString(hex.toByteArray(Charsets.US_ASCII))
     }
 
     private fun encodePassword(user: String, pass: String?, passwordType: Int): String {

@@ -49,6 +49,8 @@ private val MessagesByCode: Map<Int, String> = mapOf(
     108003 to "Ya hay una sesión iniciada desde otro dispositivo — cierre la interfaz web del router y vuelva a intentarlo.",
     115002 to "El router exige cambiar la contraseña — hágalo en la interfaz web.",
     100002 to "No compatible con este modelo o firmware.",
+    100008 to "El router no pudo procesar el cambio (error 100008).",
+    108004 to "No se pudo modificar la contraseña.",
     100003 to "La sesión caducó — hay que iniciar sesión de nuevo.",
     100004 to "El router está ocupado — inténtelo de nuevo en unos segundos.",
     125001 to "La sesión está obsoleta — hay que iniciar sesión de nuevo.",

@@ -238,6 +238,14 @@ class RouterRepository(
                     }
                 }
                 _snapshot.value = snap
+                // SMS sin pulsar Actualizar: el contador de no
+                // leídos se relee en cada ciclo del sondeo y se
+                // publica en el flujo compartido, así la pastilla
+                // de Inicio se actualiza sola. Si la lectura falla
+                // se conserva el último valor (nunca se oculta la
+                // pastilla por un fallo transitorio).
+                runCatching { dataSource.smsCount() }
+                    .onSuccess { _smsUnread.value = it.second }
             } catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 // La construcción del snapshot falló: tick saltado.

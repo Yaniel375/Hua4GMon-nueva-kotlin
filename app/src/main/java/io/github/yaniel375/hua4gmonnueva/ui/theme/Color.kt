@@ -155,3 +155,17 @@ val DialogBackground = Color(0xFF121212)
  * se veía a través de ella; con fondo opaco nada pasa por detrás.
  */
 val BarSurface = Color(0xFF0A0F0D)
+
+/**
+ * Superficies de las hojas y diálogos (2026-11-30): negro verdoso
+ * OPACO al 100 %. Las hojas llevaban el cristal translúcido de las
+ * tarjetas y el contenido de la pantalla se veía a través de ellas;
+ * con estas superficies nada pasa por detrás. Valores pedidos por
+ * el usuario: principal #0B100E, secundaria #101915, borde #293A32.
+ */
+val SheetSurface = Color(0xFF0B100E)
+val SheetSurfaceSecondary = Color(0xFF101915)
+val SheetBorder = Color(0xFF293A32)
+
+/** Texto secundario dentro de las hojas (gris claro verdoso). */
+val SheetSecondaryText = Color(0xFFA7B2AB)

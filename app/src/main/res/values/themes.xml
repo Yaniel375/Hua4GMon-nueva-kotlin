@@ -8,4 +8,15 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+
+    <!-- Diálogo nativo del informe de cierre (MainActivity, 2026-11-30):
+         superficie oscura opaca como las hojas Compose (SheetSurface
+         #0B100E) con acento esmeralda. El padre oscuro garantiza
+         texto claro aunque el sistema esté en modo claro. -->
+    <style name="Theme.Hua4GMon.Dialog" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#0B100E</item>
+        <item name="android:colorBackground">#0B100E</item>
+        <item name="colorSurface">#0B100E</item>
+        <item name="colorPrimary">#34F5A5</item>
+    </style>
 </resources>

@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
+import android.view.ContextThemeWrapper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -195,7 +196,10 @@ class MainActivity : ComponentActivity() {
         val trace = runCatching { file.readText() }.getOrNull() ?: return
         // Borrarlo al leerlo: si no, el diálogo saldría en cada arranque.
         file.delete()
-        AlertDialog.Builder(this)
+        // Diálogo nativo con el tema oscuro de la app (superficie
+        // opaca #0B100E, acento esmeralda): es el único diálogo fuera
+        // del sistema de hojas Compose y hereda el mismo acabado.
+        AlertDialog.Builder(ContextThemeWrapper(this, R.style.Theme_Hua4GMon_Dialog))
             .setTitle("La app se cerró: error guardado")
             .setMessage(trace)
             .setPositiveButton("Copiar") { _, _ ->

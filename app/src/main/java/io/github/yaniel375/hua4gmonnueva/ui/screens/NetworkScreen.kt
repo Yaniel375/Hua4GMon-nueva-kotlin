@@ -90,6 +90,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetSurfaceSecondary
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
@@ -743,25 +745,37 @@ private fun WhitelistSheet(
             if (report != null) {
                 Spacer(Modifier.height(SpaceS))
                 // Veredicto en caja (vista `.wl-verdict`, HTML :904-905):
-                // CrystalCard con su relleno 16 y radio 24, título
-                // 16 px en verde esmeralda y detalle 13,5 px en gris.
-                CrystalCard {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = report.title,
-                            color = Emerald,
-                            fontFamily = Inter,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                // superficie secundaria OPACA con relleno 16 y radio
+                // 24, título 16 px en verde esmeralda y detalle
+                // 13,5 px en gris (antes era CrystalCard de cristal).
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            SheetSurfaceSecondary,
+                            RoundedCornerShape(24.dp)
                         )
-                        Spacer(Modifier.height(5.dp))
-                        Text(
-                            text = report.detail,
-                            color = SecondaryText,
-                            fontFamily = Inter,
-                            fontSize = FontHeaderSubtitle
+                        .border(
+                            BorderWidth,
+                            SheetBorder,
+                            RoundedCornerShape(24.dp)
                         )
-                    }
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = report.title,
+                        color = Emerald,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        text = report.detail,
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontHeaderSubtitle
+                    )
                 }
             }
             if (error != null) {

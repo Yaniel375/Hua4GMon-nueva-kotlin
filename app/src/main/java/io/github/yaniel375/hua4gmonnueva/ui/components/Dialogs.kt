@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
@@ -48,8 +51,10 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PopupRadius
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetSecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetSurface
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceM
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
@@ -59,9 +64,12 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import kotlinx.coroutines.launch
 
 /**
- * Las ventanas emergentes de la app, como hojas inferiores (.sheet) de
- * cristal (Fase 2, Etapa 1): mismo acabado que las tarjetas, radio
- * 24 dp, márgenes laterales e inferior de 20 dp, velo negro 55 %,
+ * Las ventanas emergentes de la app, como hojas inferiores (.sheet)
+ * de superficie OPACA (2026-11-30): antes llevaban el mismo cristal
+ * translúcido que las tarjetas y el contenido de la pantalla se veía
+ * a través de ellas. Ahora el panel es `SheetSurface` (#0B100E, 100 %
+ * opaco) con borde fino `SheetBorder` y sombra de 14 dp; radio
+ * 24 dp, márgenes laterales e inferior de 20 dp, velo negro 72 %,
  * botones a 48 dp, sin tirador (la referencia no lo muestra).
  *
  * La API de llamada es EXACTAMENTE la misma que la de los AlertDialog
@@ -88,8 +96,11 @@ fun CrystalSheet(
     val reduced = LocalReducedMotion.current
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { visible = true }
+    // Velo independiente (2026-11-30): negro 72 % para atenuar el
+    // contenido de detrás; el oscurecimiento NO depende de la
+    // transparencia del panel, que es 100 % opaco.
     val scrimAlpha by animateFloatAsState(
-        targetValue = if (visible) 0.55f else 0f,
+        targetValue = if (visible) 0.72f else 0f,
         animationSpec = motionSpec(UiMs, CssEase, reduced),
         label = "scrim"
     )
@@ -239,7 +250,10 @@ fun InfoDialog(
 }
 
 /**
- * Tarjeta de cristal de la hoja: radio 24 dp, márgenes 20 dp.
+ * Tarjeta de la hoja (2026-11-30): superficie OPACA `SheetSurface`
+ * con borde fino `SheetBorder` y sombra suave de 14 dp; radio 24 dp,
+ * márgenes 20 dp. Antes usaba el cristal translúcido de las tarjetas
+ * (`glassSurface`) y la pantalla se veía a través de la hoja.
  * Pública para las hojas propias de cada pantalla (p. ej. la de
  * listas blancas en Red, que no es un diálogo genérico).
  */
@@ -249,7 +263,9 @@ fun SheetCard(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = SpaceM, end = SpaceM, bottom = SpaceM)
-            .glassSurface(RoundedCornerShape(PopupRadius))
+            .shadow(14.dp, RoundedCornerShape(PopupRadius))
+            .background(SheetSurface, RoundedCornerShape(PopupRadius))
+            .border(BorderWidth, SheetBorder, RoundedCornerShape(PopupRadius))
             .padding(SpaceM)
     ) {
         content()
@@ -269,13 +285,13 @@ fun SheetTitle(text: String) {
     )
 }
 
-/** Mensaje de hoja, con scroll si es largo (.support: 14 sp, blanco 65 %). */
+/** Mensaje de hoja, con scroll si es largo (14 sp, gris claro). */
 @Composable
 fun SheetMessage(text: String) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(
             text = text,
-            color = SecondaryText,
+            color = SheetSecondaryText,
             fontFamily = Inter,
             fontSize = FontBody
         )

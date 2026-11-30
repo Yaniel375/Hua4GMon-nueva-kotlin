@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,9 +37,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,6 +96,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FieldRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
@@ -99,21 +105,20 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
+import io.github.yaniel375.hua4gmonnueva.ui.theme.PillDarkText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpinMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.TertiaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
@@ -121,6 +126,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * Inicio, como la vista interactiva v32 (Inicio vivo, verificado
@@ -209,7 +215,7 @@ fun HomeScreen(
     val locked = config?.locked
     val lockDesc = when {
         fixedCell != null -> "PCI ${fixedCell.first} · EARFCN ${fixedCell.second}."
-        locked == null -> "Sin datos del bloqueo"
+        locked == null -> "Nada fijado."
         locked.isEmpty() -> "Nada fijado."
         locked.size == 1 -> "B${locked[0]} fijada."
         else -> locked.joinToString(" + ") { "B$it" } + " fijadas."
@@ -217,8 +223,9 @@ fun HomeScreen(
 
     ScreenScaffold(
         isDemo = isDemo,
-        glowColor = Emerald,
-        glowAlpha = GlowAlpha,
+        glowColor = GlowLavender,
+        glowAlpha = 0.07f,
+        centerContent = true,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -226,13 +233,14 @@ fun HomeScreen(
                         text = "Hua4GMon",
                         color = White,
                         fontFamily = Inter,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = FontTitle
                     )
                     Text(
                         text = "Monitor de señal · LTE / 5G NSA",
                         color = SecondaryText,
                         fontFamily = Inter,
+                        fontWeight = FontWeight.Medium,
                         fontSize = FontHeaderSubtitle
                     )
                 }
@@ -264,7 +272,7 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = AppIcons.Refresh,
+                        imageVector = ViewIcons.RefreshCw,
                         contentDescription = "Actualizar",
                         modifier = Modifier
                             .size(20.dp)
@@ -299,7 +307,8 @@ fun HomeScreen(
         CrystalCard(
             modifier = Modifier.fillMaxWidth().staggeredEnter(0),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-            tint = if (dataOn) HeroTintOn else HeroTintOff
+            tint = if (dataOn) HeroTintOn else HeroTintOff,
+            outerGlow = if (dataOn) Emerald else Red
         ) {
             Column {
                 CoverageControl(
@@ -339,12 +348,14 @@ fun HomeScreen(
                         onClick = onNavigateToBands,
                         style = ButtonStyle.Tint,
                         icon = ViewIcons.BarsTile,
+                        iconSize = 19.dp,
                         modifier = Modifier.weight(1f)
                     )
                     CrystalButton(
                         text = "Celda",
                         onClick = onNavigateToCell,
                         icon = ViewIcons.Pin,
+                        iconSize = 19.dp,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -418,6 +429,10 @@ private fun HeroKvRow(label: String, value: String, mono: Boolean) {
  * de uso de datos del sistema y al volver el hero relee el estado.
  * Apagados, las barras se apagan, la diagonal roja marca el estado
  * y la lectura pasa a «Sin datos · —».
+ *
+ * Presión de la vista (H-M11): `:active` escala .98 + brillo 1.25
+ * (velo .10 en `pressEffect`). El `box-shadow: inset` superior de
+ * `.cov-btn` no se puede hacer en Compose y no se implementa.
  */
 @Composable
 private fun CoverageControl(
@@ -428,6 +443,9 @@ private fun CoverageControl(
 ) {
     val quality = metricQuality("rsrp", rsrp)
     val lit = coverageBars(rsrp)
+    // Sin RSRP no hay lectura, con los datos activos o no (H-M15):
+    // «Sin datos · —», igual que el estado apagado.
+    val noReading = !dataOn || rsrp == null
     val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = modifier
@@ -444,8 +462,8 @@ private fun CoverageControl(
                 shape
             )
             .pressEffect(
-                scale = 0.97f,
-                brighten = 0.12f,
+                scale = 0.98f,
+                brighten = 0.10f,
                 shape = shape,
                 onClick = onToggleData
             )
@@ -460,7 +478,7 @@ private fun CoverageControl(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (dataOn) "${fmtNum(rsrp, 0)} dBm" else "Sin datos",
+                        text = if (noReading) "Sin datos" else "${fmtNum(rsrp, 0)} dBm",
                         color = White,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
@@ -474,8 +492,8 @@ private fun CoverageControl(
                         fontSize = 13.5.sp
                     )
                     Text(
-                        text = if (dataOn) quality.first else "—",
-                        color = if (dataOn) quality.second else SecondaryText,
+                        text = if (noReading) "—" else quality.first,
+                        color = if (noReading) SecondaryText else quality.second,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.5.sp
@@ -600,7 +618,7 @@ private fun DataUsageCard(
     val total = if (totalDl != null && totalUl != null) totalDl + totalUl else null
     val limit = plan?.limitBytes
     val pct = if (limit != null && monthTotal != null && limit > 0) {
-        ((monthTotal * 100L) / limit).toInt()
+        (monthTotal.toDouble() / limit.toDouble() * 100).roundToInt()
     } else {
         null
     }
@@ -611,9 +629,10 @@ private fun DataUsageCard(
 
     CrystalCard(
         modifier = modifier,
+        radius = FieldRadius,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+        Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center,
@@ -626,29 +645,33 @@ private fun DataUsageCard(
                     fontFamily = Inter,
                     fontWeight = FontWeight.Bold,
                     fontSize = FontSectionTitle,
-                    modifier = Modifier.padding(start = SpaceXS)
+                    modifier = Modifier.padding(start = 12.dp)
                 )
             }
+            Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Este mes",
+                    text = "Este mes".uppercase(),
                     color = SecondaryText,
                     fontFamily = Inter,
                     fontWeight = FontWeight.Medium,
                     fontSize = FontLabel,
                     letterSpacing = LabelTracking
                 )
+                Spacer(Modifier.height(2.dp))
                 MonthFigure(monthTotal)
             }
+            Spacer(Modifier.height(9.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
-                UsageValue("Bajada", monthDl, Modifier.weight(1f))
-                UsageValue("Subida", monthUl, Modifier.weight(1f))
-                UsageValue("Total", total, Modifier.weight(1f))
+                UsageValue("Bajada".uppercase(), monthDl, Modifier.weight(1f))
+                UsageValue("Subida".uppercase(), monthUl, Modifier.weight(1f))
+                UsageValue("Total".uppercase(), total, Modifier.weight(1f))
             }
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXXS)) {
+            Spacer(Modifier.height(9.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 when {
                     limit != null && monthTotal != null -> {
                         UsageBar(
@@ -660,6 +683,7 @@ private fun DataUsageCard(
                             text = "${fmtBytes(monthTotal)} de ${fmtBytes(limit)} · $pct %",
                             color = if (overThreshold) Amber else SecondaryText,
                             fontFamily = Inter,
+                            fontWeight = if (overThreshold) FontWeight.SemiBold else FontWeight.Normal,
                             fontSize = FontBody,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = TextAlign.Center
@@ -697,6 +721,7 @@ private fun DataUsageCard(
                     fontSize = FontSubtitle
                 )
             }
+            Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SpaceXS)
@@ -721,19 +746,24 @@ private fun DataUsageCard(
     if (showStats) {
         CrystalSheet(onDismiss = { showStats = false }) {
             SheetCard {
-                SheetTitle("Estadísticas de datos")
+                SheetTitle("Estadísticas")
                 Spacer(Modifier.height(SpaceXS))
-                KvRow("Descarga total", fmtBytes(totalDl), mono = true)
-                KvRow("Subida total", fmtBytes(totalUl), mono = true)
-                KvRow("Total", fmtBytes(total), mono = true)
-                KvRow("Descarga este mes", fmtBytes(monthDl), mono = true)
+                Text(
+                    text = "Contadores de datos del router.",
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = FontSubtitle
+                )
+                Spacer(Modifier.height(6.dp))
+                KvRow("Total acumulado", fmtBytes(total), mono = true)
+                KvRow("Este mes", fmtBytes(monthTotal), mono = true)
+                KvRow("Bajada este mes", fmtBytes(monthDl), mono = true)
                 KvRow("Subida este mes", fmtBytes(monthUl), mono = true)
-                KvRow("Total este mes", fmtBytes(monthTotal), mono = true)
                 KvRow("Tiempo conectado", fmtSeconds(snap?.connectTime))
                 KvRow("Velocidad de bajada", fmtRate(snap?.dlRate))
                 KvRow("Velocidad de subida", fmtRate(snap?.ulRate))
                 KvRow(
-                    "Día de inicio del ciclo",
+                    "Día de inicio",
                     plan?.startDay?.toString() ?: "—",
                     mono = true
                 )
@@ -751,6 +781,7 @@ private fun DataUsageCard(
                 CrystalButton(
                     text = "Cerrar",
                     onClick = { showStats = false },
+                    style = ButtonStyle.Primary,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -919,7 +950,9 @@ private fun DataLimitSheet(
     val initialValue = when {
         initialLimit == null -> ""
         initialLimit % gb == 0L -> (initialLimit / gb).toString()
-        else -> (initialLimit / mb).toString()
+        initialLimit % mb == 0L -> (initialLimit / mb).toString()
+        else -> (initialLimit.toDouble() / mb).toString()
+            .replace(".", ",").removeSuffix(",0")
     }
     var limitText by remember { mutableStateOf(initialValue) }
     var unit by remember { mutableStateOf(initialUnit) }
@@ -930,10 +963,10 @@ private fun DataLimitSheet(
 
     CrystalSheet(onDismiss = onDismiss) {
         SheetCard {
-            SheetTitle("Límite de consumo")
+            SheetTitle("Límite de datos")
             Spacer(Modifier.height(SpaceXS))
             Text(
-                text = "El módem avisa cuando el consumo del mes llega al umbral.",
+                text = "La barra de Inicio se tiñe de ámbar cuando el consumo del mes llega al umbral.",
                 color = SecondaryText,
                 fontFamily = Inter,
                 fontSize = FontSubtitle
@@ -946,9 +979,11 @@ private fun DataLimitSheet(
             ) {
                 CrystalTextField(
                     value = limitText,
-                    onValueChange = { limitText = it.filter { c -> c.isDigit() } },
+                    onValueChange = {
+                        limitText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }
+                    },
                     hint = "Límite",
-                    keyboardType = KeyboardType.Number,
+                    keyboardType = KeyboardType.Decimal,
                     modifier = Modifier.weight(1f)
                 )
                 CrystalButton(
@@ -996,36 +1031,46 @@ private fun DataLimitSheet(
                 )
             }
             Spacer(Modifier.height(SpaceS))
-            CrystalButton(
-                text = if (saving) "Guardando…" else "Guardar límite",
-                onClick = {
-                    val limit = limitText.toIntOrNull()
-                    val day = dayText.toIntOrNull()
-                    val threshold = thresholdText.toIntOrNull()
-                    when {
-                        limit == null || limit <= 0 -> error = "Escribe un límite mayor que 0."
-                        day == null || day !in 1..31 -> error = "El día de inicio va de 1 a 31."
-                        threshold == null || threshold !in 1..100 -> error = "El umbral va de 1 a 100 %."
-                        else -> {
-                            error = null
-                            saving = true
-                            val bytes = limit.toLong() * if (unit == "GB") gb else mb
-                            val newPlan = DataPlan(day, bytes, threshold)
-                            scope.launch {
-                                runCatching { viewModel.setStartDate(newPlan) }
-                                    .onSuccess { onSaved(newPlan) }
-                                    .onFailure {
-                                        saving = false
-                                        toastHost.show("No se pudo guardar el límite")
-                                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpaceXS)
+            ) {
+                CrystalButton(
+                    text = "Cancelar",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                )
+                CrystalButton(
+                    text = if (saving) "Guardando…" else "Guardar",
+                    onClick = {
+                        val limit = limitText.replace(',', '.').toDoubleOrNull()
+                        val day = dayText.toIntOrNull()
+                        val threshold = thresholdText.toIntOrNull()
+                        when {
+                            limit == null || limit <= 0.0 -> error = "Escribe un límite mayor que cero."
+                            day == null || day !in 1..31 -> error = "El día de inicio debe ser un número entero entre 1 y 31."
+                            threshold == null || threshold !in 1..100 -> error = "El umbral debe ser un número entero entre 1 y 100."
+                            else -> {
+                                error = null
+                                saving = true
+                                val bytes = (limit * if (unit == "GB") gb else mb).toLong()
+                                val newPlan = DataPlan(day, bytes, threshold)
+                                scope.launch {
+                                    runCatching { viewModel.setStartDate(newPlan) }
+                                        .onSuccess { onSaved(newPlan) }
+                                        .onFailure {
+                                            saving = false
+                                            toastHost.show("No se pudo guardar el límite")
+                                        }
+                                }
                             }
                         }
-                    }
-                },
-                style = ButtonStyle.Primary,
-                enabled = !saving,
-                modifier = Modifier.fillMaxWidth()
-            )
+                    },
+                    style = ButtonStyle.Primary,
+                    enabled = !saving,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -1044,13 +1089,15 @@ private fun SmsHeaderButton(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
-    var unread by remember { mutableStateOf<Int?>(null) }
+    // Contador compartido (S-M11): SmsScreen publica cada cambio y
+    // esta pastilla se actualiza sola, sin esperar a refreshTick.
+    val unread by viewModel.smsUnread.collectAsState()
 
     fun loadCounts() {
         scope.launch {
             runCatching { viewModel.smsCount() }
-                .onSuccess { unread = it.second }
-                .onFailure { unread = null }
+                .onSuccess { viewModel.setSmsUnread(it.second) }
+                .onFailure { viewModel.setSmsUnread(null) }
         }
     }
     LaunchedEffect(refreshTick) { loadCounts() }
@@ -1078,20 +1125,39 @@ private fun SmsHeaderButton(
             tint = White
         )
         if (unreadCount != null && unreadCount > 0) {
+            // Pastilla de la vista (H-M7, HTML :1006-1015): mín.
+            // 20×20 px, 11 px/800, degradado esmeralda 135°,
+            // borde 2 px negro, sombra esmeralda, desplazada −3 px
+            // y el número tal cual, sin topar en «9+».
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(18.dp)
-                    .clip(CircleShape)
-                    .background(Emerald),
+                    .offset(x = 3.dp, y = (-3).dp)
+                    .shadow(
+                        elevation = 4.dp,
+                        shape = CircleShape,
+                        spotColor = Emerald.copy(alpha = 0.45f),
+                        ambientColor = Emerald.copy(alpha = 0.45f)
+                    )
+                    .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(Emerald, EmeraldDark),
+                            start = Offset.Zero,
+                            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+                        ),
+                        CircleShape
+                    )
+                    .border(2.dp, Color.Black, CircleShape)
+                    .padding(horizontal = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (unreadCount > 9) "9+" else unreadCount.toString(),
-                    color = Color.Black,
+                    text = unreadCount.toString(),
+                    color = PillDarkText,
                     fontFamily = Inter,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 10.sp
+                    fontSize = 11.sp
                 )
             }
         }
@@ -1130,9 +1196,9 @@ private fun DevicesCard(
     LaunchedEffect(refreshTick) { loadDevices() }
 
     val currentDevices = devices
-    // Total del mes de la sesión viva, para la línea de cabecera
-    // («4 conectados · 9,5 GB este mes»); en DEMO coincide con la
-    // suma de los consumos de la vista.
+    // Total del mes de la sesión viva (respaldo de la línea de
+    // cabecera en real, donde el módem no entrega consumo por
+    // equipo).
     val snap by viewModel.snapshot.collectAsState()
     val monthDl = snap?.monthDl
     val monthUl = snap?.monthUl
@@ -1140,6 +1206,10 @@ private fun DevicesCard(
     // La barra de cada equipo es su parte del TOTAL de los equipos
     // (la vista: 4,1 de 9,5 GB = 43 %), no del máximo.
     val totalBytes = currentDevices?.mapNotNull { it.monthBytes }?.sum() ?: 0L
+    // La línea de cabecera usa la suma de los consumos de los
+    // equipos (H-M19, como `renderDevices` de la vista); en real
+    // no hay consumo por equipo y se usa el total del mes.
+    val countBytes = if (totalBytes > 0) totalBytes else monthTotal
     val connectedCount = currentDevices?.count { !it.blocked } ?: 0
     val blockedCount = currentDevices?.count { it.blocked } ?: 0
     val countLine = if (currentDevices == null) {
@@ -1147,10 +1217,10 @@ private fun DevicesCard(
     } else if (blockedCount > 0) {
         "$connectedCount ${if (connectedCount == 1) "conectado" else "conectados"} · " +
             "$blockedCount ${if (blockedCount == 1) "bloqueado" else "bloqueados"} · " +
-            "${fmtBytes(monthTotal)} este mes"
+            "${fmtBytes(countBytes)} este mes"
     } else {
         "$connectedCount ${if (connectedCount == 1) "conectado" else "conectados"} · " +
-            "${fmtBytes(monthTotal)} este mes"
+            "${fmtBytes(countBytes)} este mes"
     }
 
     CrystalCard(
@@ -1254,14 +1324,14 @@ private fun DevicesCard(
     if (target != null) {
         ConfirmDialog(
             title = if (target.blocked) {
-                "Desbloquear a ${target.name}?"
+                "Desbloquear dispositivo"
             } else {
-                "Bloquear a ${target.name}?"
+                "Bloquear dispositivo"
             },
             message = if (target.blocked) {
-                "Volverá a poder conectarse a la Wi-Fi del router."
+                "«${target.name}» volverá a tener conexión a internet."
             } else {
-                "No podrá conectarse a la Wi-Fi del router hasta que lo desbloquees."
+                "«${target.name}» se quedará sin conexión a internet hasta que lo desbloquees."
             },
             confirmText = if (target.blocked) "Desbloquear" else "Bloquear",
             confirmDanger = !target.blocked,
@@ -1274,9 +1344,9 @@ private fun DevicesCard(
                             if (ok) {
                                 toastHost.show(
                                     if (target.blocked) {
-                                        "Dispositivo desbloqueado"
+                                        "${target.name} desbloqueado"
                                     } else {
-                                        "Dispositivo bloqueado"
+                                        "${target.name} bloqueado · sin conexión"
                                     }
                                 )
                                 loadDevices()

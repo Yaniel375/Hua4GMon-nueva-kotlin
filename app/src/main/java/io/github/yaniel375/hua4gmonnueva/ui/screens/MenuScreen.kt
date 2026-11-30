@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,17 +39,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.AppVersion
+import io.github.yaniel375.hua4gmonnueva.data.Observation
 import io.github.yaniel375.hua4gmonnueva.data.RouterApiException
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
-import io.github.yaniel375.hua4gmonnueva.data.Snapshot
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
@@ -57,7 +61,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
 import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
-import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
@@ -68,6 +71,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
+import io.github.yaniel375.hua4gmonnueva.ui.metricQuality
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
@@ -80,13 +84,13 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassTop
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MenuRowHeight
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadarPulseMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
@@ -114,8 +118,9 @@ import kotlinx.coroutines.launch
  * nuevo») + «Sesión con el router {host}» (el host configurado,
  * como en la vista, también en DEMO).
  *
- * Pie «Hua4GMon · v1.5.0» (12,5 sp, blanco 45 %, centrado, 30 dp
- * sobre el texto de sesión).
+ * Pie «Hua4GMon · v1.5.0» (12,5 sp, blanco 45 %, centrado) anclado
+ * abajo con el slot `footer` del scaffold (`.app-footer` de la
+ * vista: `margin-top: auto; padding-top: 30px`).
  *
  * «Acerca de» NO existe en la vista viva (ni fila, ni botón, ni
  * hoja): no se crea.
@@ -127,9 +132,11 @@ import kotlinx.coroutines.launch
  * botones «Buscar redes», «Ver informe» y «Ayuda» del diálogo
  * anterior no tienen sitio en la hoja de la vista: sus funciones
  * siguen en la capa de datos (`discoverNetworks`,
- * `survey.report()`, `SurveyHelpEs`). El icono de «Modo demo» es
- * el matraz, el mismo de «Modo de prueba» en Conexión (la vista no
- * especifica el glifo de esa fila).
+ * `survey.report()`, `SurveyHelpEs`). Los glifos de las filas son
+ * los SVG exactos de la vista (auditoría M-M1): Escáner lupa
+ * (`ViewIcons.Search`), Tema semicírculo de contraste
+ * (`ViewIcons.ThemeContrast`), Modo demo pulso/actividad
+ * (`ViewIcons.ActivityPulse`).
  */
 @Composable
 fun MenuScreen(
@@ -148,22 +155,38 @@ fun MenuScreen(
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
-        glowColor = Mint,
-        glowAlpha = GlowAlpha,
+        glowColor = GlowLavender,
+        glowAlpha = 0.07f,
+        centerContent = true,
         header = {
             ScreenTitle(text = "Menú")
             Text(
                 text = "Herramientas y ajustes",
                 color = SecondaryText,
                 fontFamily = Inter,
+                fontWeight = FontWeight.Medium,
                 fontSize = FontHeaderSubtitle
+            )
+        },
+        footer = {
+            Text(
+                text = "Hua4GMon · v$AppVersion",
+                color = White.copy(alpha = 0.45f),
+                fontFamily = Inter,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 30.dp)
+                    .staggeredEnter(2),
+                textAlign = TextAlign.Center
             )
         }
     ) {
         CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MenuRow(
-                    icon = AppIcons.Radar,
+                    icon = ViewIcons.Search,
                     title = "Escáner",
                     badge = "Beta",
                     sub = "Busca celdas cercanas y sus bandas",
@@ -171,14 +194,14 @@ fun MenuScreen(
                     onClick = { showScanner = true }
                 )
                 MenuRow(
-                    icon = AppIcons.Palette,
+                    icon = ViewIcons.ThemeContrast,
                     title = "Tema",
                     sub = "Apariencia de la interfaz",
                     value = "Esmeralda",
                     onClick = { showTheme = true }
                 )
                 MenuRow(
-                    icon = AppIcons.Flask,
+                    icon = ViewIcons.ActivityPulse,
                     title = "Modo demo",
                     sub = "Muestra el aviso “DEMO · datos simulados” en Señal",
                     trailing = {
@@ -214,7 +237,7 @@ fun MenuScreen(
                     height = ButtonHeight,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(SpaceXS))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = "Sesión con el router $host",
                     color = SecondaryText,
@@ -225,17 +248,6 @@ fun MenuScreen(
                 )
             }
         }
-        Text(
-            text = "Hua4GMon · v$AppVersion",
-            color = White.copy(alpha = 0.45f),
-            fontFamily = Inter,
-            fontSize = 12.5.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 30.dp)
-                .staggeredEnter(2),
-            textAlign = TextAlign.Center
-        )
     }
     if (showScanner) {
         ScannerSheet(viewModel = viewModel, onDismiss = { showScanner = false })
@@ -290,13 +302,15 @@ private fun PasswordSheet(
     val confirmFocus = remember { FocusRequester() }
 
     fun submit() {
+        // Orden de la vista (JS :2601-2611): actual vacía → nueva
+        // vacía → <8 caracteres → distinta de la actual →
+        // confirmación distinta. Sin caso propio para confirmación
+        // vacía: cae en «La confirmación no coincide…» (M-M6).
         val error: Pair<String, FocusRequester>? = when {
             current.isBlank() ->
                 "Escribe la contraseña actual." to currentFocus
             newPass.isBlank() ->
                 "Escribe la contraseña nueva." to newFocus
-            confirm.isBlank() ->
-                "Repite la contraseña nueva." to confirmFocus
             newPass.length < 8 ->
                 "La contraseña nueva debe tener al menos 8 caracteres." to newFocus
             newPass == current ->
@@ -336,13 +350,19 @@ private fun PasswordSheet(
         SheetCard {
             SheetTitle("Contraseña del router")
             Spacer(Modifier.height(SpaceXS))
+            SheetMessage(
+                "Es la contraseña de administración con la que inicias sesión. " +
+                    "Al cambiarla, la próxima vez que entres tendrás que usar la nueva."
+            )
+            Spacer(Modifier.height(12.dp))
             PasswordField(
                 label = "Contraseña actual",
                 value = current,
                 onValueChange = { current = it; errorText = null },
                 visible = showCurrent,
                 onToggleVisible = { showCurrent = !showCurrent },
-                focusRequester = currentFocus
+                focusRequester = currentFocus,
+                icon = ViewIcons.Lock
             )
             Spacer(Modifier.height(SpaceXS))
             PasswordField(
@@ -351,7 +371,10 @@ private fun PasswordSheet(
                 onValueChange = { newPass = it; errorText = null },
                 visible = showNew,
                 onToggleVisible = { showNew = !showNew },
-                focusRequester = newFocus
+                focusRequester = newFocus,
+                // La vista pone llave en «Contraseña nueva» y candado
+                // en actual y repetir (M-M7).
+                icon = ViewIcons.Key
             )
             Spacer(Modifier.height(SpaceXS))
             PasswordField(
@@ -360,7 +383,8 @@ private fun PasswordSheet(
                 onValueChange = { confirm = it; errorText = null },
                 visible = showConfirm,
                 onToggleVisible = { showConfirm = !showConfirm },
-                focusRequester = confirmFocus
+                focusRequester = confirmFocus,
+                icon = ViewIcons.Lock
             )
             if (errorText != null) {
                 Text(
@@ -373,12 +397,30 @@ private fun PasswordSheet(
                 )
             }
             Spacer(Modifier.height(SpaceXS))
-            CrystalButton(
-                text = if (busy) "Cambiando…" else "Cambiar",
-                onClick = ::submit,
-                enabled = !busy,
+            // Fila «Cancelar» (cristal) + «Cambiar» (acento) de la
+            // vista (`.btn-row`, hueco 8 px); «Cancelar» cierra sin
+            // cambiar nada (M-M5).
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(SpaceXS),
                 modifier = Modifier.fillMaxWidth()
-            )
+            ) {
+                CrystalButton(
+                    text = "Cancelar",
+                    onClick = onDismiss,
+                    style = ButtonStyle.Secondary,
+                    enabled = !busy,
+                    height = ButtonHeight,
+                    modifier = Modifier.weight(1f)
+                )
+                CrystalButton(
+                    text = if (busy) "Cambiando…" else "Cambiar",
+                    onClick = ::submit,
+                    style = ButtonStyle.Primary,
+                    enabled = !busy,
+                    height = ButtonHeight,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -391,7 +433,8 @@ private fun PasswordField(
     onValueChange: (String) -> Unit,
     visible: Boolean,
     onToggleVisible: () -> Unit,
-    focusRequester: FocusRequester
+    focusRequester: FocusRequester,
+    icon: ImageVector
 ) {
     FieldLabel(label)
     CrystalTextField(
@@ -400,7 +443,7 @@ private fun PasswordField(
         hint = label,
         password = !visible,
         keyboardType = KeyboardType.Password,
-        leadingIcon = ViewIcons.Lock,
+        leadingIcon = icon,
         focusRequester = focusRequester,
         trailingIcon = {
             Text(
@@ -458,8 +501,11 @@ private fun MenuRow(
         Box(
             modifier = Modifier
                 .size(IconTileSize)
-                .clip(RoundedCornerShape(11.dp))
-                .background(Emerald.copy(alpha = 0.15f)),
+                // Baldosa de la vista (`.mr-ic`): 36 px, radio 12 px,
+                // fondo gris rgba(178,188,203,.09) + borde .14 (M-M3).
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0x17B2BCCB))
+                .border(BorderWidth, GlassBorder, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -472,7 +518,7 @@ private fun MenuRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = SpaceS)
+                .padding(start = 12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -484,7 +530,17 @@ private fun MenuRow(
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(SpaceXS))
-                    Pill(text = badge, fontSize = 11.sp, height = 26.dp)
+                    // Chip «Beta» (`.chip.pos`): fondo esmeralda 14 %,
+                    // borde 43 %, texto #B9FFDD, 11 sp, min-height
+                    // 24 dp, relleno 2×9 dp (M-M2).
+                    ViewChip(
+                        text = badge,
+                        positive = true,
+                        fontSize = 11.sp,
+                        minHeight = 24.dp,
+                        verticalPadding = 2.dp,
+                        horizontalPadding = 9.dp
+                    )
                 }
             }
             Text(
@@ -512,6 +568,49 @@ private fun MenuRow(
             )
         }
         trailing?.invoke()
+    }
+}
+
+/**
+ * Chip de la vista (`.chip` / `.chip.pos`): píldora con fondo de
+ * cristal o tinte esmeralda. `Pill` no sirve aquí: su relleno
+ * horizontal es fijo (12 dp), su alto es fijo (no mínimo) y su
+ * acento esmeralda es 30 %/50 %, no el 14 %/43 % del `.chip.pos`
+ * (M-M2, M-M4).
+ */
+@Composable
+private fun ViewChip(
+    text: String,
+    positive: Boolean,
+    fontSize: TextUnit,
+    minHeight: Dp,
+    verticalPadding: Dp,
+    horizontalPadding: Dp
+) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = minHeight)
+            .clip(PillShape)
+            .background(
+                if (positive) Emerald.copy(alpha = 0.14f) else GlassTop,
+                PillShape
+            )
+            .border(
+                BorderWidth,
+                if (positive) Emerald.copy(alpha = 0.43f) else GlassBorder,
+                PillShape
+            )
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (positive) Color(0xFFB9FFDD) else White,
+            fontFamily = Inter,
+            fontWeight = FontWeight.Medium,
+            fontSize = fontSize,
+            maxLines = 1
+        )
     }
 }
 
@@ -545,28 +644,35 @@ private fun ScannerSheet(
         SheetCard {
             SheetTitle("Escáner de celdas")
             Spacer(Modifier.height(SpaceS))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(SpaceS)
+            // Hoja centrada de la vista (`#scan-running`): radar
+            // arriba, texto centrado debajo (M-M4).
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 RadarIcon()
+                Spacer(Modifier.height(10.dp))
                 Text(
                     text = "Escaneando bandas cercanas…",
                     color = SecondaryText,
                     fontFamily = Inter,
-                    fontSize = FontBody
+                    fontSize = FontBody,
+                    textAlign = TextAlign.Center
                 )
             }
             if (cells.isNotEmpty()) {
                 Spacer(Modifier.height(SpaceS))
-                Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                    for (row in cells) {
-                        Text(
-                            text = scannerCellLine(row.snap),
-                            color = White,
-                            fontFamily = Inter,
-                            fontSize = FontBody
-                        )
+                Column {
+                    for ((index, row) in cells.withIndex()) {
+                        if (index > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(Color.White.copy(alpha = 0.07f))
+                            )
+                        }
+                        ScanCellRow(row = row, isFirst = index == 0)
                     }
                 }
             }
@@ -582,17 +688,65 @@ private fun ScannerSheet(
     }
 }
 
-/** Una celda observada, en el formato de la vista («B1 eNb 4821:105 PCI 205 EARFCN 500 −98 dBm»). */
-private fun scannerCellLine(snap: Snapshot): String {
-    val band = snap.bandLabel.takeIf { it != "-" } ?: "—"
+/**
+ * Una celda observada en dos líneas, como las `.scan-line` de la
+ * vista: chip de banda (32 px) + «eNb …» 14,5 sp/600, y debajo
+ * «PCI … · EARFCN …» 13 sp con el dBm a la derecha en su color de
+ * calidad. La primera fila (celda servidora: `ranked()` la pone
+ * primero) lleva el chip en positivo, como en la vista (M-M4).
+ */
+@Composable
+private fun ScanCellRow(row: Observation, isFirst: Boolean) {
+    val snap = row.snap
+    // `bandLabel` trae «B1 (2100 MHz · FDD)»: el chip solo lleva «B1».
+    val band = snap.bandLabel.substringBefore(" (").takeIf { it != "-" } ?: "—"
     val enb = if (snap.enodeb != null && snap.sector != null) {
-        "${snap.enodeb}:${snap.sector}"
+        "${snap.enodeb} : ${snap.sector}"
     } else {
         "—"
     }
     val pci = snap.pci?.toString() ?: "—"
     val earfcn = snap.earfcn?.toString() ?: "—"
-    return "$band eNb $enb PCI $pci EARFCN $earfcn ${fmtNum(snap.rsrp, 0)} dBm"
+    val rsrp = snap.rsrp
+    val rsrpQuality = metricQuality("rsrp", rsrp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 10.dp)
+    ) {
+        ViewChip(
+            text = band,
+            positive = isFirst,
+            fontSize = FontChip,
+            minHeight = 32.dp,
+            verticalPadding = 6.dp,
+            horizontalPadding = 12.dp
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "eNb $enb",
+                color = White,
+                fontFamily = Inter,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.5.sp
+            )
+            Text(
+                text = "PCI $pci · EARFCN $earfcn",
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontSize = FontChip
+            )
+        }
+        Text(
+            text = if (rsrp == null) "—" else "${fmtNum(rsrp, 0)} dBm",
+            color = rsrpQuality.second,
+            fontFamily = Inter,
+            fontWeight = FontWeight.Bold,
+            fontSize = FontBody
+        )
+    }
 }
 
 /**
@@ -679,7 +833,11 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
                     .glassSurface(PillShape)
                     .border(BorderWidth, GlassBorder, PillShape)
                     .padding(horizontal = 14.dp, vertical = 12.dp)
-                    .pressEffect(shape = PillShape) {
+                    // Presión de la vista (`.radio-row:active`):
+                    // escala .98 + brillo 1.22, que en `pressEffect`
+                    // es velo blanco .08 (ver PressEffect.kt: 1.22
+                    // → .08, NO .22) — M-M9.
+                    .pressEffect(scale = 0.98f, brighten = 0.08f, shape = PillShape) {
                         toastHost.show("Acento esmeralda aplicado")
                     },
                 verticalAlignment = Alignment.CenterVertically
@@ -687,7 +845,7 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(26.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(
                             Brush.linearGradient(listOf(Emerald, EmeraldDark))
                         )
@@ -700,17 +858,30 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
                     fontSize = FontBody,
                     modifier = Modifier.weight(1f)
                 )
-                Icon(
-                    imageVector = AppIcons.Check,
-                    contentDescription = null,
+                // Marcador `.rd` de la vista (22 px): punto esmeralda
+                // de 10 px de diámetro al elegir, vacío si no (M-M9).
+                // La única opción está siempre elegida, así que el
+                // punto siempre se ve y el borde va en acento, como
+                // `.radio-row.sel .rd{border-color: var(--accent)}`
+                // del CSS vivo (el blanco 35 % es solo el estado
+                // sin elegir, que aquí nunca se ve).
+                Box(
                     modifier = Modifier
-                        .size(18.dp)
-                        .graphicsLayer {
-                            scaleX = checkScale.value
-                            scaleY = checkScale.value
-                        },
-                    tint = Emerald
-                )
+                        .size(22.dp)
+                        .border(2.dp, Emerald, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .graphicsLayer {
+                                scaleX = checkScale.value
+                                scaleY = checkScale.value
+                            }
+                            .clip(CircleShape)
+                            .background(Emerald)
+                    )
+                }
             }
             Spacer(Modifier.height(SpaceS))
             CrystalButton(

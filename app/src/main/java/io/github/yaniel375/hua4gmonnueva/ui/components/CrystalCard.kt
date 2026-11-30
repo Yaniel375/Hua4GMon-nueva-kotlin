@@ -58,6 +58,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroRedTop
  * Radio por defecto 24 dp ([CardRadius]), relleno 16 dp. La variante
  * compacta (`compact = true`, tarjetas interiores) usa radio 16 dp y
  * relleno 12 dp.
+ *
+ * `outerGlow`: halo exterior de color (`0 0 24px rgba(color, .15)`
+ * de la vista, H-M10). Lo pasa la tarjeta hero de Inicio con
+ * Emerald (datos activos) o Red (datos desactivados); el resto de
+ * tarjetas lo deja en `null` y solo lleva la sombra negra de 14 dp.
  */
 /**
  * Tinte de una tarjeta de cristal (hero de Inicio, tanda 2): el
@@ -97,6 +102,7 @@ fun CrystalCard(
     compact: Boolean = false,
     contentPadding: PaddingValues? = null,
     tint: CrystalTint? = null,
+    outerGlow: Color? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(if (compact) FieldRadius else radius)
@@ -106,6 +112,20 @@ fun CrystalCard(
         modifier = modifier
             // TODO(Fase 2, Etapa 1): unificar con un token de elevación de
             // tarjeta cuando el tema lo defina (hoy no existe).
+            // Halo exterior de color (H-M10) ANTES de la sombra negra:
+            // en Compose el primer modificador es el más externo.
+            .then(
+                if (outerGlow != null) {
+                    Modifier.shadow(
+                        24.dp,
+                        shape,
+                        ambientColor = outerGlow.copy(alpha = 0.15f),
+                        spotColor = outerGlow.copy(alpha = 0.15f)
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .shadow(14.dp, shape)
             .glassSurface(shape, tint)
             .padding(padding),
@@ -135,11 +155,11 @@ fun Modifier.glassSurface(shape: Shape, tint: CrystalTint? = null): Modifier {
                 end = Offset(0f, size.height)
             )
             // Tinte radial en la esquina superior izquierda
-            // (120 % × 90 % centrado en 10 % / -10 %, hasta 55 %).
+            // (120 % × 90 % centrado en 10 % / -10 %, hasta 60 %).
             val tintBrush = Brush.radialGradient(
                 colorStops = arrayOf(
                     0.0f to (tint?.radial ?: GlassEmeraldTint),
-                    0.55f to Color.Transparent
+                    0.60f to Color.Transparent
                 ),
                 center = Offset(size.width * 0.10f, size.height * -0.10f),
                 radius = size.width * 1.2f

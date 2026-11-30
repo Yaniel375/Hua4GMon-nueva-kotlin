@@ -55,7 +55,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
-import kotlin.math.roundToInt
 
 /**
  * Barra de progreso fina (2×2 de Señal, ancho de banda de Inicio).
@@ -106,9 +105,13 @@ private fun sampleGradient(stops: List<Color>, fraction: Float): Color {
 
 /**
  * Barra segmentada con degradado (vista v32, `.bar.seg`): 10 tramos
- * de 5 dp con 2 dp de separación; los tramos llenos muestrean el
- * degradado, los vacíos quedan en el color de pista. La fracción
- * anima en .8s con la curva del token (vista viva).
+ * de 5 dp con 3 dp de separación y relleno continuo — el último
+ * tramo se llena solo en parte, así la fracción se ve exacta
+ * (72/82/76/92 % en la demo) en vez de redondear a tramos enteros.
+ * Los tramos llenos muestrean el degradado, los vacíos quedan en el
+ * color de pista. La fracción anima en .8s con la curva del token
+ * (vista viva). La vista usa una máscara de segmentos fijos de
+ * 22 px; aquí los tramos son iguales con relleno parcial.
  */
 @Composable
 private fun SegmentedGradientBar(
@@ -122,11 +125,19 @@ private fun SegmentedGradientBar(
         animationSpec = motionSpec(BarMs, EaseToken, reduced),
         label = "barFraction"
     )
+    // Relleno continuo (vista v32, `.bar.seg`): la fracción llena los
+    // tramos de izquierda a derecha y el último tramo queda con
+    // relleno parcial, así los valores demo salen 72/82/76/92 % en
+    // vez de 70/80/80/90 %. Aproximación documentada: la vista usa
+    // una máscara de segmentos fijos de 22 px; aquí los 10 tramos
+    // son iguales (ancho de tarjeta dinámico) con relleno parcial.
     val segments = 10
-    val filled = (animatedFraction * segments).roundToInt()
+    val filledFloat = animatedFraction * segments
+    val fullSegments = filledFloat.toInt()
+    val partial = filledFloat - fullSegments
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         repeat(segments) { index ->
             Box(
@@ -134,11 +145,24 @@ private fun SegmentedGradientBar(
                     .weight(1f)
                     .height(5.dp)
                     .clip(PillShape)
-                    .background(
-                        if (index < filled) sampleGradient(gradient, (index + 0.5f) / segments)
-                        else Color.White.copy(alpha = RingTrackAlpha)
+                    .background(Color.White.copy(alpha = RingTrackAlpha))
+            ) {
+                if (index < fullSegments) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight()
+                            .background(sampleGradient(gradient, (index + 0.5f) / segments))
                     )
-            )
+                } else if (index == fullSegments && partial > 0f) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(partial)
+                            .fillMaxHeight()
+                            .background(sampleGradient(gradient, (index + partial / 2f) / segments))
+                    )
+                }
+            }
         }
     }
 }
@@ -207,7 +231,12 @@ fun MetricContent(
     val smallSize = if (compact) 11.5.sp else FontUnit
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(SpaceXXS)
+        // Compacta (Señal): sin spacedBy; los huecos los fijan los
+        // márgenes del CSS de la vista, que colapsan entre bloques:
+        // 4 px etiqueta→valor, 6 px valor→calidad (max(6, 5)) y
+        // 0 px calidad→barra. No compacta: 4 dp uniforme como antes.
+        verticalArrangement = if (compact) Arrangement.Top
+        else Arrangement.spacedBy(SpaceXXS)
     ) {
         if (icon != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -246,12 +275,17 @@ fun MetricContent(
                 letterSpacing = LabelTracking
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            // Compacta: .m-value{margin: 4px 0 6px} de la vista (Señal).
+            modifier = if (compact) Modifier.padding(top = 4.dp, bottom = 6.dp)
+            else Modifier
+        ) {
             Text(
                 text = shownValue,
                 color = animatedValueColor,
                 fontFamily = if (compact) JetBrainsMono else Inter,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = valueFontSize
             )
             if (unit.isNotEmpty()) {
@@ -260,7 +294,7 @@ fun MetricContent(
                     modifier = Modifier.padding(start = SpaceXXS),
                     color = SecondaryText,
                     fontFamily = Inter,
-                    fontSize = smallSize
+                    fontSize = if (compact) 11.sp else smallSize
                 )
             }
         }
@@ -269,7 +303,12 @@ fun MetricContent(
                 text = status,
                 color = animatedStatusColor,
                 fontFamily = Inter,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = smallSize
+                // Sin padding superior: el margin-top 5 px de .m-qual
+                // colapsa en CSS con el margin-bottom 6 px de .m-value
+                // y el hueco visible es 6 px, que ya da el padding
+                // inferior del valor.
             )
         }
         if (barFraction != null) {

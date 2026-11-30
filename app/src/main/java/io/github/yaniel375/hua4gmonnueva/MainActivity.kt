@@ -65,7 +65,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Hua4GMonTheme
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceScreenMargin
 import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import io.github.yaniel375.hua4gmonnueva.ui.theme.rememberReducedMotion
@@ -114,18 +114,20 @@ class MainActivity : ComponentActivity() {
     var isDemo: Boolean by mutableStateOf(true)
         private set
 
-    /** Aviso que se muestra en Conexión al volver (p. ej. tras Desconectar). */
-    var connectionNotice: String? by mutableStateOf(null)
+    /**
+     * Contraseña nueva tras cambiarla en el Menú (M-M8): prellena el
+     * campo de Conexión una sola vez, se guarde o no (la guardada
+     * solo si «Guardar contraseña» está activo). Se consume con
+     * [consumePasswordPrefill] al entrar en Conexión.
+     */
+    var passwordPrefill: String? by mutableStateOf(null)
         private set
 
-    /** Muestra un aviso en Conexión (al desconectar desde el Menú). */
-    fun showConnectionNotice(text: String) {
-        connectionNotice = text
-    }
-
-    /** Limpia el aviso de Conexión (al intentar conectar de nuevo). */
-    fun clearConnectionNotice() {
-        connectionNotice = null
+    /** Devuelve la contraseña prellenada y la borra (un solo uso). */
+    fun consumePasswordPrefill(): String? {
+        val prefill = passwordPrefill
+        passwordPrefill = null
+        return prefill
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -232,12 +234,15 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Tras cambiar la contraseña en el Menú, la guardada se
-     * actualiza solo si el usuario la tenía guardada («Guardar
-     * contraseña» en Conexión): si no, la próxima vez el campo
-     * arranca vacío, como antes.
+     * Tras cambiar la contraseña en el Menú, el campo de Conexión
+     * queda con la nueva SIEMPRE (vista viva, JS :2612-2616): se
+     * guarda en [passwordPrefill] para un solo uso. La guardada
+     * persistente solo se actualiza si el usuario la tenía guardada
+     * («Guardar contraseña» en Conexión); si no, la próxima vez el
+     * campo arranca con la nueva prellenada pero sin guardarla.
      */
     fun updateStoredPassword(newPassword: String) {
+        passwordPrefill = newPassword
         if (settings.remember) {
             settings.updatePassword(newPassword)
         }
@@ -373,10 +378,12 @@ fun Hua4GMonApp(activity: MainActivity) {
                 composable(NavDestination.Menu.route) {
                     // Desconectar (también al apagar el interruptor
                     // «Modo demo» y al cambiar la contraseña sin
-                    // reconexión): vuelve a Conexión con el aviso.
+                    // reconexión): vuelve a Conexión con solo el
+                    // aviso (toast); la vista no muestra ningún
+                    // texto fijo en Conexión (C-M8).
                     val doDisconnect = { notice: String ->
                         activity.disconnect()
-                        activity.showConnectionNotice(notice)
+                        toastHostState.show(notice)
                         navController.navigate(NavDestination.Connection.route) {
                             popUpTo(NavDestination.Home.route) { inclusive = true }
                         }
@@ -443,8 +450,8 @@ fun Hua4GMonApp(activity: MainActivity) {
                         viewModel = viewModel,
                         settings = activity.settings,
                         isDemo = activity.isDemo,
-                        notice = activity.connectionNotice,
-                        onClearNotice = { activity.clearConnectionNotice() },
+                        passwordPrefill = activity.passwordPrefill,
+                        onPasswordPrefillConsumed = { activity.consumePasswordPrefill() },
                         onConnectReal = { host, username, password, remember ->
                             activity.connectReal(host, username, password, remember)
                         },
@@ -473,8 +480,8 @@ fun Hua4GMonApp(activity: MainActivity) {
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(
-                        start = SpaceS,
-                        end = SpaceS,
+                        start = SpaceScreenMargin,
+                        end = SpaceScreenMargin,
                         bottom = BottomBarOffset
                     )
             )

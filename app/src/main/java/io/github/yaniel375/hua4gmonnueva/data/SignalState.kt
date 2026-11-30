@@ -402,10 +402,10 @@ class SignalState(
         return now - ok > maxOf(StaleMinSeconds, StaleFactor * interval)
     }
 
-    /** Mejores celdas de la sesión: por SINR, luego por RSRP. */
+    /** Mejores celdas de la sesión: por RSRP, luego por SINR. */
     fun topCells(n: Int = BestCellsShown): List<CellStats> =
         cells.values.sortedWith(
-            compareByDescending<CellStats> { it.bestSinr ?: -999.0 }
-                .thenByDescending { it.bestRsrp ?: -999.0 }
+            compareByDescending<CellStats> { it.bestRsrp ?: -999.0 }
+                .thenByDescending { it.bestSinr ?: -999.0 }
         ).take(n)
 }

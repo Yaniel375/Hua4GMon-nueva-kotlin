@@ -49,7 +49,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
 import io.github.yaniel375.hua4gmonnueva.ui.components.PillAccent
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
-import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
@@ -73,7 +72,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.HealthGaugeSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
@@ -91,13 +90,10 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceM
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /**
  * Señal (vista viva v32, `#scr-senal`): cabecera con el operador y el
@@ -184,7 +180,7 @@ fun SignalScreen(
 ) {
     val snap by viewModel.snapshot.collectAsState()
     val signalState = viewModel.signalState
-    val topCells = signalState.topCells()
+    val topCells = signalState.topCells(3)
 
     val health = healthOfView(snap?.sinr, snap?.rsrp, snap?.rsrq)
     val (healthWordText, healthWordColor) = healthWord(health)
@@ -198,8 +194,8 @@ fun SignalScreen(
 
     ScreenScaffold(
         isDemo = isDemo,
-        glowColor = Emerald,
-        glowAlpha = GlowAlpha,
+        glowColor = GlowLavender,
+        glowAlpha = 0.07f,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -310,7 +306,7 @@ fun SignalScreen(
         // Mejores celdas (desde Información).
         CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(3)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
-                CardHeader(icon = AppIcons.Signal, title = "Mejores celdas")
+                CardHeader(icon = ViewIcons.BarWifi, title = "Mejores celdas")
                 if (topCells.isEmpty()) {
                     Text(
                         text = "Sin datos todavía",
@@ -416,8 +412,8 @@ fun SignalScreen(
                     Box(
                         modifier = Modifier
                             .width(1.dp)
-                            .height(40.dp)
-                            .background(White.copy(alpha = 0.07f))
+                            .height(34.dp)
+                            .background(White.copy(alpha = 0.08f))
                     )
                     SpeedSide(
                         label = "Subida",
@@ -451,9 +447,9 @@ private fun CardHeader(
         Box(
             modifier = Modifier
                 .size(IconTileSize)
-                .clip(RoundedCornerShape(11.dp))
-                .glassSurface(RoundedCornerShape(11.dp))
-                .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0x17B2BCCB), RoundedCornerShape(12.dp))
+                .border(BorderWidth, GlassBorder, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -469,7 +465,7 @@ private fun CardHeader(
             fontFamily = Inter,
             fontWeight = FontWeight.Bold,
             fontSize = FontSectionTitle,
-            modifier = Modifier.padding(start = SpaceXS)
+            modifier = Modifier.padding(start = 12.dp)
         )
     }
 }
@@ -495,7 +491,7 @@ private fun SpeedSide(
                 .size(34.dp)
                 .clip(CircleShape)
                 .background(tint.copy(alpha = 0.10f), CircleShape)
-                .border(BorderWidth, tint.copy(alpha = 0.28f), CircleShape),
+                .border(BorderWidth, tint.copy(alpha = 0.30f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -576,21 +572,34 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
             val cx = size.width / 2f
             val cy = size.height / 2f
             val center = Offset(cx, cy)
-            // Escala graduada: 60 marcas menores y 12 mayores en r=65/70.
+            // Escala graduada (vista v32, HTML :1311-1312): dos círculos
+            // discontinuos en r=65 — menores (trazo 5, guion 1,3/5,51)
+            // y mayores (trazo 9, guion 2,2/31,83). Los valores del
+            // guion van en dp: a 140 dp de instrumento, 1 dp equivale
+            // a 1 unidad SVG, así que la escala coincide con la vista.
             val tickR = d * 65f / 140f
-            for (i in 0 until 60) {
-                val major = i % 5 == 0
-                val angle = Math.toRadians((i * 6 - 90).toDouble())
-                val dir = Offset(cos(angle).toFloat(), sin(angle).toFloat())
-                val half = (if (major) 4.5f else 2.5f).dp.toPx()
-                drawLine(
-                    color = Color.White.copy(alpha = if (major) 0.45f else 0.20f),
-                    start = center + dir * (tickR - half),
-                    end = center + dir * (tickR + half),
-                    strokeWidth = (if (major) 2.2f else 1.3f).dp.toPx(),
-                    cap = StrokeCap.Butt
+            drawCircle(
+                color = Color.White.copy(alpha = 0.20f),
+                radius = tickR,
+                center = center,
+                style = Stroke(
+                    width = 5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(1.3f.dp.toPx(), 5.51f.dp.toPx()), 0f
+                    )
                 )
-            }
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.45f),
+                radius = tickR,
+                center = center,
+                style = Stroke(
+                    width = 9.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(
+                        floatArrayOf(2.2f.dp.toPx(), 31.83f.dp.toPx()), 0f
+                    )
+                )
+            )
             // Aro metálico (r=57,5) + filete interior (r=54,4).
             val metal = Brush.sweepGradient(
                 listOf(
@@ -627,8 +636,8 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
                         0.55f to Emerald,
                         1f to Cyan
                     ),
-                    start = Offset(0f, 0f),
-                    end = Offset(size.width, size.height)
+                    start = Offset(0f, size.height),
+                    end = Offset(size.width, 0f)
                 )
                 val arcStyle = Stroke(
                     width = 9.dp.toPx(),
@@ -678,6 +687,7 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = word.uppercase(),
                 color = animatedWordColor,

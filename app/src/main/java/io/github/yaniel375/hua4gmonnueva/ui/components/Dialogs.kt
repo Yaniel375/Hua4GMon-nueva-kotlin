@@ -48,6 +48,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PopupRadius
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceM
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
@@ -268,13 +269,13 @@ fun SheetTitle(text: String) {
     )
 }
 
-/** Mensaje de hoja, con scroll si es largo. */
+/** Mensaje de hoja, con scroll si es largo (.support: 14 sp, blanco 65 %). */
 @Composable
 fun SheetMessage(text: String) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(
             text = text,
-            color = White,
+            color = SecondaryText,
             fontFamily = Inter,
             fontSize = FontBody
         )

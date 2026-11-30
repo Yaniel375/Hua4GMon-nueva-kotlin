@@ -809,4 +809,222 @@ object ViewIcons {
             }
         }.build()
     }
+
+    /** Baldosa de cabecera de Conexión: arcos Wi-Fi + caja de router con puntos (trazo 1,8; HTML :1613-1615). */
+    val ConnectionTile: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ConnectionTile", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(5.8f, 6.6f)
+                arcTo(9.5f, 9.5f, 0f, false, true, 18.2f, 6.6f)
+                moveTo(8.6f, 9.7f)
+                arcTo(5.4f, 5.4f, 0f, false, true, 15.4f, 9.7f)
+                moveTo(12f, 13.2f)
+                horizontalLineTo(12.01f)
+                moveTo(4f, 17.5f)
+                arcTo(2f, 2f, 0f, false, true, 6f, 15.5f)
+                lineTo(18f, 15.5f)
+                arcTo(2f, 2f, 0f, false, true, 20f, 17.5f)
+                lineTo(20f, 19f)
+                arcTo(2f, 2f, 0f, false, true, 18f, 21f)
+                lineTo(6f, 21f)
+                arcTo(2f, 2f, 0f, false, true, 4f, 19f)
+                lineTo(4f, 17.5f)
+                close()
+                moveTo(7.5f, 18.3f)
+                horizontalLineTo(7.51f)
+                moveTo(11f, 18.3f)
+                horizontalLineTo(11.01f)
+            }
+        }.build()
+    }
+
+    /** Lupa de la fila Escáner del Menú (trazo 2; HTML :1571). */
+    val Search: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Search", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(18f, 11f)
+                arcTo(7f, 7f, 0f, false, true, 4f, 11f)
+                arcTo(7f, 7f, 0f, false, true, 18f, 11f)
+                close()
+                moveTo(21f, 21f)
+                lineTo(16.7f, 16.7f)
+            }
+        }.build()
+    }
+
+    /** Semicírculo de contraste de la fila Tema del Menú (trazo 2; HTML :1576). */
+    val ThemeContrast: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ThemeContrast", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(21f, 12f)
+                arcTo(9f, 9f, 0f, false, true, 3f, 12f)
+                arcTo(9f, 9f, 0f, false, true, 21f, 12f)
+                close()
+                moveTo(12f, 3f)
+                arcTo(4.5f, 4.5f, 0f, false, false, 12f, 12f)
+                arcTo(4.5f, 4.5f, 0f, false, true, 12f, 21f)
+            }
+        }.build()
+    }
+
+    /** Pulso/actividad en rectángulo redondeado de la fila Modo demo del Menú (trazo 2; HTML :1581). */
+    val ActivityPulse: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ActivityPulse", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3f, 9f)
+                arcTo(4f, 4f, 0f, false, true, 7f, 5f)
+                lineTo(17f, 5f)
+                arcTo(4f, 4f, 0f, false, true, 21f, 9f)
+                lineTo(21f, 15f)
+                arcTo(4f, 4f, 0f, false, true, 17f, 19f)
+                lineTo(7f, 19f)
+                arcTo(4f, 4f, 0f, false, true, 3f, 15f)
+                lineTo(3f, 9f)
+                close()
+                moveTo(7f, 12f)
+                lineTo(11f, 12f)
+                lineTo(12.5f, 9f)
+                lineTo(14.5f, 14f)
+                lineTo(16f, 12f)
+                lineTo(17f, 12f)
+            }
+        }.build()
+    }
+
+    /** Feather refresh-cw del botón Actualizar de Inicio (trazo 2; HTML :1180). */
+    val RefreshCw: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "RefreshCw", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(21f, 12f)
+                arcTo(9f, 9f, 0f, true, true, 18.36f, 5.64f)
+                moveTo(21f, 3f)
+                lineTo(21f, 9f)
+                lineTo(15f, 9f)
+            }
+        }.build()
+    }
+
+    /** Antena Interna: flecha abajo hacia una bandeja (trazo 1,8; HTML :1527, data-ant="int"). */
+    val AntennaInternal: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "AntennaInternal", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 3f)
+                verticalLineTo(13f)
+                moveTo(8f, 9.5f)
+                lineTo(12f, 13.5f)
+                lineTo(16f, 9.5f)
+                moveTo(4f, 17f)
+                verticalLineTo(18.5f)
+                arcTo(2.5f, 2.5f, 0f, false, false, 6.5f, 21f)
+                lineTo(17.5f, 21f)
+                arcTo(2.5f, 2.5f, 0f, false, false, 20f, 18.5f)
+                verticalLineTo(17f)
+            }
+        }.build()
+    }
+
+    /** Antena Externa: flecha arriba desde una bandeja (trazo 1,8; HTML :1528, data-ant="ext"). */
+    val AntennaExternal: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "AntennaExternal", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 14f)
+                verticalLineTo(3f)
+                moveTo(7.5f, 7.5f)
+                lineTo(12f, 3f)
+                lineTo(16.5f, 7.5f)
+                moveTo(4f, 17f)
+                verticalLineTo(18.5f)
+                arcTo(2.5f, 2.5f, 0f, false, false, 6.5f, 21f)
+                lineTo(17.5f, 21f)
+                arcTo(2.5f, 2.5f, 0f, false, false, 20f, 18.5f)
+                verticalLineTo(17f)
+            }
+        }.build()
+    }
+
+    /** Antena Mixta: flechas verticales de intercambio (trazo 1,8; HTML :1529, data-ant="mix"). */
+    val AntennaMixed: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "AntennaMixed", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(21f, 16f)
+                lineTo(17f, 20f)
+                lineTo(13f, 16f)
+                moveTo(17f, 20f)
+                verticalLineTo(4f)
+                moveTo(3f, 8f)
+                lineTo(7f, 4f)
+                lineTo(11f, 8f)
+                moveTo(7f, 4f)
+                verticalLineTo(20f)
+            }
+        }.build()
+    }
+
+    /**
+     * Ojo + pupila del botón Mostrar/Ocultar del campo de contraseña
+     * (trazo 1,8; HTML :1647). Las curvas `S` del SVG se expanden a
+     * `curveTo` con el punto de control reflejado (el primer `S` tras
+     * `M` usa como control el propio punto inicial).
+     */
+    val Eye: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Eye", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(2.5f, 12f)
+                curveTo(2.5f, 12f, 6f, 5.5f, 12f, 5.5f)
+                curveTo(18f, 5.5f, 21.5f, 12f, 21.5f, 12f)
+                curveTo(21.5f, 12f, 18f, 18.5f, 12f, 18.5f)
+                curveTo(6f, 18.5f, 2.5f, 12f, 2.5f, 12f)
+                close()
+                moveTo(15f, 12f)
+                arcTo(3f, 3f, 0f, false, true, 9f, 12f)
+                arcTo(3f, 3f, 0f, false, true, 15f, 12f)
+                close()
+            }
+        }.build()
+    }
 }

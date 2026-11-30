@@ -207,9 +207,11 @@ class DemoModem(
         )
     }
 
+    /** Mes demo fijo de la vista (H-M19): bajada 8,4 + subida 1,1
+     * = 9,5 GB, sin crecer con el tráfico simulado. */
     fun monthStatistics(): Map<String, Any?> = mapOf(
-        "CurrentMonthDownload" to (8L * 1024 * 1024 * 1024 + totalDl).toString(),
-        "CurrentMonthUpload" to (1024L * 1024 * 1024 + totalUl).toString()
+        "CurrentMonthDownload" to (8.4 * 1024 * 1024 * 1024).toLong().toString(),
+        "CurrentMonthUpload" to (1.1 * 1024 * 1024 * 1024).toLong().toString()
     )
 
     /** Plan mensual del simulador: sin límite hasta que se configure uno. */
@@ -247,9 +249,9 @@ class DemoModem(
      * consumo por dispositivo; estos valores solo existen en DEMO.
      */
     private val demoDevices = listOf(
-        Triple("Galaxy S21+", "192.168.8.101", "AA:BB:CC:DD:EE:01") to 4_402_342_478L,
-        Triple("Portátil", "192.168.8.102", "AA:BB:CC:DD:EE:02") to 3_006_477_107L,
-        Triple("Smart TV", "192.168.8.103", "AA:BB:CC:DD:EE:03") to 2_040_109_466L,
+        Triple("Galaxy S21+", "192.168.8.102", "AA:BB:CC:DD:EE:01") to 4_402_342_478L,
+        Triple("Portátil", "192.168.8.103", "AA:BB:CC:DD:EE:02") to 3_006_477_107L,
+        Triple("Smart TV", "192.168.8.105", "AA:BB:CC:DD:EE:03") to 2_040_109_466L,
         Triple("Tablet", "192.168.8.104", "AA:BB:CC:DD:EE:04") to 751_828_992L
     )
     var blockedMacs = mutableSetOf<String>()

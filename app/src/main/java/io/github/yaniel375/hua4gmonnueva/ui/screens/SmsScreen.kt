@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +68,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
@@ -133,6 +135,7 @@ fun SmsScreen(
             }.onSuccess { (list, counts) ->
                 messages = list
                 unread = counts.second
+                viewModel.setSmsUnread(counts.second)
                 // La selección solo conserva los mensajes que siguen.
                 selectedIndexes = selectedIndexes.intersect(list.map { it.index }.toSet())
                 loading = false
@@ -155,7 +158,9 @@ fun SmsScreen(
                     messages = messages.map {
                         if (it.index == message.index) it.copy(isRead = true) else it
                     }
-                    unread = (unread - 1).coerceAtLeast(0)
+                    val newUnread = (unread - 1).coerceAtLeast(0)
+                    unread = newUnread
+                    viewModel.setSmsUnread(newUnread)
                 }
         }
     }
@@ -175,7 +180,7 @@ fun SmsScreen(
             selectedIndexes = emptySet()
             if (deleted > 0) {
                 toastHost.show(
-                    if (deleted == 1) "1 mensaje eliminado"
+                    if (deleted == 1) "Mensaje eliminado"
                     else "$deleted mensajes eliminados"
                 )
             }
@@ -192,7 +197,7 @@ fun SmsScreen(
         }
         val text = replyText.trim()
         if (text.isEmpty()) {
-            replyError = "Escribe tu respuesta."
+            replyError = "Escribe tu respuesta antes de enviarla."
             replyFocus.requestFocus()
             return
         }
@@ -217,8 +222,8 @@ fun SmsScreen(
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
-        glowColor = Emerald,
-        glowAlpha = GlowAlpha,
+        glowColor = GlowLavender,
+        glowAlpha = 0.07f,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircleBackButton(onClick = onBack)
@@ -246,8 +251,13 @@ fun SmsScreen(
                     description = "Seleccionar mensajes",
                     enabled = messages.isNotEmpty() && !loading,
                     onClick = {
-                        selecting = true
-                        selectedIndexes = emptySet()
+                        if (selecting) {
+                            selecting = false
+                            selectedIndexes = emptySet()
+                        } else {
+                            selecting = true
+                            selectedIndexes = emptySet()
+                        }
                     }
                 )
                 Spacer(Modifier.size(SpaceXS))
@@ -255,7 +265,10 @@ fun SmsScreen(
                     icon = AppIcons.Refresh,
                     description = "Actualizar bandeja",
                     enabled = true,
-                    onClick = { load() }
+                    onClick = {
+                        load()
+                        toastHost.show("Bandeja actualizada")
+                    }
                 )
             }
         }
@@ -298,7 +311,11 @@ fun SmsScreen(
                             modifier = Modifier.weight(1f)
                         )
                         CrystalButton(
-                            text = "Eliminar",
+                            text = if (selectedIndexes.isNotEmpty()) {
+                                "Eliminar (${selectedIndexes.size})"
+                            } else {
+                                "Eliminar"
+                            },
                             onClick = { showDeleteSelected = true },
                             style = ButtonStyle.Danger,
                             enabled = selectedIndexes.isNotEmpty(),
@@ -308,7 +325,10 @@ fun SmsScreen(
                 }
             }
         }
-        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
+        CrystalCard(
+            modifier = Modifier.fillMaxWidth().staggeredEnter(0),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
                 when {
                     loading -> Text(
@@ -324,7 +344,7 @@ fun SmsScreen(
                         fontSize = FontBody
                     )
                     messages.isEmpty() -> Text(
-                        text = "Sin mensajes en la bandeja.",
+                        text = "Bandeja vacía",
                         color = SecondaryText,
                         fontFamily = Inter,
                         fontSize = FontBody,
@@ -332,18 +352,14 @@ fun SmsScreen(
                         textAlign = TextAlign.Center
                     )
                     else -> {
-                        Text(
-                            text = if (unread > 0) {
-                                "${messages.size} mensajes · $unread sin leer"
-                            } else {
-                                "${messages.size} mensajes"
-                            },
-                            color = SecondaryText,
-                            fontFamily = Inter,
-                            fontSize = FontSubtitle
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(SpaceXXS)) {
-                            messages.forEach { message ->
+                        Column {
+                            messages.forEachIndexed { index, message ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        color = White.copy(alpha = 0.06f),
+                                        thickness = 1.dp
+                                    )
+                                }
                                 SmsRow(
                                     message = message,
                                     selecting = selecting,
@@ -451,7 +467,7 @@ fun SmsScreen(
                     },
                     hint = "Escribe tu mensaje…",
                     focusRequester = replyFocus,
-                    height = 108.dp,
+                    height = 84.dp,
                     multiLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -471,15 +487,15 @@ fun SmsScreen(
                     horizontalArrangement = Arrangement.spacedBy(SpaceXS)
                 ) {
                     CrystalButton(
+                        text = "Cancelar",
+                        onClick = { showReply = false },
+                        modifier = Modifier.weight(1f)
+                    )
+                    CrystalButton(
                         text = "Enviar",
                         onClick = { sendReply() },
                         style = ButtonStyle.Primary,
                         enabled = !sendingReply,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CrystalButton(
-                        text = "Cancelar",
-                        onClick = { showReply = false },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -490,7 +506,7 @@ fun SmsScreen(
     if (showDelete && current != null) {
         ConfirmDialog(
             title = "Eliminar mensaje",
-            message = "Se borra del módem y no se puede recuperar.",
+            message = "Se eliminará el mensaje de ${current.phone.ifEmpty { "Sin remitente" }}.",
             confirmText = "Eliminar",
             confirmDanger = true,
             onConfirm = {
@@ -513,8 +529,8 @@ fun SmsScreen(
     if (showDeleteSelected) {
         val count = selectedIndexes.size
         ConfirmDialog(
-            title = "Eliminar $count ${if (count == 1) "mensaje" else "mensajes"}",
-            message = "Se borran del módem y no se pueden recuperar.",
+            title = "Eliminar mensajes",
+            message = "Se eliminarán $count ${if (count == 1) "mensaje seleccionado." else "mensajes seleccionados."}",
             confirmText = "Eliminar",
             confirmDanger = true,
             onConfirm = {
@@ -569,6 +585,10 @@ private fun SmsRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) Emerald.copy(alpha = 0.08f) else Color.Transparent,
+                RoundedCornerShape(12.dp)
+            )
             .pressEffect(onClick = onClick)
             .padding(SpaceXS),
         verticalAlignment = Alignment.CenterVertically
@@ -598,12 +618,15 @@ private fun SmsRow(
             }
             Spacer(Modifier.size(SpaceXS))
         }
-        if (!message.isRead) {
+        // Punto siempre presente: en leídos es transparente para
+        // conservar la alineación (vista .sms-dot.read); en modo
+        // selección se oculta y manda el círculo de marca.
+        if (!selecting) {
             Box(
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(Emerald)
+                    .background(if (message.isRead) Color.Transparent else Emerald)
             )
             Spacer(Modifier.size(SpaceXS))
         }
@@ -622,8 +645,8 @@ private fun SmsRow(
                 Text(
                     text = fmtSmsDate(message.date),
                     color = SecondaryText,
-                    fontFamily = JetBrainsMono,
-                    fontSize = 11.sp,
+                    fontFamily = Inter,
+                    fontSize = 12.sp,
                     maxLines = 1
                 )
             }
@@ -632,7 +655,7 @@ private fun SmsRow(
                 color = SecondaryText,
                 fontFamily = Inter,
                 fontSize = FontSubtitle,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }

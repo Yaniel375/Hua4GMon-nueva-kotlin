@@ -44,13 +44,12 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
@@ -60,7 +59,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 /**
  * Celda, como la vista interactiva v32 (#scr-celda): cabecera con
  * Atrás circular + «Celda», texto de apoyo, tarjeta «Celda objetivo»
- * (baldosa de pin en cian) con PCI y EARFCN, error rojo oculto BAJO
+ * (baldosa de pin en esmeralda) con PCI y EARFCN, error rojo oculto BAJO
  * la tarjeta con los textos exactos de la vista, y botones
  * «Fijar celda» / «Quitar fijación» a 48 px.
  *
@@ -130,8 +129,9 @@ fun CellScreen(
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
-        glowColor = Mint,
-        glowAlpha = GlowAlpha,
+        glowColor = GlowLavender,
+        glowAlpha = 0.07f,
+        centerContent = true,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircleBackButton(onClick = onBack)
@@ -151,7 +151,7 @@ fun CellScreen(
     ) {
         CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                // Cabecera interior: baldosa 36 dp con pin en cian.
+                // Cabecera interior: baldosa 36 dp con pin en esmeralda.
                 // Vista viva (build c3e6d443): toda la cabecera
                 // (baldosa + título) queda centrada como grupo.
                 Row(
@@ -193,8 +193,8 @@ fun CellScreen(
                 )
                 CrystalTextField(
                     value = pciText,
-                    onValueChange = { pciText = it.filter { c -> c.isDigit() } },
-                    keyboardType = KeyboardType.Number,
+                    onValueChange = { pciText = it },
+                    keyboardType = KeyboardType.Text,
                     focusRequester = pciFocus,
                     fontFamily = JetBrainsMono,
                     height = 52.dp,
@@ -210,8 +210,8 @@ fun CellScreen(
                 )
                 CrystalTextField(
                     value = earfcnText,
-                    onValueChange = { earfcnText = it.filter { c -> c.isDigit() } },
-                    keyboardType = KeyboardType.Number,
+                    onValueChange = { earfcnText = it },
+                    keyboardType = KeyboardType.Text,
                     focusRequester = earfcnFocus,
                     fontFamily = JetBrainsMono,
                     height = 52.dp,

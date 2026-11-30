@@ -29,13 +29,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,6 +67,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.qualityColor
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
@@ -76,8 +81,10 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
@@ -150,14 +157,31 @@ fun NetworkScreen(
     }
 
     // Mientras hay una operación en curso, los 8 botones de Red
-    // (4 de Acciones + 4 de Gestión) quedan deshabilitados.
-    val busy = bandLockState.busy || mgmtBusy
+    // (4 de Acciones + 4 de Gestión) quedan deshabilitados. El
+    // cambio de antena también los bloquea (vista viva, R-M5:
+    // `setRedBusy(true)`); el panel recibe `antennaBusy` como
+    // ocupado externo para sus 4 Acciones.
+    val busy = bandLockState.busy || mgmtBusy || antennaBusy
 
     val antennaMode = AntennaMode.fromCode(antennaCode)
-    val antennaHeaderText = when {
-        antennaBusy -> "Aplicando…"
-        antennaMode != null -> "Antena actual: ${antennaAdjective(antennaMode)}"
-        else -> "Antena actual: —"
+    // `.antenna-now` 12 px (HTML :716-721): etiqueta en gris +
+    // valor en blanco semibold, a la derecha del título.
+    val antennaHeaderText = buildAnnotatedString {
+        when {
+            antennaBusy -> append("Aplicando…")
+            antennaMode != null -> {
+                append("Antena actual: ")
+                withStyle(SpanStyle(color = White, fontWeight = FontWeight.SemiBold)) {
+                    append(antennaAdjective(antennaMode))
+                }
+            }
+            else -> {
+                append("Antena actual: ")
+                withStyle(SpanStyle(color = White, fontWeight = FontWeight.SemiBold)) {
+                    append("—")
+                }
+            }
+        }
     }
 
     // El panel necesita el snapshot para las advertencias de Band Lock.
@@ -175,12 +199,21 @@ fun NetworkScreen(
     fun applyAntenna(mode: AntennaMode) {
         if (antennaBusy) return
         antennaBusy = true
+        // Vista viva (HTML :2428-2435): durante el cambio, estado
+        // «Cambiando antena a X…»; al éxito, «Antena actual: X.»
+        // en verde, además del aviso «Antena: X».
+        screenStatus = "Cambiando antena a ${antennaAdjective(mode)}…"
+        screenStatusColor = SecondaryText
         scope.launch {
             try {
                 val applied = viewModel.applyAntenna(mode.code)
                 if (applied != null) {
                     antennaCode = applied
-                    AntennaMode.fromCode(applied)?.let { toast("Antena: ${it.labelEs}") }
+                    AntennaMode.fromCode(applied)?.let {
+                        toast("Antena: ${it.labelEs}")
+                        screenStatus = "Antena actual: ${antennaAdjective(it)}."
+                        screenStatusColor = Mint
+                    }
                 } else {
                     screenStatus = "No se pudo aplicar la antena."
                     screenStatusColor = Red
@@ -197,7 +230,7 @@ fun NetworkScreen(
     fun doReattach() {
         if (mgmtBusy) return
         mgmtBusy = true
-        screenStatus = "Reconectando…"
+        screenStatus = "Reconectando enlace…"
         screenStatusColor = SecondaryText
         scope.launch {
             try {
@@ -288,8 +321,8 @@ fun NetworkScreen(
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
-        glowColor = Mint,
-        glowAlpha = GlowAlpha,
+        glowColor = GlowLavender,
+        glowAlpha = 0.07f,
         header = {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXXS)) {
                 ScreenTitle(text = "Red")
@@ -300,6 +333,11 @@ fun NetworkScreen(
                     fontWeight = FontWeight.Medium,
                     fontSize = FontHeaderSubtitle
                 )
+                // El estado va a 16 dp del bloque de cabecera (vista:
+                // `.head-row{margin-bottom:16px}`, HTML :411): 4 del
+                // hueco de la columna + 8 de este separador + 4 del
+                // hueco de la columna.
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = screenStatus,
                     color = screenStatusColor,
@@ -316,6 +354,7 @@ fun NetworkScreen(
             onConfig = { config -> antennaCode = config.antenna },
             showStatus = false,
             compact = true,
+            externalBusy = antennaBusy,
             modifier = Modifier.staggeredEnter(0)
         )
         // Antena (relleno 12×16 px de la vista viva).
@@ -330,7 +369,11 @@ fun NetworkScreen(
                 CardHeaderRow(
                     icon = AppIcons.Waves,
                     title = "Antena",
-                    rightText = antennaHeaderText
+                    rightText = antennaHeaderText,
+                    // Cabecera Antena→botones 12 dp (vista:
+                    // `#antenna-seg{margin-top:12px}`, HTML :722):
+                    // 8 del hueco de la columna + 4 de este relleno.
+                    modifier = Modifier.padding(bottom = 4.dp)
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
                     for (mode in listOf(
@@ -414,7 +457,11 @@ fun NetworkScreen(
                         "prueba TCP + TLS contra sitios de la lista blanca y sitios neutrales de control.",
                     color = SecondaryText,
                     fontFamily = Inter,
-                    fontSize = FontBody
+                    fontSize = FontBody,
+                    // Apoyo de Gestión a 12 dp de los botones (vista:
+                    // `margin-top:12px`, HTML :1560): 8 del hueco de
+                    // la columna + 4 de este relleno.
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
         }
@@ -475,30 +522,33 @@ private fun antennaAdjective(mode: AntennaMode): String =
 
 private fun antennaIcon(mode: AntennaMode): ImageVector = when (mode) {
     AntennaMode.AUTO -> AppIcons.Autorenew
-    AntennaMode.INTERNAL -> AppIcons.Router
-    AntennaMode.EXTERNAL_BOTH -> AppIcons.CellTower
-    AntennaMode.EXTERNAL_1 -> AppIcons.CallSplit
+    AntennaMode.INTERNAL -> ViewIcons.AntennaInternal
+    AntennaMode.EXTERNAL_BOTH -> ViewIcons.AntennaExternal
+    AntennaMode.EXTERNAL_1 -> ViewIcons.AntennaMixed
 }
 
 /**
- * Cabecera de tarjeta de Red (vista, build c3e6d443): título a 15 px
- * centrado. Sin texto a la derecha (Gestión), toda la cabecera
- * (baldosa + título) se centra como grupo; con texto a la derecha
- * (Antena, «Antena actual: …»), el título se centra en el hueco entre
- * la baldosa y ese texto, que se queda a la derecha.
+ * Cabecera de tarjeta de Red (vista, build c3e6d443): título a la
+ * izquierda, a 15 px; con texto a la derecha (Antena,
+ * «Antena actual: …»), ese texto va a 12 px con la etiqueta en
+ * gris y el valor en blanco semibold (`.antenna-now`, HTML
+ * :716-721), pegado a la derecha; sin texto a la derecha
+ * (Gestión), toda la cabecera (baldosa + título) se centra como
+ * grupo. Baldosa con radio de 10 px.
  */
 @Composable
 private fun CardHeaderRow(
     icon: ImageVector,
     title: String,
-    rightText: String? = null,
+    rightText: AnnotatedString? = null,
     titleColor: Color = White,
     tileSize: Dp = 30.dp,
     iconSize: Dp = 16.dp,
-    tileRadius: Dp = 9.dp
+    tileRadius: Dp = 10.dp,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = if (rightText == null) Arrangement.Center else Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -523,7 +573,7 @@ private fun CardHeaderRow(
             fontFamily = Inter,
             fontWeight = FontWeight.Bold,
             fontSize = FontSectionTitle,
-            textAlign = if (rightText == null) TextAlign.Start else TextAlign.Center,
+            textAlign = TextAlign.Start,
             modifier = Modifier
                 .padding(start = SpaceXS)
                 .then(if (rightText == null) Modifier else Modifier.weight(1f))
@@ -533,7 +583,7 @@ private fun CardHeaderRow(
                 text = rightText,
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontHeaderSubtitle
+                fontSize = 12.sp
             )
         }
     }
@@ -541,8 +591,10 @@ private fun CardHeaderRow(
 
 /**
  * Botón de modo de antena de la vista viva: 48 dp, texto 12,5 sp,
- * icono 15 dp. Activo: fondo esmeralda 15 %, borde 48 %, texto
- * #C9FFE7. Inactivo: cristal, texto blanco.
+ * icono 15 dp, hueco icono→texto 5 dp. Activo: fondo esmeralda
+ * 15 %, borde 48 %, texto #C9FFE7 y brillo
+ * `0 0 12px rgba(52,245,165,.16)` (HTML :731-736). Inactivo:
+ * cristal, texto en gris 65 % (`SecondaryText`).
  *
  * Animaciones (Etapa 3): presión .97 + brillo 1.28; el activo
  * (velo, borde y color del contenido) anima en .28s; la opacidad
@@ -568,7 +620,7 @@ private fun AntennaModeButton(
         label = "borderAlpha"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (active) AntennaActiveText else White,
+        targetValue = if (active) AntennaActiveText else SecondaryText,
         animationSpec = motionSpec(UiMs, CssEase, reduced),
         label = "contentColor"
     )
@@ -581,6 +633,12 @@ private fun AntennaModeButton(
     Box(
         modifier = modifier
             .height(ButtonHeight)
+            .shadow(
+                elevation = if (active) 12.dp else 0.dp,
+                shape = shape,
+                spotColor = Emerald.copy(alpha = 0.16f),
+                ambientColor = Emerald.copy(alpha = 0.16f)
+            )
             .pressEffect(
                 scale = 0.97f,
                 brighten = 0.12f,
@@ -610,7 +668,7 @@ private fun AntennaModeButton(
                 modifier = Modifier.size(15.dp),
                 tint = contentColor
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
             Text(
                 text = mode.labelEs,
                 color = contentColor,
@@ -625,8 +683,9 @@ private fun AntennaModeButton(
 
 /**
  * Hoja de listas blancas de la vista viva: se abre al pulsar el
- * botón y ejecuta la prueba real; cada fila pasa de «Probando…» a
- * su resultado real («TCP ✓ · TLS ✓ · OK» o el error), la primera
+ * botón y ejecuta la prueba real; antes de correr, cada fila
+ * muestra «—»; al correr, cada fila pasa de «Probando…» a su
+ * resultado real («TCP ✓ · TLS ✓ · OK» o el error), la primera
  * a los 500 ms y una cada 280 ms, y el veredicto queda dentro de
  * la hoja. Nada de esto se simula: los resultados y el veredicto
  * vienen del núcleo.
@@ -656,6 +715,16 @@ private fun WhitelistSheet(
         SheetCard {
             SheetTitle("Listas blancas")
             Spacer(Modifier.height(SpaceXS))
+            // Párrafo introductorio exacto de la vista (HTML :1875).
+            Text(
+                text = "Prueba de filtrado del operador: conexión TCP y saludo TLS (SNI) " +
+                    "al puerto 443. Un sitio «responde» solo si el saludo TLS se completa; " +
+                    "así se distingue el bloqueo por IP del bloqueo por SNI.",
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontSize = FontBody
+            )
+            Spacer(Modifier.height(SpaceXS))
             WhitelistGroup(
                 label = "En la lista blanca del operador",
                 hosts = WhitelistHostsRu,
@@ -673,19 +742,27 @@ private fun WhitelistSheet(
             )
             if (report != null) {
                 Spacer(Modifier.height(SpaceS))
-                Text(
-                    text = report.title,
-                    color = White,
-                    fontFamily = Inter,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = FontSectionTitle
-                )
-                Text(
-                    text = report.detail,
-                    color = SecondaryText,
-                    fontFamily = Inter,
-                    fontSize = FontBody
-                )
+                // Veredicto en caja (vista `.wl-verdict`, HTML :904-905):
+                // CrystalCard con su relleno 16 y radio 24, título
+                // 16 px en verde esmeralda y detalle 13,5 px en gris.
+                CrystalCard {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = report.title,
+                            color = Emerald,
+                            fontFamily = Inter,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            text = report.detail,
+                            color = SecondaryText,
+                            fontFamily = Inter,
+                            fontSize = FontHeaderSubtitle
+                        )
+                    }
+                }
             }
             if (error != null) {
                 Spacer(Modifier.height(SpaceS))
@@ -701,13 +778,13 @@ private fun WhitelistSheet(
                 CrystalButton(
                     text = "Repetir prueba",
                     onClick = onRepeat,
-                    style = ButtonStyle.Primary,
                     enabled = !busy,
                     modifier = Modifier.weight(1f)
                 )
                 CrystalButton(
                     text = "Cerrar",
                     onClick = onDismiss,
+                    style = ButtonStyle.Primary,
                     enabled = !busy,
                     modifier = Modifier.weight(1f)
                 )
@@ -727,11 +804,12 @@ private fun WhitelistGroup(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SpaceXXS)) {
         Text(
-            text = label,
+            text = label.uppercase(),
             color = SecondaryText,
             fontFamily = Inter,
             fontWeight = FontWeight.SemiBold,
-            fontSize = FontLabel
+            fontSize = FontLabel,
+            letterSpacing = LabelTracking
         )
         hosts.forEachIndexed { index, (host, _) ->
             val result = results.getOrNull(index)
@@ -743,15 +821,15 @@ private fun WhitelistGroup(
                 Text(
                     text = host,
                     color = White,
-                    fontFamily = Inter,
-                    fontSize = FontBody,
+                    fontFamily = JetBrainsMono,
+                    fontSize = 13.5.sp,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = probeResultText(result, shown),
                     color = probeResultColor(result, shown),
                     fontFamily = Inter,
-                    fontSize = FontHeaderSubtitle
+                    fontSize = 12.5.sp
                 )
             }
         }
@@ -759,7 +837,9 @@ private fun WhitelistGroup(
 }
 
 private fun probeResultText(result: ProbeResult?, shown: Boolean): String = when {
-    result == null || !shown -> "Probando…"
+    // Antes de correr la prueba la vista muestra «—» (HTML :1877).
+    result == null -> "—"
+    !shown -> "Probando…"
     result.ok -> "TCP ✓ · TLS ✓ · OK"
     result.tcpOk -> "TCP ✓ · TLS ✗ · ${result.detail}"
     else -> "TCP ✗ · ${result.detail}"

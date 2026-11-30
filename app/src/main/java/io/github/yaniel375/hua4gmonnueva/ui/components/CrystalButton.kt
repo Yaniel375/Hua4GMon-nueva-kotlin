@@ -6,7 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -17,12 +18,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BackButtonWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
@@ -31,7 +35,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
-import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
@@ -47,13 +50,19 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
 /**
  * El ÚNICO botón de la app. Todos son píldora (radio = alto/2), 48 dp
- * de alto: Primario tinte esmeralda sobre cristal con texto blanco
+ * de alto mínimo: Primario tinte esmeralda sobre cristal con texto blanco
  * (`.btn.accent` de la vista: «Conectar», «Aplicar fijación», «Fijar
  * celda», «Responder» y los confirmar de las hojas), Tinte esmeralda
  * igual que Primario (`.btn.lav`: el botón «Bandas» del hero y
  * «Desbloquear» de dispositivos), Secundario de cristal (texto
- * blanco) y Peligro (tinte rojo, texto #FFD7D7). La vista no tiene
+ * blanco) y Peligro (degradado rojo .16/.10/.13 sobre el cristal,
+ * borde rojo 45 %, texto #FFD7D7). La vista no tiene
  * ningún botón sólido: el sólido desapareció (auditoría G1).
+ *
+ * Medidas de la vista (`.btn`): texto 14,5 sp, relleno horizontal
+ * 18 dp, sombra exterior `0 10px 24px rgba(0,0,0,.35)` (elevación
+ * 10 dp, misma forma del botón). La altura es mínima, no fija: los
+ * botones de rejilla permiten 2 líneas (vista: `min-height: 48px`).
  *
  * Presión de la vista viva (Etapa 3): escala .97 + brillo 1.28 en
  * .16s con la `ease` de CSS. Deshabilitado → alfa 0,45 con
@@ -61,7 +70,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
  *
  * `fontSize`/`iconSize` permiten las medidas exactas de cada vista:
  * las cuadrículas de Red usan texto 13 sp e icono 16 dp; el resto
- * usa los valores por defecto (14 sp / 18 dp).
+ * usa los valores por defecto (14,5 sp / 18 dp).
  */
 enum class ButtonStyle { Primary, Secondary, Danger, Tint }
 
@@ -73,13 +82,12 @@ fun CrystalButton(
     height: Dp = ButtonHeight,
     enabled: Boolean = true,
     icon: ImageVector? = null,
-    fontSize: TextUnit = FontBody,
+    fontSize: TextUnit = 14.5.sp,
     iconSize: Dp = 18.dp,
     modifier: Modifier = Modifier
 ) {
-    // Tinte rojo de peligro de la referencia (fondo rojo .13, borde .45,
-    // texto #FFD7D7).
-    val dangerFill = Red.copy(alpha = 0.13f)
+    // Peligro de la vista (`.btn.danger`): degradado rojo .16/.10/.13
+    // SOBRE el cristal + borde rojo 45 %, texto #FFD7D7.
     val dangerBorder = Red.copy(alpha = 0.45f)
     val dangerText = DangerText
     val contentColor = when (style) {
@@ -96,11 +104,29 @@ fun CrystalButton(
     )
     Box(
         modifier = modifier
-            .height(height)
+            .heightIn(min = height)
+            .shadow(
+                elevation = 10.dp,
+                shape = PillShape,
+                spotColor = Color.Black.copy(alpha = 0.35f),
+                ambientColor = Color.Black.copy(alpha = 0.35f)
+            )
             .then(
                 when {
                     style == ButtonStyle.Danger ->
-                        Modifier.background(dangerFill, PillShape)
+                        // Degradado rojo sobre el mismo cristal
+                        // (`.btn.danger` de la vista).
+                        Modifier.glassSurface(PillShape)
+                            .background(
+                                Brush.linearGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Red.copy(alpha = 0.16f),
+                                        0.6f to Red.copy(alpha = 0.10f),
+                                        1.0f to Red.copy(alpha = 0.13f)
+                                    )
+                                ),
+                                PillShape
+                            )
                             .border(BorderWidth, dangerBorder, PillShape)
                     style == ButtonStyle.Tint || style == ButtonStyle.Primary ->
                         // Tinte esmeralda sobre el mismo cristal
@@ -136,7 +162,10 @@ fun CrystalButton(
             .alpha(disabledAlpha),
         contentAlignment = Alignment.Center
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
@@ -152,7 +181,7 @@ fun CrystalButton(
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = fontSize,
-                maxLines = 1
+                maxLines = 2
             )
         }
     }

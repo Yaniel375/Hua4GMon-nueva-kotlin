@@ -21,6 +21,10 @@ val Mint = Emerald
 /** Esmeralda oscuro (extremo oscuro de degradados esmeralda). */
 val EmeraldDark = Color(0xFF1FBF86)
 
+/** Texto oscuro sobre la píldora técnica esmeralda (`.tech-pill`
+ * de la vista: #06281A). */
+val PillDarkText = Color(0xFF06281A)
+
 /** Texto claro sobre tinte esmeralda (botones `.btn.lav` de la vista). */
 val MintText = Color(0xFFC9FFE7)
 
@@ -30,8 +34,12 @@ val MintDark = EmeraldDark
 /** Cian: solo detalle de señal y gráficos, nunca selección. */
 val Cyan = Color(0xFF22D3EE)
 
-/** Único color de texto secundario en toda la app. */
-val SecondaryText = Color(0xFF99A0A5)
+/** Único color de texto secundario en toda la app: blanco al 65 %
+ * (`--txt-65` de la vista viva; antes #99A0A5, ligeramente más
+ * azulado y oscuro). Todos sus usos van sobre negro/cristal oscuro
+ * (subtítulos, apoyos, iconos inactivos de la barra, placeholders),
+ * así que ninguno queda ilegible (G9). */
+val SecondaryText = Color(0xA6FFFFFF)
 
 /** Texto terciario: blanco al 45 %. */
 val TertiaryText = Color(0x73FFFFFF)
@@ -133,6 +141,9 @@ val GridLineAlpha = 0.06f // Separador entre filas de banda (vista: 1 px blanco 
 
 /** Alfa del resplandor (halo) detrás de las tarjetas. */
 val GlowAlpha = 0.14f
+
+/** Gris-lavanda del halo `.glow-lav` de la vista (148, 163, 184). */
+val GlowLavender = Color(0xFF94A3B8)
 
 /** Fondo de las ventanas emergentes (cristal oscuro). */
 val DialogBackground = Color(0xFF121212)

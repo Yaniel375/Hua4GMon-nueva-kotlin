@@ -49,8 +49,10 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
  * enfocar, borde esmeralda 55 % + anillo de foco de 3 dp esmeralda 18 %.
  * `focusRequester` permite llevar el focus al campo (validación de
  * Conexión y Celda: el campo inválido recibe el focus). `fontFamily`
- * y `height` solo los cambia Celda (JetBrains Mono 16 px, alto
- * mínimo 52 dp de la vista viva); el resto usa Inter y 48 dp.
+ * y `height` solo los cambian Celda y Conexión (JetBrains Mono 16 px,
+ * alto mínimo 52 dp de la vista viva); el resto usa Inter y 48 dp.
+ * `containerColor` solo lo usa Conexión (fondo gris .07 de la vista,
+ * `rgba(178,188,203,.07)`); el resto sigue transparente.
  */
 @Composable
 fun CrystalTextField(
@@ -64,6 +66,7 @@ fun CrystalTextField(
     focusRequester: FocusRequester? = null,
     fontFamily: FontFamily = Inter,
     height: Dp = ButtonHeight,
+    containerColor: Color = Color.Transparent,
     // `multiLine = true` (hoja de respuesta de SMS, tanda 2): el campo
     // crece con el texto (mínimo `height`, hasta 5 líneas) en vez de
     // una sola línea; la vista usa un área de 3 filas para la respuesta.
@@ -133,8 +136,8 @@ fun CrystalTextField(
                 // de cristal rgba(205,214,227,.16).
                 focusedBorderColor = Emerald.copy(alpha = 0.55f),
                 unfocusedBorderColor = GlassBorder.copy(alpha = 0.16f),
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
+                focusedContainerColor = containerColor,
+                unfocusedContainerColor = containerColor,
                 cursorColor = Emerald,
                 focusedTextColor = White,
                 unfocusedTextColor = White,

@@ -45,14 +45,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 
 /**
@@ -70,30 +67,34 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * Los datos son los de la sesión viva del router; nada se inventa
  * (sin dato → «—»). Roaming no lo entrega ninguna fuente del núcleo
  * (tampoco la app Python): siempre «—» hasta que exista el dato.
- * La modulación se formatea como en la app Python
- * (core/parsers.py `format_modulation`): «256QAM (MCS 27)». La
+ * La modulación muestra solo su nombre («64QAM»), sin el sufijo
+ * MCS de la app Python (I-M6). La
  * matriz MIMO del núcleo («2x2») se muestra con «×», como la vista.
  * RRC «1» es conectado y «0» inactivo (la app Python mostraba el
  * valor crudo). La píldora dice «LTE» como la vista (ratLabelEs
  * diría «4G LTE»).
  */
 
-/** Modulación DL compacta, port de core/parsers.py `format_modulation`. */
+/**
+ * Modulación DL compacta, port de core/parsers.py `format_modulation`.
+ * Devuelve solo el nombre de la modulación («64QAM»), sin el sufijo
+ * MCS: así lo muestra la vista (I-M6). Si no se puede deducir una
+ * modulación, null y el llamador muestra el valor crudo.
+ */
 private fun formatModulation(raw: String?): String? {
     if (raw.isNullOrBlank()) return null
     val s = raw.trim()
     val pairs = Regex("""(\d+)@(QPSK|\w*QAM)""", RegexOption.IGNORE_CASE).findAll(s).toList()
     if (pairs.isNotEmpty()) {
-        val mcs = pairs.map { it.groupValues[1].toInt() }.toSortedSet()
-        val qam = pairs.map { it.groupValues[2].uppercase() }.distinct()
-        return "${qam.joinToString(" + ")} (MCS ${mcs.joinToString("/")})"
+        return pairs.map { it.groupValues[2].uppercase() }.distinct().joinToString(" + ")
     }
     val codes = Regex(""":\s*(\d+)""").findAll(s).map { it.groupValues[1].toInt() }.toSortedSet()
-    if (codes.isNotEmpty()) return "MCS ${codes.joinToString("/")}"
-    val n = Regex("""\d+""").find(s)?.value?.toIntOrNull()
-    val mod = mcsToModulation(n)
-    if (mod != null && n != null) return "$mod (MCS $n)"
-    return null
+    if (codes.isNotEmpty()) {
+        val mods = codes.mapNotNull { mcsToModulation(it) }.distinct()
+        if (mods.isNotEmpty()) return mods.joinToString(" + ")
+        return null
+    }
+    return mcsToModulation(Regex("""\d+""").find(s)?.value?.toIntOrNull())
 }
 
 /** Índice MCS → modulación, tabla 64QAM de bajada (3GPP TS 36.213). */
@@ -142,8 +143,8 @@ fun InfoScreen(
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
-        glowColor = Mint,
-        glowAlpha = GlowAlpha,
+        glowColor = GlowLavender,
+        glowAlpha = 0.07f,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -171,12 +172,12 @@ fun InfoScreen(
             modifier = Modifier.fillMaxWidth().staggeredEnter(0),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CardHeader(
                     icon = AppIcons.CellTower,
                     title = "Estación",
                     tileSize = 32.dp,
-                    iconSize = 16.dp,
+                    iconSize = 17.dp,
                     titleSize = 14.sp
                 )
                 InfoRows(
@@ -197,12 +198,12 @@ fun InfoScreen(
             modifier = Modifier.fillMaxWidth().staggeredEnter(1),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CardHeader(
                     icon = AppIcons.SimCard,
                     title = "SIM y dispositivo",
                     tileSize = 32.dp,
-                    iconSize = 16.dp,
+                    iconSize = 17.dp,
                     titleSize = 14.sp
                 )
                 InfoRows(
@@ -262,7 +263,7 @@ private fun CardHeader(
             fontFamily = Inter,
             fontWeight = FontWeight.Bold,
             fontSize = titleSize,
-            modifier = Modifier.padding(start = SpaceXS)
+            modifier = Modifier.padding(start = 10.dp)
         )
     }
 }

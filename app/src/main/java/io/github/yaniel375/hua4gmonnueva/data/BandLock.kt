@@ -72,19 +72,35 @@ fun verify(
     return got == want
 }
 
-/** Bandas para la lista de Band Lock: las vistas en el aire, primero.
- * Si el módem no informó de las soportadas: las típicas de la región
- * más las vistas en el aire. */
+/**
+ * Orden fijo del diseño (vista viva, 6 filas): B1, B3, B7, B8, B20,
+ * B38. Es también la reserva cuando el módem no informa de las
+ * soportadas: solo esas 6, sin B5/B40/B41.
+ *
+ * Ojo: NO es `RegionBands` (`Constants.kt:122`): esa constante la
+ * usa además `Parsers.activeBands()` como lista de bandas
+ * permitidas al interpretar el campo «band» del router cuando aún
+ * no se conocen las soportadas (`knownBands = null`), así que
+ * estrecharla filtraría bandas reales de los snapshots. La reserva
+ * del panel vive aquí, no en la constante compartida.
+ */
+private val DesignBandOrder: List<Int> = listOf(1, 3, 7, 8, 20, 38)
+
+/** Bandas para la lista de Band Lock, en el orden fijo del diseño.
+ * Las bandas que el módem reporte fuera de las 6 van después, en
+ * orden numérico: son un dato real y no se filtran. Si el módem no
+ * informó de las soportadas: la reserva del diseño más las vistas
+ * en el aire. */
 fun lockableBands(
     supported: Iterable<Int>,
     observed: Iterable<Int>,
-    fallback: Iterable<Int> = RegionBands
+    fallback: Iterable<Int> = DesignBandOrder
 ): List<Int> {
     val sup = supported.toSortedSet()
     val seen = observed.toSortedSet().filter { it in 1..63 }
     val base = if (sup.isNotEmpty()) sup.toList() else (fallback.toSet() + seen).sorted()
-    val first = seen.filter { it in base }
-    return first + base.filter { it !in first }
+    val order = DesignBandOrder.withIndex().associate { it.value to it.index }
+    return base.sortedWith(compareBy({ order[it] ?: Int.MAX_VALUE }, { it }))
 }
 
 /** Advertencias antes de aplicar (ya en español). */

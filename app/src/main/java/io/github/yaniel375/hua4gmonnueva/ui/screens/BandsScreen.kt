@@ -17,7 +17,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewModelScope
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.ui.components.BandLockPanel
@@ -180,7 +179,6 @@ fun BandsScreen(
             },
             style = ButtonStyle.Primary,
             enabled = !bandLockState.busy,
-            fontSize = 14.5.sp,
             modifier = Modifier.fillMaxWidth().staggeredEnter(2)
         )
         CrystalButton(

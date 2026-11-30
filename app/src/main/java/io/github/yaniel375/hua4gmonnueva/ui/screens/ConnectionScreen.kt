@@ -1,8 +1,6 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -49,6 +49,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ToggleSwitch
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
+import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
@@ -57,14 +58,19 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
+import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
+import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import kotlinx.coroutines.launch
+
+/** Fondo de los 3 campos de Conexión: `rgba(178,188,203,.07)` (vista viva, CSS :770-777). */
+private val ConnectionFieldBackground = Color(0x12B2BCCB)
 
 /**
  * Conexión (vista viva v32, `#scr-conexion`): pantalla inicial sin
@@ -93,8 +99,8 @@ fun ConnectionScreen(
     viewModel: RouterViewModel,
     settings: AppSettings,
     isDemo: Boolean,
-    notice: String?,
-    onClearNotice: () -> Unit,
+    passwordPrefill: String? = null,
+    onPasswordPrefillConsumed: () -> Unit = {},
     onConnectReal: (host: String, username: String, password: String, remember: Boolean) -> Unit,
     onUseDemo: () -> Unit,
     onConnected: () -> Unit
@@ -112,6 +118,23 @@ fun ConnectionScreen(
         )
     }
     var savePassword by remember { mutableStateOf(settings.remember) }
+    // Al entrar (p. ej. tras desconectar) el campo arranca vacío si
+    // no hay contraseña guardada, y relleno si la hay (C-M6): la
+    // composición puede reutilizarse al volver, así que no basta con
+    // el valor inicial del `remember`.
+    LaunchedEffect(Unit) {
+        password =
+            if (settings.remember && settings.passwordSaved) settings.password else ""
+    }
+    // Contraseña nueva tras cambiarla en el Menú (M-M8): prellena el
+    // campo siempre; se consume una sola vez en MainActivity.
+    LaunchedEffect(passwordPrefill) {
+        val prefill = passwordPrefill
+        if (prefill != null) {
+            password = prefill
+            onPasswordPrefillConsumed()
+        }
+    }
     var showPassword by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var searching by remember { mutableStateOf(false) }
@@ -180,7 +203,6 @@ fun ConnectionScreen(
         if (searching || busy) return
         searching = true
         errorText = null
-        onClearNotice()
         scope.launch {
             val bindHost = host.trim().ifEmpty { "192.168.8.1" }
             val binder = RouterSocketBinder(context)
@@ -200,8 +222,9 @@ fun ConnectionScreen(
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
-        glowColor = Mint,
-        glowAlpha = GlowAlpha,
+        glowColor = GlowLavender,
+        glowAlpha = 0.07f,
+        centerContent = true,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -223,9 +246,9 @@ fun ConnectionScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = AppIcons.Wifi,
+                        imageVector = ViewIcons.ConnectionTile,
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
+                        modifier = Modifier.size(22.dp),
                         tint = Emerald
                     )
                 }
@@ -233,7 +256,7 @@ fun ConnectionScreen(
         }
     ) {
         CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+            Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
                 FieldLabel("IP o host del router")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CrystalTextField(
@@ -243,12 +266,16 @@ fun ConnectionScreen(
                         keyboardType = KeyboardType.Uri,
                         leadingIcon = AppIcons.Network,
                         focusRequester = hostFocus,
+                        fontFamily = JetBrainsMono,
+                        height = 52.dp,
+                        containerColor = ConnectionFieldBackground,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(SpaceXS))
                     CrystalButton(
                         text = if (searching) "Buscando…" else "Buscar",
                         icon = AppIcons.Search,
+                        iconSize = 17.dp,
                         onClick = { searchRouter() },
                         enabled = !busy && !searching
                     )
@@ -260,6 +287,9 @@ fun ConnectionScreen(
                     hint = "admin",
                     leadingIcon = AppIcons.Person,
                     focusRequester = userFocus,
+                    fontFamily = JetBrainsMono,
+                    height = 52.dp,
+                    containerColor = ConnectionFieldBackground,
                     modifier = Modifier.fillMaxWidth()
                 )
                 FieldLabel("Contraseña")
@@ -270,17 +300,38 @@ fun ConnectionScreen(
                     password = !showPassword,
                     leadingIcon = ViewIcons.Lock,
                     focusRequester = passFocus,
+                    fontFamily = JetBrainsMono,
+                    height = 52.dp,
+                    containerColor = ConnectionFieldBackground,
                     trailingIcon = {
-                        Text(
-                            text = if (showPassword) "Ocultar" else "Mostrar",
-                            color = SecondaryText,
-                            fontFamily = Inter,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = FontBody,
+                        // Píldora de cristal con ojo + texto (vista
+                        // viva `.fld-btn`, CSS :795-813): mismo ojo
+                        // en ambos estados, como la vista.
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .clickable { showPassword = !showPassword }
-                                .padding(horizontal = SpaceXS, vertical = SpaceXS)
-                        )
+                                .glassSurface(PillShape)
+                                .pressEffect(
+                                    shape = PillShape,
+                                    onClick = { showPassword = !showPassword }
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                imageVector = ViewIcons.Eye,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = White
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (showPassword) "Ocultar" else "Mostrar",
+                                color = White,
+                                fontFamily = Inter,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            )
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -288,6 +339,11 @@ fun ConnectionScreen(
                 // activada, la contraseña queda guardada y al
                 // desconectar el campo ya viene relleno; apagada,
                 // el campo vuelve vacío y se olvida la guardada.
+                // Borde superior blanco 7 % (vista `.save-row`).
+                HorizontalDivider(
+                    color = White.copy(alpha = 0.07f),
+                    thickness = 1.dp
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -298,7 +354,7 @@ fun ConnectionScreen(
                             color = White,
                             fontFamily = Inter,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = FontBody
+                            fontSize = 14.5.sp
                         )
                         Text(
                             text = if (savePassword && settings.passwordSaved) {
@@ -308,7 +364,7 @@ fun ConnectionScreen(
                             },
                             color = SecondaryText,
                             fontFamily = Inter,
-                            fontSize = 13.sp
+                            fontSize = 12.5.sp
                         )
                     }
                     ToggleSwitch(
@@ -316,9 +372,14 @@ fun ConnectionScreen(
                         onToggle = {
                             val next = !savePassword
                             savePassword = next
-                            if (!next) {
+                            if (next) {
+                                toastHost.show("La contraseña se guardará al conectar")
+                            } else {
+                                // Solo olvida la guardada: el campo
+                                // se vacía al desconectar (C-M6), no
+                                // al apagar el interruptor.
                                 settings.forgetPassword()
-                                password = ""
+                                toastHost.show("La contraseña ya no se guardará")
                             }
                         }
                     )
@@ -330,26 +391,16 @@ fun ConnectionScreen(
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = FontBody,
-                        modifier = Modifier.padding(top = SpaceXS)
+                        modifier = Modifier.padding(top = SpaceCardGap)
                     )
                 }
             }
-        }
-        if (notice != null) {
-            Text(
-                text = notice,
-                color = SecondaryText,
-                fontFamily = Inter,
-                fontSize = FontBody,
-                modifier = Modifier.fillMaxWidth().staggeredEnter(1)
-            )
         }
         CrystalButton(
             text = if (busy) "Conectando…" else "Conectar",
             icon = AppIcons.Login,
             onClick = {
                 errorText = null
-                onClearNotice()
                 if (!validate()) return@CrystalButton
                 pendingDemo = false
                 awaitingConnection = true
@@ -368,19 +419,19 @@ fun ConnectionScreen(
                 icon = AppIcons.Flask,
                 onClick = {
                     errorText = null
-                    onClearNotice()
                     pendingDemo = true
                     awaitingConnection = true
                     toastHost.show("Modo de prueba · datos simulados")
                     onUseDemo()
                 },
                 enabled = !busy && !searching,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1.5f)
             )
             CrystalButton(
                 text = "Ayuda",
                 icon = AppIcons.Help,
-                onClick = { showHelp = true }
+                onClick = { showHelp = true },
+                modifier = Modifier.weight(1f)
             )
         }
     }

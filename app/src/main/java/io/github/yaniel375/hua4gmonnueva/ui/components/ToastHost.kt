@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
@@ -35,9 +36,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import kotlinx.coroutines.delay
 
 /**
- * Toast de la vista viva v32 (Etapa 3): sube 16 px + fundido
- * (.3s al entrar, .25s al salir), visible 2600 ms, a 104 px del
- * borde inferior (justo encima de la barra flotante).
+ * Toast de la vista viva v32 (Etapa 3): sube 16 px en .3 s con
+ * EaseToken + fundido de entrada en .25 s, visible 2600 ms, sale
+ * en .25 s, a 104 px del borde inferior (justo encima de la barra
+ * flotante). La vista (`.toast`): `transition: transform .3s
+ * cubic-bezier(.22,.9,.3,1), opacity .25s ease`.
  *
  * El Toast de Android no permite ni esa posición ni esa duración
  * ni la animación, así que el aviso es un composable propio
@@ -70,6 +73,10 @@ val LocalToastHost = staticCompositionLocalOf { ToastHostState() }
 /** Distancia del toast al borde inferior (vista v32). */
 private val ToastBottomOffset = 104.dp
 
+/** Fundido de entrada del toast: .25 s (la vista: opacidad .25 s;
+ * el desplazamiento entra en .3 s, `ToastEnterMs`). */
+private const val ToastFadeInMs = 250
+
 @Composable
 fun ToastHost(
     state: ToastHostState,
@@ -92,10 +99,10 @@ fun ToastHost(
         visible = visible && current != null,
         enter = if (reduced) EnterTransition.None
         else slideInVertically(
-            animationSpec = tween(ToastEnterMs),
+            animationSpec = tween(ToastEnterMs, easing = EaseToken),
             initialOffsetY = { 16 }
         ) + fadeIn(
-            animationSpec = tween(ToastEnterMs)
+            animationSpec = tween(ToastFadeInMs)
         ),
         exit = if (reduced) ExitTransition.None
         else slideOutVertically(
@@ -113,7 +120,7 @@ fun ToastHost(
             Box(
                 modifier = Modifier
                     .glassSurface(PillShape)
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
                 Text(
                     text = current ?: "",

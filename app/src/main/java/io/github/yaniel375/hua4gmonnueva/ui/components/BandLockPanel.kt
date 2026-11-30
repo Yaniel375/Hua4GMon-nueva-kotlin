@@ -28,7 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -106,6 +110,25 @@ data class ConfirmRequest(
 )
 
 /**
+ * Línea «Etiqueta: valor» de la vista viva: la etiqueta hereda el
+ * gris del `Text` que la muestra y el valor va en blanco negrita
+ * (`setCurrentBands`/`updateLockState`, HTML :2342-2358). El valor
+ * inicial «sin datos» es transitorio (hasta completar la lectura
+ * real) y se mantiene tal cual, sin destacar.
+ */
+private fun lockLine(label: String, value: String, emphasizeValue: Boolean = true): AnnotatedString =
+    buildAnnotatedString {
+        append(label)
+        if (emphasizeValue) {
+            withStyle(SpanStyle(color = White, fontWeight = FontWeight.Bold)) {
+                append(value)
+            }
+        } else {
+            append(value)
+        }
+    }
+
+/**
  * Estado del panel de Band Lock, COMPARTIDO entre la pantalla Red
  * y la pantalla Bandas: es el mismo estado y el mismo panel
  * (ui/bandlock.py). Se crea una sola vez en MainActivity.
@@ -114,9 +137,9 @@ class BandLockUiState {
     var bands by mutableStateOf<List<Int>>(emptyList()); private set
     var selected by mutableStateOf<Set<Int>>(emptySet()); private set
     var locked by mutableStateOf<List<Int>?>(null); private set
-    var lockStatus by mutableStateOf("Bandas actuales: sin datos"); private set
+    var lockStatus by mutableStateOf(lockLine("Bandas actuales: ", "sin datos", emphasizeValue = false)); private set
     /** Línea «Estado:» de la vista viva: qué se fijaría al aplicar. */
-    var counterText by mutableStateOf("Estado: automático (todas)"); private set
+    var counterText by mutableStateOf(lockLine("Estado: ", "automático (todas)")); private set
     var status by mutableStateOf("Sin datos"); private set
     var statusColor by mutableStateOf(SecondaryText); private set
     var busy by mutableStateOf(false); private set
@@ -139,8 +162,8 @@ class BandLockUiState {
         bands = emptyList()
         selected = emptySet()
         locked = null
-        lockStatus = "Bandas actuales: sin datos"
-        counterText = "Estado: automático (todas)"
+        lockStatus = lockLine("Bandas actuales: ", "sin datos", emphasizeValue = false)
+        counterText = lockLine("Estado: ", "automático (todas)")
         status = "Sin datos"
         statusColor = SecondaryText
         busy = false
@@ -157,9 +180,9 @@ class BandLockUiState {
     private fun refreshCounter() {
         val chosen = selected.sorted()
         counterText = when {
-            chosen.isEmpty() -> "Estado: automático (todas)"
-            chosen.size == 1 -> "Estado: solo B${chosen[0]}"
-            else -> "Estado: solo " + chosen.joinToString(" + ") { "B$it" }
+            chosen.isEmpty() -> lockLine("Estado: ", "automático (todas)")
+            chosen.size == 1 -> lockLine("Estado: ", "solo B${chosen[0]}")
+            else -> lockLine("Estado: ", "solo " + chosen.joinToString(" + ") { "B$it" })
         }
     }
 
@@ -192,9 +215,9 @@ class BandLockUiState {
                 selected = if (!locked.isNullOrEmpty()) locked!!.toSet() else emptySet()
                 refreshCounter()
                 lockStatus = when {
-                    locked == null -> "Bandas actuales: sin datos"
-                    locked!!.isEmpty() -> "Bandas actuales: AUTO (todas)"
-                    else -> "Bandas actuales: " + locked!!.joinToString(" + ") { "B$it" }
+                    locked == null -> lockLine("Bandas actuales: ", "sin datos", emphasizeValue = false)
+                    locked!!.isEmpty() -> lockLine("Bandas actuales: ", "AUTO (todas)")
+                    else -> lockLine("Bandas actuales: ", locked!!.joinToString(" + ") { "B$it" })
                 }
                 if (announce) {
                     status = "Configuración actualizada."
@@ -488,6 +511,12 @@ fun BandLockPanel(
     showStatus: Boolean = true,
     rowsOnly: Boolean = false,
     compact: Boolean = false,
+    /**
+     * Ocupado ajeno al panel (p. ej. el cambio de antena de Red,
+     * R-M5): durante esa operación las 4 Acciones también quedan
+     * deshabilitadas, como los 8 botones de la vista viva.
+     */
+    externalBusy: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -503,10 +532,12 @@ fun BandLockPanel(
         verticalArrangement = Arrangement.spacedBy(SpaceXS)
     ) {
         CrystalCard(
-            contentPadding = if (compact) {
-                PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-            } else {
-                null
+            contentPadding = when {
+                // Pantalla Bandas (B-M3): `#fix-band-list` lleva
+                // 12 px arriba/abajo y 16 px a los lados (HTML :1688).
+                rowsOnly -> PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                compact -> PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                else -> null
             }
         ) {
             Column(
@@ -576,21 +607,23 @@ fun BandLockPanel(
                     if (compact) {
                         // Acciones integrada en la misma tarjeta (tanda 2,
                         // vista §12): tras la línea Estado, separada por
-                        // una línea fina; 12 px entre la línea y la
-                        // cabecera (4 px aquí + 8 px del hueco exterior).
+                        // una línea fina. Estado→Acciones son 24 dp en
+                        // total (vista: margin 12 + padding 12, HTML
+                        // :664): 8 del hueco exterior + 3 aquí + divisor
+                        // 1 + 12 bajo el divisor.
                         Column {
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(3.dp))
                             HorizontalDivider(
                                 color = Color.White.copy(alpha = 0.07f),
                                 thickness = DividerHeight
                             )
                             Spacer(Modifier.height(12.dp))
-                            ActionsContent(state, viewModel, scope, onConfig)
+                            ActionsContent(state, viewModel, scope, onConfig, externalBusy)
                         }
                     } else {
                         // Tarjeta interior «Acciones» (radio 16 dp, relleno 12 dp).
                         CrystalCard(compact = true) {
-                            ActionsContent(state, viewModel, scope, onConfig)
+                            ActionsContent(state, viewModel, scope, onConfig, externalBusy)
                         }
                     }
                 }
@@ -623,16 +656,22 @@ private fun ActionsContent(
     state: BandLockUiState,
     viewModel: RouterViewModel,
     scope: CoroutineScope,
-    onConfig: ((RouterConfig) -> Unit)?
+    onConfig: ((RouterConfig) -> Unit)?,
+    externalBusy: Boolean = false
 ) {
+    // Las 4 Acciones se deshabilitan con el ocupado del panel y con
+    // el ocupado externo (p. ej. el cambio de antena, R-M5).
+    val actionsBusy = state.busy || externalBusy
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(SpaceXS)
     ) {
         // Cabecera de «Acciones»: baldosa 28 dp + título en
         // esmeralda, centrados como grupo (vista, build c3e6d443).
+        // Bajo la cabecera van 10 dp (vista, HTML :665): 8 del
+        // hueco de la columna + 2 de relleno inferior.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -665,7 +704,7 @@ private fun ActionsContent(
                 text = "Aplicar Band Lock",
                 onClick = { state.requestApply(viewModel, scope) },
                 style = ButtonStyle.Primary,
-                enabled = !state.busy,
+                enabled = !actionsBusy,
                 icon = AppIcons.Lock,
                 fontSize = FontChip,
                 iconSize = 16.dp,
@@ -674,7 +713,7 @@ private fun ActionsContent(
             CrystalButton(
                 text = "Todas (AUTO)",
                 onClick = { state.requestAuto(viewModel, scope) },
-                enabled = !state.busy,
+                enabled = !actionsBusy,
                 icon = AppIcons.Network,
                 fontSize = FontChip,
                 iconSize = 16.dp,
@@ -685,7 +724,7 @@ private fun ActionsContent(
             CrystalButton(
                 text = "Restaurar",
                 onClick = { state.requestRestore(viewModel, scope) },
-                enabled = !state.busy,
+                enabled = !actionsBusy,
                 icon = AppIcons.Restore,
                 fontSize = FontChip,
                 iconSize = 16.dp,
@@ -694,7 +733,7 @@ private fun ActionsContent(
             CrystalButton(
                 text = "Actualizar",
                 onClick = { state.refreshConfig(viewModel, scope, onConfig) },
-                enabled = !state.busy,
+                enabled = !actionsBusy,
                 icon = AppIcons.Refresh,
                 fontSize = FontChip,
                 iconSize = 16.dp,

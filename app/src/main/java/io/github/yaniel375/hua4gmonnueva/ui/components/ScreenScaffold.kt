@@ -19,7 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
-import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowTopOffset
@@ -62,7 +62,7 @@ fun FieldLabel(
         color = SecondaryText,
         fontFamily = Inter,
         fontWeight = FontWeight.Medium,
-        fontSize = FontChip,
+        fontSize = FontLabel,
         letterSpacing = LabelTracking
     )
 }
@@ -85,10 +85,33 @@ fun StatusText(
 
 /**
  * Estructura común de las 8 pantallas: fondo negro, halo con
- * desenfoque real arriba, contenido con scroll vertical y
- * centrado cuando el contenido es corto (ui/common.py).
- * La pastilla DEMO va tras la cabecera, salvo en las pantallas que
- * no la llevan en la vista (Información: `showDemoPill = false`).
+ * desenfoque real arriba, cabecera fija arriba y contenido con
+ * scroll vertical debajo.
+ *
+ * La cabecera queda FUERA del área con scroll: en las pantallas
+ * largas ya no se desplaza al hacer scroll (contrapartida
+ * documentada: es la única forma limpia en Compose de centrar
+ * solo el bloque de contenido sin centrar también la cabecera;
+ * la vista pide «la cabecera queda arriba»).
+ *
+ * Solo las pantallas con `centerContent = true` (Inicio, Celda,
+ * Menú y Conexión, que en la vista son flex-column con
+ * `.v-spacer`) centran su bloque principal en vertical entre la
+ * cabecera y el final; el resto (Señal, Información, Red, Bandas
+ * y SMS) va arriba del todo. Por defecto `false`.
+ *
+ * `footer` (solo lo usa Menú) se renderiza en la Column exterior,
+ * DEBAJO del área con scroll, con padding inferior
+ * `ScreenBottomPadding` para despejar la barra flotante igual que
+ * el contenido: es el `.app-footer` de la vista (`margin-top:
+ * auto`), anclado abajo en vez de quedar justo debajo de la
+ * última tarjeta (M-M13). Es nullable para que las pantallas que
+ * no lo usan no pierdan 136 dp de área con scroll.
+ *
+ * La pastilla DEMO va DENTRO del área con scroll, como primer
+ * elemento antes del contenido, así que sigue desplazándose con
+ * el contenido, como antes (salvo en las pantallas que no la
+ * llevan en la vista: Información, `showDemoPill = false`).
  */
 @Composable
 fun ScreenScaffold(
@@ -96,8 +119,10 @@ fun ScreenScaffold(
     showDemoPill: Boolean = true,
     glowColor: Color? = null,
     glowAlpha: Float = 0f,
+    centerContent: Boolean = false,
     modifier: Modifier = Modifier,
     header: @Composable ColumnScope.() -> Unit = {},
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Box(
@@ -118,20 +143,34 @@ fun ScreenScaffold(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(
                     start = SpaceScreenMargin,
                     end = SpaceScreenMargin,
-                    top = SpaceL,
-                    bottom = ScreenBottomPadding
+                    top = SpaceL
                 ),
-            verticalArrangement = Arrangement.spacedBy(SpaceCardGap, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(SpaceCardGap)
         ) {
             header()
-            if (isDemo && showDemoPill) {
-                DemoPill(visible = true, modifier = Modifier.staggeredEnter(0))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = ScreenBottomPadding),
+                verticalArrangement = Arrangement.spacedBy(
+                    SpaceCardGap,
+                    if (centerContent) Alignment.CenterVertically else Alignment.Top
+                )
+            ) {
+                if (isDemo && showDemoPill) {
+                    DemoPill(visible = true, modifier = Modifier.staggeredEnter(0))
+                }
+                content()
             }
-            content()
+            if (footer != null) {
+                Column(modifier = Modifier.padding(bottom = ScreenBottomPadding)) {
+                    footer()
+                }
+            }
         }
     }
 }

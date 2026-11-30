@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -22,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
@@ -29,7 +31,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PressMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SwitchMs
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SwitchOff
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleKnobInset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleKnobSize
@@ -58,7 +59,15 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
  * banda 42 × 24 dp, pulgar 18 dp, inset 2 dp, recorrido 18 dp
  * (`small = true`); variante diminuta para Red compacta (tanda 2)
  * 38 × 22 dp, pulgar 16 dp, inset 2 dp, recorrido 16 dp
- * (`tiny = true`).
+ * (`tiny = true`). El offset ON es `inset + recorrido` (23/20/18 dp),
+ * no `ancho − pomo − inset` (que daba 2 dp de más en las 3 variantes).
+ *
+ * Pistas de la vista: ON esmeralda 45 % + borde esmeralda 55 %,
+ * OFF blanco 14 % + borde blanco 18 % (1 dp, PillShape); el color
+ * de pista y el de borde animan con la misma curva (CssEase, .28 s).
+ * Limitación: la sombra interior (inset) de la pista OFF de la vista
+ * (`inset 0 1px 0 rgba(255,255,255,.10)`) no se puede hacer en
+ * Compose y no se implementa.
  */
 @Composable
 fun ToggleSwitch(
@@ -89,15 +98,26 @@ fun ToggleSwitch(
         small -> ToggleSmallKnobInset
         else -> ToggleKnobInset
     }
+    // Recorrido del pulgar (vista: translateX 20/18/16 px).
+    val travel = when {
+        tiny -> 16.dp
+        small -> 18.dp
+        else -> 20.dp
+    }
     val knobOffset: Dp by animateDpAsState(
-        targetValue = if (active) width - knobSize - knobInset else knobInset,
+        targetValue = if (active) knobInset + travel else knobInset,
         animationSpec = motionSpec(SwitchMs, EaseToken, reduced),
         label = "knob"
     )
     val trackColor: Color by animateColorAsState(
-        targetValue = if (active) Emerald else SwitchOff,
+        targetValue = if (active) Emerald.copy(alpha = 0.45f) else White.copy(alpha = 0.14f),
         animationSpec = motionSpec(UiMs, CssEase, reduced),
         label = "track"
+    )
+    val trackBorderColor: Color by animateColorAsState(
+        targetValue = if (active) Emerald.copy(alpha = 0.55f) else White.copy(alpha = 0.18f),
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "trackBorder"
     )
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -111,6 +131,7 @@ fun ToggleSwitch(
             .size(width, height)
             .clip(PillShape)
             .background(trackColor, PillShape)
+            .border(BorderWidth, trackBorderColor, PillShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null

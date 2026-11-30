@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.AmberBorderAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.AmberGlassAlpha
@@ -32,11 +33,9 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DemoDotSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DemoPulseMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DemoPillHeight
-import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 
 /**
  * Pastilla «DEMO · datos simulados» (Fase 2 de la auditoría).
@@ -79,7 +78,7 @@ fun DemoPill(
         Row(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SpaceXS)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 // Brillo ámbar fijo detrás del punto.
@@ -103,8 +102,9 @@ fun DemoPill(
                 text = "DEMO · datos simulados",
                 color = Amber,
                 fontFamily = Inter,
-                fontWeight = FontWeight.Bold,
-                fontSize = FontBody
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.5.sp,
+                letterSpacing = 0.27.sp
             )
         }
     }

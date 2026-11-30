@@ -12,21 +12,29 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityFair
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityGood
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 import java.util.Locale
 import kotlin.math.min
+import kotlin.math.roundToLong
 
 /**
  * Formato de números y texto de la app, igual que en Python.
  *
- * Decimales con coma («-79», «-7,0», «—»): las capturas DEMO
- * mostraron «-79» en vez de «-79,0» y «-7,0» en vez de «-7.0»
- * (Fase 2 de la auditoría, H-02).
+ * Decimales con coma («−79», «−7,0», «—»): las capturas DEMO
+ * mostraron «−79» en vez de «−79,0» y «−7,0» en vez de «−7.0»
+ * (Fase 2 de la auditoría, H-02). Los negativos llevan el signo
+ * menos U+2212 («−») de la vista, no el guion U+002D.
  */
 
 /** Un número con decimales, o «—» sin dato. */
 fun fmtNum(value: Double?, decimals: Int = 0): String {
     if (value == null || !value.isFinite()) return "—"
-    return String.format(Locale.US, "%.${decimals}f", value).replace(".", ",")
+    val s = String.format(Locale.US, "%.${decimals}f", value).replace(".", ",")
+    // Signo menos U+2212 de la vista (H-M9), no guion U+002D.
+    return if (s.startsWith("-")) "−" + s.substring(1) else s
 }
 
 /** Como f"{v:g}" de Python: sin ceros a la derecha, con coma decimal. */
@@ -49,29 +57,51 @@ fun fmtRate(bytesPerSec: Int?): String {
     return String.format(Locale.US, "%.1f %s", value, unit).replace(".", ",")
 }
 
-/** Volumen en bytes → «512 B», «1,5 KB», «12,3 MB» (core/format.py). */
+/** Volumen en bytes → «512 B», «1,5 KB», «717 MB», «9,5 GB».
+ * Redondeo igual que `fmtData` de la vista (HTML ~:2698-2701):
+ * los GB con 1 decimal y los MB a enteros (`Math.round`); los KB
+ * no existen en `fmtData` (todo lo menor de 1 GB es MB) y aquí
+ * conservan 1 decimal, y los B van a enteros. */
 fun fmtBytes(value: Long?): String {
     if (value == null || value < 0) return "—"
     val b = value.toDouble()
-    val (v, unit) = when {
-        b < 1_024.0 -> b to "B"
-        b < 1_024.0 * 1_024.0 -> (b / 1_024.0) to "KB"
-        b < 1_024.0 * 1_024.0 * 1_024.0 -> (b / 1_048_576.0) to "MB"
-        else -> (b / 1_073_741_824.0) to "GB"
+    return when {
+        b < 1_024.0 -> "${b.toLong()} B"
+        b < 1_024.0 * 1_024.0 ->
+            String.format(Locale.US, "%.1f KB", b / 1_024.0).replace(".", ",")
+        b < 1_024.0 * 1_024.0 * 1_024.0 ->
+            "${(b / 1_048_576.0).roundToLong()} MB"
+        else ->
+            String.format(Locale.US, "%.1f GB", b / 1_073_741_824.0).replace(".", ",")
     }
-    return String.format(Locale.US, "%.1f %s", v, unit).replace(".", ",")
 }
 
-/** Fecha de SMS del módem («2026-11-30 15:04:20») → «30/11/2026 15:04». */
+/** Fecha de SMS del módem («2026-11-30 15:04:20») con fecha
+ * relativa como la vista: «Hoy · 09:41», «Ayer · 18:03» o
+ * «25 nov · 12:20». Si el formato no se puede parsear, devuelve
+ * el valor tal cual (comportamiento anterior). */
 fun fmtSmsDate(value: String?): String {
     if (value.isNullOrBlank()) return "—"
-    val parts = value.trim().split(" ")
-    if (parts.size < 2) return value
-    val date = parts[0].split("-")
-    if (date.size != 3) return value
-    val time = parts[1].split(":")
-    if (time.size < 2) return value
-    return "${date[2]}/${date[1]}/${date[0]} ${time[0]}:${time[1]}"
+    val parsed = try {
+        LocalDateTime.parse(
+            value.trim(),
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
+        )
+    } catch (_: DateTimeParseException) {
+        return value
+    }
+    val today = LocalDate.now()
+    val date = parsed.toLocalDate()
+    val time = "%02d:%02d".format(parsed.hour, parsed.minute)
+    val months = arrayOf(
+        "ene", "feb", "mar", "abr", "may", "jun",
+        "jul", "ago", "sep", "oct", "nov", "dic"
+    )
+    return when (date) {
+        today -> "Hoy · $time"
+        today.minusDays(1) -> "Ayer · $time"
+        else -> "${date.dayOfMonth} ${months[date.monthValue - 1]} · $time"
+    }
 }
 
 /** Segundos → «3 s», «1 min 30 s» (core/format.py). */

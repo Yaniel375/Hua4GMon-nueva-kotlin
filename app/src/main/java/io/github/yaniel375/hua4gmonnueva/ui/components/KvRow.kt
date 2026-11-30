@@ -3,10 +3,8 @@ package io.github.yaniel375.hua4gmonnueva.ui.components
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -16,7 +14,6 @@ import androidx.compose.ui.unit.TextUnit
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
-import io.github.yaniel375.hua4gmonnueva.ui.theme.KvLabelWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.KvRowHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
@@ -25,6 +22,10 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * Fila «etiqueta: valor» de Información y de la tarjeta de estación.
  * Con `mono = true` el valor va en JetBrains Mono (valores técnicos:
  * PLMN, eNb:CID, CI, TAC, PCI, EARFCN, IMSI, Número).
+ *
+ * Como las filas `.kv` de la vista: sin ancho fijo de etiqueta (toma
+ * su ancho natural), alineación por línea base y valor no-mono en
+ * peso 600 (SemiBold) y mono en 400 (Normal).
  *
  * La variante compacta de Información (tanda 2, vista §11) pasa
  * `keySize = 13.sp`, `valueSize = 13.5.sp` (mono 12.5.sp) y
@@ -43,22 +44,21 @@ fun KvRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (height != null) Modifier.height(height) else Modifier),
-        verticalAlignment = Alignment.CenterVertically
+            .then(if (height != null) Modifier.height(height) else Modifier)
     ) {
         Text(
             text = label,
-            modifier = Modifier.width(KvLabelWidth),
+            modifier = Modifier.alignByBaseline(),
             color = SecondaryText,
             fontFamily = Inter,
             fontSize = keySize
         )
         Text(
             text = value,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).alignByBaseline(),
             color = White,
             fontFamily = if (mono) JetBrainsMono else Inter,
-            fontWeight = FontWeight.Bold,
+            fontWeight = if (mono) FontWeight.Normal else FontWeight.SemiBold,
             fontSize = valueSize,
             textAlign = TextAlign.End,
             maxLines = 1,

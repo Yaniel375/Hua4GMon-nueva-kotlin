@@ -65,6 +65,10 @@ class RouterRepository(
     private val _deviceInfo = MutableStateFlow<Map<String, Any?>?>(null)
     val deviceInfo: StateFlow<Map<String, Any?>?> = _deviceInfo.asStateFlow()
 
+    /** No leídos SMS compartidos (S-M11): SmsScreen publica, Inicio observa. */
+    private val _smsUnread = MutableStateFlow<Int?>(null)
+    val smsUnread: StateFlow<Int?> = _smsUnread.asStateFlow()
+
     /** Historial, tendencias y mejores celdas (core/state.py). */
     val signalState = SignalState()
 
@@ -109,12 +113,18 @@ class RouterRepository(
         demoAngleHint = newDemoAngleHint
         _snapshot.value = null
         _deviceInfo.value = null
+        _smsUnread.value = null
         _status.value = ConnectionStatus.Idle
     }
 
     /** Marca un error fatal sin conectar (p. ej. no se pudo construir la sesión). */
     fun setFatal(error: Throwable) {
         _status.value = ConnectionStatus.Fatal(error)
+    }
+
+    /** Publica el contador de SMS no leídos para Inicio (S-M11). */
+    fun setSmsUnread(count: Int?) {
+        _smsUnread.value = count
     }
 
     fun pausePolling() {
@@ -314,6 +324,8 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
     val snapshot: StateFlow<Snapshot?> = repository.snapshot
     val status: StateFlow<ConnectionStatus> = repository.status
     val deviceInfo: StateFlow<Map<String, Any?>?> = repository.deviceInfo
+    /** No leídos SMS compartidos (S-M11): SmsScreen publica, Inicio observa. */
+    val smsUnread: StateFlow<Int?> = repository.smsUnread
     val signalState: SignalState = repository.signalState
     val survey: Survey = repository.survey
     val supportedBands: List<Int> get() = repository.supportedBands
@@ -328,6 +340,9 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     /** Marca un error fatal sin conectar. */
     fun setFatal(error: Throwable) = repository.setFatal(error)
+
+    /** Publica el contador de SMS no leídos para Inicio (S-M11). */
+    fun setSmsUnread(count: Int?) = repository.setSmsUnread(count)
 
     override fun onCleared() {
         repository.stop()

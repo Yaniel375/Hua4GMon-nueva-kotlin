@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.DeviceInfo
@@ -163,10 +166,19 @@ fun InfoScreen(
             }
         }
     ) {
-        // Estación.
-        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
+        // Estación (compacta, tanda 2, vista §11).
+        CrystalCard(
+            modifier = Modifier.fillMaxWidth().staggeredEnter(0),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
-                CardHeader(icon = AppIcons.CellTower, title = "Estación")
+                CardHeader(
+                    icon = AppIcons.CellTower,
+                    title = "Estación",
+                    tileSize = 32.dp,
+                    iconSize = 16.dp,
+                    titleSize = 14.sp
+                )
                 InfoRows(
                     listOf(
                         Triple("Operador", fmtVal(snap?.operator), false),
@@ -180,10 +192,19 @@ fun InfoScreen(
                 )
             }
         }
-        // SIM y dispositivo.
-        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(1)) {
+        // SIM y dispositivo (compacta, tanda 2, vista §11).
+        CrystalCard(
+            modifier = Modifier.fillMaxWidth().staggeredEnter(1),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
-                CardHeader(icon = AppIcons.SimCard, title = "SIM y dispositivo")
+                CardHeader(
+                    icon = AppIcons.SimCard,
+                    title = "SIM y dispositivo",
+                    tileSize = 32.dp,
+                    iconSize = 16.dp,
+                    titleSize = 14.sp
+                )
                 InfoRows(
                     listOf(
                         Triple("IMSI", fmtVal(device?.imsi), true),
@@ -201,12 +222,17 @@ fun InfoScreen(
 
 /**
  * Cabecera interior de tarjeta (vista v32): baldosa de icono de
- * 36 dp + título de 15 sp en negrita. Igual que en Señal.
+ * 36 dp + título de 15 sp en negrita. Igual que en Señal. La
+ * variante compacta de Información (tanda 2, vista §11) usa
+ * baldosa de 32 dp y título de 14 sp.
  */
 @Composable
 private fun CardHeader(
     icon: ImageVector,
-    title: String
+    title: String,
+    tileSize: Dp = IconTileSize,
+    iconSize: Dp = IconTileIconSize,
+    titleSize: TextUnit = FontSectionTitle
 ) {
     // Vista viva (build c3e6d443): toda la cabecera (baldosa + título)
     // queda centrada como grupo.
@@ -217,7 +243,7 @@ private fun CardHeader(
     ) {
         Box(
             modifier = Modifier
-                .size(IconTileSize)
+                .size(tileSize)
                 .clip(RoundedCornerShape(11.dp))
                 .glassSurface(RoundedCornerShape(11.dp))
                 .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
@@ -226,7 +252,7 @@ private fun CardHeader(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(IconTileIconSize),
+                modifier = Modifier.size(iconSize),
                 tint = Emerald
             )
         }
@@ -235,13 +261,15 @@ private fun CardHeader(
             color = White,
             fontFamily = Inter,
             fontWeight = FontWeight.Bold,
-            fontSize = FontSectionTitle,
+            fontSize = titleSize,
             modifier = Modifier.padding(start = SpaceXS)
         )
     }
 }
 
-/** Filas clave-valor con divisor blanco al 7 % entre filas (vista v32). */
+/** Filas clave-valor con divisor blanco al 7 % entre filas (vista v32).
+ * Compactas (tanda 2, vista §11): claves 13 px, valores 13,5 px
+ * (mono 12,5 px) y 6 px de relleno vertical por fila. */
 @Composable
 private fun InfoRows(rows: List<Triple<String, String, Boolean>>) {
     Column {
@@ -258,7 +286,10 @@ private fun InfoRows(rows: List<Triple<String, String, Boolean>>) {
                 label = label,
                 value = value,
                 mono = mono,
-                modifier = Modifier.padding(vertical = 10.dp)
+                keySize = 13.sp,
+                valueSize = if (mono) 12.5.sp else 13.5.sp,
+                height = null,
+                modifier = Modifier.padding(vertical = 6.dp)
             )
         }
     }

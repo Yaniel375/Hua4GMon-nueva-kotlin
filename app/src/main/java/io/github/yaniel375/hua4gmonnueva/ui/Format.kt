@@ -114,6 +114,54 @@ fun qualityColor(value: String): Color {
     }
 }
 
+/** (palabra, color) de calidad de una métrica, con los umbrales de la vista.
+ * Antes era privada de Señal; la usa también el control de cobertura
+ * del hero de Inicio (tanda 2), que tiñe las barras con el color de
+ * la calidad del RSRP vivo. */
+fun metricQuality(param: String, value: Double?): Pair<String, Color> {
+    if (value == null || !value.isFinite()) return "Sin datos" to SecondaryText
+    return when (param) {
+        "sinr" -> when {
+            value >= 20 -> "Excelente" to QualityExcellent
+            value >= 13 -> "Buena" to QualityGood
+            value >= 0 -> "Regular" to QualityFair
+            else -> "Mala" to QualityBad
+        }
+        "rsrp" -> when {
+            value >= -80 -> "Excelente" to QualityExcellent
+            value >= -90 -> "Buena" to QualityGood
+            value >= -100 -> "Regular" to QualityFair
+            else -> "Mala" to QualityBad
+        }
+        "rsrq" -> when {
+            value >= -10 -> "Excelente" to QualityExcellent
+            value >= -15 -> "Buena" to QualityGood
+            value >= -20 -> "Regular" to QualityFair
+            else -> "Mala" to QualityBad
+        }
+        "rssi" -> when {
+            value >= -65 -> "Fuerte" to QualityExcellent
+            value >= -75 -> "Buena" to QualityGood
+            value >= -85 -> "Regular" to QualityFair
+            else -> "Débil" to QualityBad
+        }
+        else -> "Sin datos" to SecondaryText
+    }
+}
+
+/** Barras de cobertura del hero (vista §9, mismos umbrales que el
+ * RSRP de Señal): 4 Excelente, 3 Buena, 2 Regular, 1 Mala. Sin dato,
+ * 0 barras. */
+fun coverageBars(rsrp: Double?): Int {
+    if (rsrp == null || !rsrp.isFinite()) return 0
+    return when {
+        rsrp >= -80 -> 4
+        rsrp >= -90 -> 3
+        rsrp >= -100 -> 2
+        else -> 1
+    }
+}
+
 /** Texto y color del estado de conexión (hero de Inicio, Conexión). */
 fun connectionStatusText(status: ConnectionStatus): Pair<String, Color> = when (status) {
     ConnectionStatus.Idle -> "Sin conexión" to SecondaryText

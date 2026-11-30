@@ -6,7 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,7 +29,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.BandFreqMap
 import io.github.yaniel375.hua4gmonnueva.data.BandLockPlan
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
@@ -39,14 +44,17 @@ import io.github.yaniel375.hua4gmonnueva.data.lockableBands
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BandRowHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BandRowHeightCompact
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBandName
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBandNameCompact
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
@@ -366,13 +374,21 @@ class BandLockUiState {
 }
 
 /** Fila de banda estilo Apple: nombre, EARFCN y ancho, con interruptor. */
+/**
+ * Fila de banda (vista viva): solo «B1 | 2100», sin EARFCN ni ancho.
+ * La variante compacta de Red (tanda 2, vista §12) usa filas de
+ * 34 px, nombre a 13 px, relleno lateral de 10 px e interruptor
+ * diminuto de 38×22 px; Bandas conserva sus medidas (40 px, 14 px,
+ * 42×24 px) y NO pasa `compact`.
+ */
 @Composable
 private fun BandRow(
     band: Int,
     selected: Boolean,
     enabled: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val info = BandInfoTable[band]
     // Vista viva (build c3e6d443): la fila lleva SOLO «B1 | 2100»,
@@ -400,7 +416,7 @@ private fun BandRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(BandRowHeight)
+            .height(if (compact) BandRowHeightCompact else BandRowHeight)
             .background(selectedBg, RoundedCornerShape(RowHighlightRadius))
             .border(
                 BorderWidth,
@@ -414,7 +430,7 @@ private fun BandRow(
                 shape = RoundedCornerShape(RowHighlightRadius),
                 onClick = onToggle
             )
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = if (compact) 10.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -422,10 +438,14 @@ private fun BandRow(
             color = White,
             fontFamily = Inter,
             fontWeight = FontWeight.SemiBold,
-            fontSize = FontBandName,
+            fontSize = if (compact) FontBandNameCompact else FontBandName,
             modifier = Modifier.weight(1f)
         )
-        SmallToggleSwitch(active = selected, onToggle = onToggle)
+        if (compact) {
+            TinyToggleSwitch(active = selected, onToggle = onToggle)
+        } else {
+            SmallToggleSwitch(active = selected, onToggle = onToggle)
+        }
     }
 }
 
@@ -434,6 +454,14 @@ private fun BandRow(
  * tarjeta, «Bandas actuales» + instrucción, filas de 40 dp con
  * solo «B1 | 2100» (sin EARFCN ni ancho) e interruptor pequeño
  * (42×24 dp), línea «Estado:» y tarjeta interior «Acciones» 2×2. Lo usan Red y Bandas con el mismo BandLockUiState.
+ *
+ * La variante compacta de Red (tanda 2, vista §12, `compact = true`):
+ * tarjeta con relleno 12×14 px, cabecera con baldosa de 32 px y
+ * título de 14 px, textos de apoyo a 13 px, filas de 34 px con
+ * nombre a 13 px e interruptor diminuto de 38×22 px, y «Acciones»
+ * integrada en la misma tarjeta tras la línea «Estado» (separada por
+ * una línea fina), sin tarjeta interior. Bandas NO pasa `compact` y
+ * conserva sus medidas.
  *
  * El estado de la última operación lo muestra la pantalla en su línea
  * de estado (bajo la cabecera en Red, que pasa `showStatus = false`);
@@ -452,6 +480,7 @@ fun BandLockPanel(
     onConfig: ((RouterConfig) -> Unit)? = null,
     showStatus: Boolean = true,
     rowsOnly: Boolean = false,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -466,25 +495,37 @@ fun BandLockPanel(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(SpaceXS)
     ) {
-        CrystalCard {
+        CrystalCard(
+            contentPadding = if (compact) {
+                PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            } else {
+                null
+            }
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(SpaceXS)
             ) {
                 if (!rowsOnly) {
-                    CardHeader(icon = AppIcons.Tune, title = "Bloqueo de bandas")
+                    CardHeader(
+                        icon = AppIcons.Tune,
+                        title = "Bloqueo de bandas",
+                        tileSize = if (compact) 32.dp else IconTileSize,
+                        iconSize = if (compact) 16.dp else IconTileIconSize,
+                        titleSize = if (compact) 14.sp else FontSectionTitle
+                    )
                     Text(
                         text = state.lockStatus,
                         color = SecondaryText,
                         fontFamily = Inter,
-                        fontSize = FontBody
+                        fontSize = if (compact) FontSubtitle else FontBody
                     )
                     Text(
                         text = "Toca las bandas para elegirlas y pulsa «Aplicar Band Lock». " +
                             "Sin ninguna marcada, la red elige automáticamente.",
                         color = SecondaryText,
                         fontFamily = Inter,
-                        fontSize = FontBody
+                        fontSize = if (compact) FontSubtitle else FontBody
                     )
                 }
                 if (state.bands.isEmpty()) {
@@ -506,7 +547,8 @@ fun BandLockPanel(
                             band = band,
                             selected = band in state.selected,
                             enabled = !state.busy,
-                            onToggle = { state.toggle(band) }
+                            onToggle = { state.toggle(band) },
+                            compact = compact
                         )
                     }
                 }
@@ -515,88 +557,28 @@ fun BandLockPanel(
                         text = state.counterText,
                         color = SecondaryText,
                         fontFamily = Inter,
-                        fontSize = FontBody
+                        fontSize = if (compact) FontSubtitle else FontBody
                     )
-                    // Tarjeta interior «Acciones» (radio 16 dp, relleno 12 dp).
-                    CrystalCard(compact = true) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(SpaceXS)
-                    ) {
-                        // Cabecera de «Acciones»: baldosa 28 dp + título en
-                        // esmeralda, centrados como grupo (vista, build c3e6d443).
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .glassSurface(RoundedCornerShape(8.dp))
-                                    .border(BorderWidth, GlassBorder, RoundedCornerShape(8.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Bolt,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp),
-                                    tint = Emerald
-                                )
-                            }
-                            Text(
-                                text = "Acciones",
-                                color = Emerald,
-                                fontFamily = Inter,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = FontSectionTitle,
-                                modifier = Modifier.padding(start = SpaceXS)
+                    if (compact) {
+                        // Acciones integrada en la misma tarjeta (tanda 2,
+                        // vista §12): tras la línea Estado, separada por
+                        // una línea fina; 12 px entre la línea y la
+                        // cabecera (4 px aquí + 8 px del hueco exterior).
+                        Column {
+                            Spacer(Modifier.height(4.dp))
+                            HorizontalDivider(
+                                color = Color.White.copy(alpha = 0.07f),
+                                thickness = DividerHeight
                             )
+                            Spacer(Modifier.height(12.dp))
+                            ActionsContent(state, viewModel, scope, onConfig)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                            CrystalButton(
-                                text = "Aplicar Band Lock",
-                                onClick = { state.requestApply(viewModel, scope) },
-                                style = ButtonStyle.Primary,
-                                enabled = !state.busy,
-                                icon = AppIcons.Lock,
-                                fontSize = FontChip,
-                                iconSize = 16.dp,
-                                modifier = Modifier.weight(1f)
-                            )
-                            CrystalButton(
-                                text = "Todas (AUTO)",
-                                onClick = { state.requestAuto(viewModel, scope) },
-                                enabled = !state.busy,
-                                icon = AppIcons.Network,
-                                fontSize = FontChip,
-                                iconSize = 16.dp,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                            CrystalButton(
-                                text = "Restaurar",
-                                onClick = { state.requestRestore(viewModel, scope) },
-                                enabled = !state.busy,
-                                icon = AppIcons.Restore,
-                                fontSize = FontChip,
-                                iconSize = 16.dp,
-                                modifier = Modifier.weight(1f)
-                            )
-                            CrystalButton(
-                                text = "Actualizar",
-                                onClick = { state.refreshConfig(viewModel, scope, onConfig) },
-                                enabled = !state.busy,
-                                icon = AppIcons.Refresh,
-                                fontSize = FontChip,
-                                iconSize = 16.dp,
-                                modifier = Modifier.weight(1f)
-                            )
+                    } else {
+                        // Tarjeta interior «Acciones» (radio 16 dp, relleno 12 dp).
+                        CrystalCard(compact = true) {
+                            ActionsContent(state, viewModel, scope, onConfig)
                         }
                     }
-                }
                 }
             }
         }
@@ -619,11 +601,107 @@ fun BandLockPanel(
     }
 }
 
-/** Cabecera interior de tarjeta: baldosa 36 dp + título 15 px negrita. */
+/** Cabecera «Acciones» + cuadrícula 2×2 (vista §12): la misma en
+ * la tarjeta interior de siempre y en la variante compacta de Red,
+ * donde va integrada en la tarjeta tras la línea Estado. */
+@Composable
+private fun ActionsContent(
+    state: BandLockUiState,
+    viewModel: RouterViewModel,
+    scope: CoroutineScope,
+    onConfig: ((RouterConfig) -> Unit)?
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(SpaceXS)
+    ) {
+        // Cabecera de «Acciones»: baldosa 28 dp + título en
+        // esmeralda, centrados como grupo (vista, build c3e6d443).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .glassSurface(RoundedCornerShape(8.dp))
+                    .border(BorderWidth, GlassBorder, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.Bolt,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = Emerald
+                )
+            }
+            Text(
+                text = "Acciones",
+                color = Emerald,
+                fontFamily = Inter,
+                fontWeight = FontWeight.Bold,
+                fontSize = FontSectionTitle,
+                modifier = Modifier.padding(start = SpaceXS)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+            CrystalButton(
+                text = "Aplicar Band Lock",
+                onClick = { state.requestApply(viewModel, scope) },
+                style = ButtonStyle.Primary,
+                enabled = !state.busy,
+                icon = AppIcons.Lock,
+                fontSize = FontChip,
+                iconSize = 16.dp,
+                modifier = Modifier.weight(1f)
+            )
+            CrystalButton(
+                text = "Todas (AUTO)",
+                onClick = { state.requestAuto(viewModel, scope) },
+                enabled = !state.busy,
+                icon = AppIcons.Network,
+                fontSize = FontChip,
+                iconSize = 16.dp,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+            CrystalButton(
+                text = "Restaurar",
+                onClick = { state.requestRestore(viewModel, scope) },
+                enabled = !state.busy,
+                icon = AppIcons.Restore,
+                fontSize = FontChip,
+                iconSize = 16.dp,
+                modifier = Modifier.weight(1f)
+            )
+            CrystalButton(
+                text = "Actualizar",
+                onClick = { state.refreshConfig(viewModel, scope, onConfig) },
+                enabled = !state.busy,
+                icon = AppIcons.Refresh,
+                fontSize = FontChip,
+                iconSize = 16.dp,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/**
+ * Cabecera interior de tarjeta: baldosa 36 dp + título 15 px negrita.
+ * La variante compacta de Red (tanda 2, vista §12) usa baldosa de
+ * 32 dp y título de 14 px.
+ */
 @Composable
 private fun CardHeader(
     icon: ImageVector,
-    title: String
+    title: String,
+    tileSize: Dp = IconTileSize,
+    iconSize: Dp = IconTileIconSize,
+    titleSize: TextUnit = FontSectionTitle
 ) {
     // Vista viva (build c3e6d443): toda la cabecera (baldosa + título)
     // queda centrada como grupo.
@@ -634,7 +712,7 @@ private fun CardHeader(
     ) {
         Box(
             modifier = Modifier
-                .size(IconTileSize)
+                .size(tileSize)
                 .clip(RoundedCornerShape(11.dp))
                 .glassSurface(RoundedCornerShape(11.dp))
                 .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
@@ -643,7 +721,7 @@ private fun CardHeader(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(IconTileIconSize),
+                modifier = Modifier.size(iconSize),
                 tint = Emerald
             )
         }
@@ -652,7 +730,7 @@ private fun CardHeader(
             color = White,
             fontFamily = Inter,
             fontWeight = FontWeight.Bold,
-            fontSize = FontSectionTitle,
+            fontSize = titleSize,
             modifier = Modifier.padding(start = SpaceXS)
         )
     }

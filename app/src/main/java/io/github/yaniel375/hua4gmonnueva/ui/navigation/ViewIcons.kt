@@ -703,4 +703,49 @@ object ViewIcons {
             }
         }.build()
     }
+
+    /** Lista de selección de la bandeja SMS (botón «Seleccionar mensajes», trazo 2). */
+    val Checklist: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Checklist", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3f, 7f)
+                lineTo(5f, 9f)
+                lineTo(9f, 5f)
+                moveTo(3f, 17f)
+                lineTo(5f, 19f)
+                lineTo(9f, 15f)
+                moveTo(13f, 6f)
+                horizontalLineTo(21f)
+                moveTo(13f, 12f)
+                horizontalLineTo(21f)
+                moveTo(13f, 18f)
+                horizontalLineTo(21f)
+            }
+        }.build()
+    }
+
+    /** Flecha de respuesta de la hoja del mensaje SMS (trazo 1,8). */
+    val Reply: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Reply", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9f, 17f)
+                lineTo(4f, 12f)
+                lineTo(9f, 7f)
+                moveTo(4f, 12f)
+                horizontalLineTo(13.5f)
+                arcTo(6.5f, 6.5f, 0f, false, true, 20f, 18.5f)
+                verticalLineTo(20f)
+            }
+        }.build()
+    }
 }

@@ -1,6 +1,8 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -13,13 +15,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,8 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -41,12 +51,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.ConnectedDevice
 import io.github.yaniel375.hua4gmonnueva.data.DataPlan
+import io.github.yaniel375.hua4gmonnueva.data.isMobileDataEnabled
+import io.github.yaniel375.hua4gmonnueva.data.openMobileDataSettings
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
+import io.github.yaniel375.hua4gmonnueva.ui.components.HeroTintOff
+import io.github.yaniel375.hua4gmonnueva.ui.components.HeroTintOn
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
 import io.github.yaniel375.hua4gmonnueva.ui.components.KvRow
@@ -57,10 +71,12 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
+import io.github.yaniel375.hua4gmonnueva.ui.coverageBars
 import io.github.yaniel375.hua4gmonnueva.ui.fmtBytes
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.fmtRate
 import io.github.yaniel375.hua4gmonnueva.ui.fmtSeconds
+import io.github.yaniel375.hua4gmonnueva.ui.metricQuality
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
@@ -100,6 +116,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.SpinMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.TertiaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.launch
 
 /**
@@ -167,12 +185,26 @@ fun HomeScreen(
     }
     LaunchedEffect(Unit) { loadConfig() }
 
-    val locked = config?.locked
-    val lockState = when {
-        fixedCell != null -> "Celda fijada"
-        locked.isNullOrEmpty() -> "Libre"
-        else -> "Fijado"
+    // Estado del interruptor de datos móviles del teléfono (hero,
+    // tanda 2): se lee de Settings.Global (sin permiso) al entrar,
+    // al pulsar actualizar y al volver de los ajustes; sin lectura,
+    // se muestra como activado (el caso habitual; el tinte verde es
+    // el aspecto anterior del hero).
+    val context = LocalContext.current
+    var dataState by remember { mutableStateOf(isMobileDataEnabled(context)) }
+    val activity = context as? ComponentActivity
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                dataState = isMobileDataEnabled(context)
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
+    val dataOn = dataState ?: true
+
+    val locked = config?.locked
     val lockDesc = when {
         fixedCell != null -> "PCI ${fixedCell.first} · EARFCN ${fixedCell.second}."
         locked == null -> "Sin datos del bloqueo"
@@ -222,6 +254,7 @@ fun HomeScreen(
                             onClick = {
                                 spinAngle += 360f
                                 loadConfig()
+                                dataState = isMobileDataEnabled(context)
                                 refreshTick++
                                 toastHost.show("Datos actualizados")
                             }
@@ -240,11 +273,13 @@ fun HomeScreen(
             }
         }
     ) {
-        // Hero: estado de fijación (compacto, vista viva §9, 2026-11-30):
-        // relleno 12×14 px, baldosa de candado 40 px, «Libre» 30 px,
-        // todos los textos 13,5 px, filas clave-valor con 6 px y los
-        // botones Bandas/Celda lado a lado. La banda y el eNb:CID son
-        // de la sesión viva del router (o «—» sin datos), nunca demo.
+        // Hero: fijación y cobertura de la SIM (tanda 2, vista viva §9):
+        // sin etiqueta «Estado de fijación», sin «Libre» ni baldosa de
+        // candado; el control de cobertura ocupa todo el ancho y la
+        // tarjeta es un solo bloque unificado, teñida de verde con los
+        // datos activos y de rojo con los datos desactivados. Textos
+        // centrados. La banda y el eNb:CID son de la sesión viva del
+        // router (o «—» sin datos), nunca demo.
         val heroBand = if (snap?.bandLabel != null && snap?.bandLabel != "-" &&
             snap?.freqMhz != null
         ) {
@@ -259,52 +294,28 @@ fun HomeScreen(
         }
         CrystalCard(
             modifier = Modifier.fillMaxWidth().staggeredEnter(0),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+            tint = if (dataOn) HeroTintOn else HeroTintOff
         ) {
             Column {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "ESTADO DE FIJACIÓN",
-                            color = Cyan,
-                            fontFamily = Inter,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = FontLabel,
-                            letterSpacing = LabelTracking
-                        )
-                        Text(
-                            text = lockState,
-                            color = White,
-                            fontFamily = Inter,
-                            fontWeight = FontWeight.ExtraBold,
-                            // Estado grande de la vista (compacto): 30 px.
-                            fontSize = 30.sp,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                        Text(
-                            text = lockDesc,
-                            color = SecondaryText,
-                            fontFamily = Inter,
-                            fontSize = FontHeaderSubtitle,
-                            modifier = Modifier.padding(top = 3.dp)
-                        )
+                CoverageControl(
+                    rsrp = snap?.rsrp,
+                    dataOn = dataOn,
+                    onToggleData = {
+                        openMobileDataSettings(context)
+                        toastHost.show("Cambia los datos en los ajustes del sistema")
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .glassSurface(RoundedCornerShape(13.dp))
-                            .border(BorderWidth, GlassBorder, RoundedCornerShape(13.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = ViewIcons.Lock,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = Emerald
-                        )
-                    }
-                }
+                )
+                Text(
+                    text = lockDesc,
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = FontHeaderSubtitle,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    textAlign = TextAlign.Center
+                )
                 Column(modifier = Modifier.padding(top = 8.dp)) {
                     Box(
                         modifier = Modifier
@@ -355,7 +366,8 @@ fun HomeScreen(
  * Una fila clave-valor del hero (vista viva §9): 13,5 px en clave
  * y valor, con 6 px arriba y abajo; la clave en blanco 65 % y el
  * valor en blanco 600 (o mono 400 para el eNb:CID, como en
- * Información).
+ * Información). Centradas como bloque (tanda 2): clave y valor
+ * juntos al centro, con 10 px entre ellos.
  */
 @Composable
 private fun HeroKvRow(label: String, value: String, mono: Boolean) {
@@ -363,7 +375,7 @@ private fun HeroKvRow(label: String, value: String, mono: Boolean) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -372,6 +384,7 @@ private fun HeroKvRow(label: String, value: String, mono: Boolean) {
             fontFamily = Inter,
             fontSize = 13.5.sp
         )
+        Spacer(Modifier.width(10.dp))
         Text(
             text = value,
             color = White,
@@ -379,6 +392,136 @@ private fun HeroKvRow(label: String, value: String, mono: Boolean) {
             fontWeight = if (mono) FontWeight.Normal else FontWeight.SemiBold,
             fontSize = 13.5.sp
         )
+    }
+}
+
+/**
+ * Control de cobertura del hero (tanda 2, vista viva §9): botón a
+ * todo el ancho con las 4 barras de la SIM, que se encienden según
+ * el RSRP vivo (mismos umbrales que Señal) y se tiñen con el color
+ * de su calidad, junto a la lectura «−79 dBm · Excelente» y el
+ * estado de los datos.
+ *
+ * `.cov-btn` de la vista: altura mínima 48 px, relleno 8×10 px,
+ * radio 14 px, hueco 10 px, fondo blanco 4 % y borde blanco 8 %;
+ * con los datos activos, borde esmeralda 32 % y fondo esmeralda
+ * 7 %; apagados, borde rojo 32 % y fondo rojo 7 %.
+ *
+ * Al pulsarlo NO se apagan los datos directamente: una app normal
+ * no puede hacerlo (ver `data/MobileData.kt`); se abren los ajustes
+ * de uso de datos del sistema y al volver el hero relee el estado.
+ * Apagados, las barras se apagan, la diagonal roja marca el estado
+ * y la lectura pasa a «Sin datos · —».
+ */
+@Composable
+private fun CoverageControl(
+    rsrp: Double?,
+    dataOn: Boolean,
+    onToggleData: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val quality = metricQuality("rsrp", rsrp)
+    val lit = coverageBars(rsrp)
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(
+                if (dataOn) Emerald.copy(alpha = 0.07f) else Red.copy(alpha = 0.07f),
+                shape
+            )
+            .border(
+                BorderWidth,
+                if (dataOn) Emerald.copy(alpha = 0.32f) else Red.copy(alpha = 0.32f),
+                shape
+            )
+            .pressEffect(
+                scale = 0.97f,
+                brighten = 0.12f,
+                shape = shape,
+                onClick = onToggleData
+            )
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CoverageBars(lit = lit, color = quality.second, dataOn = dataOn)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (dataOn) "${fmtNum(rsrp, 0)} dBm" else "Sin datos",
+                        color = White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp
+                    )
+                    Text(
+                        text = " · ",
+                        color = White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp
+                    )
+                    Text(
+                        text = if (dataOn) quality.first else "—",
+                        color = if (dataOn) quality.second else SecondaryText,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp
+                    )
+                }
+                Text(
+                    text = if (dataOn) "Datos móviles activados" else "Datos móviles desactivados",
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = 13.5.sp
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Las 4 barras de cobertura (SVG 24×24 de la vista): rects en
+ * x 2,4 / 8 / 13,6 / 19,2, ancho 3,4, radio 1,1, alturas 5 / 9 /
+ * 13 / 17 con base en y = 20. Las encendidas van en el color de la
+ * calidad; las apagadas, en blanco 14 % (16 % con los datos
+ * apagados). Apagados, una diagonal roja de (3, 21) a (21, 3).
+ */
+@Composable
+private fun CoverageBars(
+    lit: Int,
+    color: Color,
+    dataOn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(26.dp)) {
+        val s = size.width / 24f
+        val xs = listOf(2.4f, 8f, 13.6f, 19.2f)
+        val hs = listOf(5f, 9f, 13f, 17f)
+        xs.forEachIndexed { i, x ->
+            drawRoundRect(
+                color = if (dataOn && i < lit) color
+                else White.copy(alpha = if (dataOn) 0.14f else 0.16f),
+                topLeft = Offset(x * s, (20f - hs[i]) * s),
+                size = Size(3.4f * s, hs[i] * s),
+                cornerRadius = CornerRadius(1.1f * s, 1.1f * s)
+            )
+        }
+        if (!dataOn) {
+            drawLine(
+                color = Red,
+                start = Offset(3f * s, 21f * s),
+                end = Offset(21f * s, 3f * s),
+                strokeWidth = 2f * s,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }
 

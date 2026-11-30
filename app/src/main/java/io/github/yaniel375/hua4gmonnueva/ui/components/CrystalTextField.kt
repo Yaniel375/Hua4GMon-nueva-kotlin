@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -63,6 +64,10 @@ fun CrystalTextField(
     focusRequester: FocusRequester? = null,
     fontFamily: FontFamily = Inter,
     height: Dp = ButtonHeight,
+    // `multiLine = true` (hoja de respuesta de SMS, tanda 2): el campo
+    // crece con el texto (mínimo `height`, hasta 5 líneas) en vez de
+    // una sola línea; la vista usa un área de 3 filas para la respuesta.
+    multiLine: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -85,7 +90,9 @@ fun CrystalTextField(
             onValueChange = onValueChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(height)
+                .then(
+                    if (multiLine) Modifier.heightIn(min = height) else Modifier.height(height)
+                )
                 .then(
                     if (focusRequester != null) {
                         Modifier.focusRequester(focusRequester)
@@ -101,7 +108,8 @@ fun CrystalTextField(
                     fontSize = FontField
                 )
             },
-            singleLine = true,
+            singleLine = !multiLine,
+            maxLines = if (multiLine) 5 else 1,
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             leadingIcon = if (leadingIcon != null) {

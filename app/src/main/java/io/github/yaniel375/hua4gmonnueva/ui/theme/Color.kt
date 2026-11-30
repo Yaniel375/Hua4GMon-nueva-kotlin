@@ -75,6 +75,23 @@ val GlassShadow = Color(0x80000000) // negro .50
 val GlassEmeraldTint = Color(0x0D34F5A5) // esmeralda .05
 
 /**
+ * Tinte del hero de Inicio según los datos móviles (tanda 2, vista
+ * §9): verde esmeralda con los datos activos, rojo con los datos
+ * desactivados, con el mismo acabado cristalino. Los valores son los
+ * de `.hero-card.data-on` / `.hero-card.data-off` de la vista viva.
+ */
+val HeroGreenRadial = Color(0x2B34F5A5) // rgba(52, 245, 165, .17)
+val HeroGreenTop = Color(0xC713211B) // rgba(19, 33, 27, .78)
+val HeroGreenMid = Color(0x99090F0C) // rgba(9, 15, 12, .60)
+val HeroGreenBottom = Color(0xAD0C1511) // rgba(12, 21, 17, .68)
+val HeroGreenBorder = Color(0x6634F5A5) // rgba(52, 245, 165, .40)
+val HeroRedRadial = Color(0x2BFF6B6B) // rgba(255, 107, 107, .17)
+val HeroRedTop = Color(0xC7231515) // rgba(35, 21, 21, .78)
+val HeroRedMid = Color(0x990F0909) // rgba(15, 9, 9, .60)
+val HeroRedBottom = Color(0xAD150D0D) // rgba(21, 13, 13, .68)
+val HeroRedBorder = Color(0x66FF6B6B) // rgba(255, 107, 107, .40)
+
+/**
  * Alfas del cristal blanco anterior: sustituidos en Fase 2 por los
  * tokens GlassTop/GlassMid/GlassBottom/GlassBorder/GlassTopShine.
  * Se conservan deprecados porque CrystalCard, PillBottomBar, Pill y

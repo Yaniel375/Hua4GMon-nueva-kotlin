@@ -119,6 +119,27 @@ class SmsApi(private val session: HuaweiSession) {
     /** POST sms/delete-sms {Index} (eliminar un mensaje). */
     suspend fun deleteSms(index: Int): String =
         session.post("sms/delete-sms", mapOf("Index" to index))
+
+    /**
+     * POST sms/send-sms (responder un mensaje). Misma carga útil que
+     * huawei-lte-api 2.0.1 `send_sms`: Index -1 (nuevo), Phones con el
+     * destinatario, Content, Length (puntos de código) y Reserved
+     * (modo de texto: 1 = 7 bits, 0 = UCS2) y Date en UTC. Sin Sca:
+     * el módem usa el centro de mensajes guardado. La respuesta es
+     * «OK» o una excepción del núcleo.
+     */
+    suspend fun sendSms(phone: String, message: String): String =
+        session.post(
+            "sms/send-sms",
+            linkedMapOf<String, Any?>(
+                "Index" to -1,
+                "Phones" to mapOf("Phone" to phone),
+                "Content" to message,
+                "Length" to smsLength(message),
+                "Reserved" to if (isGsm7Bit(message)) 1 else 0,
+                "Date" to utcNowString()
+            )
+        )
 }
 
 /**

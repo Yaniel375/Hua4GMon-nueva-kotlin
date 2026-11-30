@@ -29,6 +29,16 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassEmeraldTint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassMid
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassTop
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassTopShine
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroGreenBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroGreenBottom
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroGreenMid
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroGreenRadial
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroGreenTop
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroRedBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroRedBottom
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroRedMid
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroRedRadial
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HeroRedTop
 
 /**
  * Tarjeta de cristal del diseño «negro cristalino» (Fase 2, Etapa 1):
@@ -49,12 +59,44 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassTopShine
  * compacta (`compact = true`, tarjetas interiores) usa radio 16 dp y
  * relleno 12 dp.
  */
+/**
+ * Tinte de una tarjeta de cristal (hero de Inicio, tanda 2): el
+ * degradado, el tinte radial y el borde pasan a los colores del
+ * tinte; sin tinte, el cristal estándar.
+ */
+data class CrystalTint(
+    val radial: Color,
+    val top: Color,
+    val mid: Color,
+    val bottom: Color,
+    val border: Color
+)
+
+/** Hero con los datos móviles activos: verde esmeralda (vista §9). */
+val HeroTintOn = CrystalTint(
+    radial = HeroGreenRadial,
+    top = HeroGreenTop,
+    mid = HeroGreenMid,
+    bottom = HeroGreenBottom,
+    border = HeroGreenBorder
+)
+
+/** Hero con los datos móviles desactivados: rojo (vista §9). */
+val HeroTintOff = CrystalTint(
+    radial = HeroRedRadial,
+    top = HeroRedTop,
+    mid = HeroRedMid,
+    bottom = HeroRedBottom,
+    border = HeroRedBorder
+)
+
 @Composable
 fun CrystalCard(
     modifier: Modifier = Modifier,
     radius: Dp = CardRadius,
     compact: Boolean = false,
     contentPadding: PaddingValues? = null,
+    tint: CrystalTint? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(if (compact) FieldRadius else radius)
@@ -65,7 +107,7 @@ fun CrystalCard(
             // TODO(Fase 2, Etapa 1): unificar con un token de elevación de
             // tarjeta cuando el tema lo defina (hoy no existe).
             .shadow(14.dp, shape)
-            .glassSurface(shape)
+            .glassSurface(shape, tint)
             .padding(padding),
         content = content
     )
@@ -75,26 +117,28 @@ fun CrystalCard(
  * El fondo de cristal, reutilizable por botones, píldoras, hojas y la
  * barra inferior: degradado 155° de 3 paradas + tinte radial esmeralda
  * (.05) arriba a la izquierda + borde + brillo superior de 1 dp.
+ * Con `tint` (hero de Inicio), el degradado, el tinte radial y el
+ * borde pasan a los colores del tinte.
  */
-fun Modifier.glassSurface(shape: Shape): Modifier {
+fun Modifier.glassSurface(shape: Shape, tint: CrystalTint? = null): Modifier {
     return this
         .clip(shape)
         .drawWithCache {
             // Degradado 155°: de arriba a la derecha a abajo a la izquierda.
             val gradient = Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.0f to GlassTop,
-                    0.6f to GlassMid,
-                    1.0f to GlassBottom
+                    0.0f to (tint?.top ?: GlassTop),
+                    0.6f to (tint?.mid ?: GlassMid),
+                    1.0f to (tint?.bottom ?: GlassBottom)
                 ),
                 start = Offset(size.width, 0f),
                 end = Offset(0f, size.height)
             )
-            // Tinte radial esmeralda .05 en la esquina superior izquierda
+            // Tinte radial en la esquina superior izquierda
             // (120 % × 90 % centrado en 10 % / -10 %, hasta 55 %).
-            val tint = Brush.radialGradient(
+            val tintBrush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.0f to GlassEmeraldTint,
+                    0.0f to (tint?.radial ?: GlassEmeraldTint),
                     0.55f to Color.Transparent
                 ),
                 center = Offset(size.width * 0.10f, size.height * -0.10f),
@@ -104,7 +148,7 @@ fun Modifier.glassSurface(shape: Shape): Modifier {
             val shineWidth = 1.dp.toPx()
             onDrawBehind {
                 drawRect(gradient)
-                drawRect(tint)
+                drawRect(tintBrush)
                 // Brillo superior inset: línea de 1 dp en el borde superior.
                 drawLine(
                     color = GlassTopShine,
@@ -114,7 +158,7 @@ fun Modifier.glassSurface(shape: Shape): Modifier {
                 )
             }
         }
-        .border(BorderStroke(BorderWidth, GlassBorder), shape)
+        .border(BorderStroke(BorderWidth, tint?.border ?: GlassBorder), shape)
 }
 
 /** Cristal con el padding interior de las tarjetas (16 dp). */

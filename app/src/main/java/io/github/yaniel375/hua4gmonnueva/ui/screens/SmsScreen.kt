@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +45,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
+import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
+import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
@@ -51,6 +56,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtSmsDate
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
+import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
@@ -83,6 +89,13 @@ import kotlinx.coroutines.launch
  * «Eliminar» lo borra del módem (`sms/delete-sms`). En modo DEMO
  * la bandeja está vacía: el simulador no tiene SIM con mensajes
  * y no se inventa ninguno.
+ *
+ * Tanda 2 (vista §16): modo selección para eliminar varios a la
+ * vez (un `sms/delete-sms` por índice; el API no tiene borrado en
+ * lote) y «Responder» en la hoja del mensaje, que envía con
+ * `sms/send-sms` (7 bits si el texto cabe en GSM, UCS2 si lleva
+ * acentos o emoji). Leer o eliminar mensajes actualiza la pastilla
+ * del icono de mensaje de la cabecera de Inicio.
  */
 @Composable
 fun SmsScreen(
@@ -98,6 +111,16 @@ fun SmsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<SmsMessage?>(null) }
     var showDelete by remember { mutableStateOf(false) }
+    // Modo selección (tanda 2): círculos de marca en cada fila.
+    var selecting by remember { mutableStateOf(false) }
+    var selectedIndexes by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var showDeleteSelected by remember { mutableStateOf(false) }
+    // Hoja de respuesta (tanda 2).
+    var showReply by remember { mutableStateOf(false) }
+    var replyText by remember { mutableStateOf("") }
+    var replyError by remember { mutableStateOf<String?>(null) }
+    var sendingReply by remember { mutableStateOf(false) }
+    val replyFocus = remember { FocusRequester() }
 
     fun load() {
         scope.launch {
@@ -110,6 +133,8 @@ fun SmsScreen(
             }.onSuccess { (list, counts) ->
                 messages = list
                 unread = counts.second
+                // La selección solo conserva los mensajes que siguen.
+                selectedIndexes = selectedIndexes.intersect(list.map { it.index }.toSet())
                 loading = false
             }.onFailure { e ->
                 error = humanizeError(e)
@@ -118,6 +143,9 @@ fun SmsScreen(
         }
     }
     LaunchedEffect(Unit) { load() }
+    LaunchedEffect(showReply) {
+        if (showReply) replyFocus.requestFocus()
+    }
 
     fun markRead(message: SmsMessage) {
         if (message.isRead) return
@@ -128,6 +156,60 @@ fun SmsScreen(
                         if (it.index == message.index) it.copy(isRead = true) else it
                     }
                     unread = (unread - 1).coerceAtLeast(0)
+                }
+        }
+    }
+
+    fun deleteSelected() {
+        val targets = messages.filter { it.index in selectedIndexes }
+        if (targets.isEmpty()) return
+        scope.launch {
+            var deleted = 0
+            var lastError: Throwable? = null
+            for (target in targets) {
+                runCatching { viewModel.deleteSms(target.index) }
+                    .onSuccess { deleted++ }
+                    .onFailure { lastError = it }
+            }
+            selecting = false
+            selectedIndexes = emptySet()
+            if (deleted > 0) {
+                toastHost.show(
+                    if (deleted == 1) "1 mensaje eliminado"
+                    else "$deleted mensajes eliminados"
+                )
+            }
+            lastError?.let { toastHost.show(humanizeError(it)) }
+            load()
+        }
+    }
+
+    fun sendReply() {
+        val target = selected ?: return
+        if (target.phone.isBlank()) {
+            replyError = "Sin remitente: no se puede responder."
+            return
+        }
+        val text = replyText.trim()
+        if (text.isEmpty()) {
+            replyError = "Escribe tu respuesta."
+            replyFocus.requestFocus()
+            return
+        }
+        replyError = null
+        sendingReply = true
+        scope.launch {
+            runCatching { viewModel.sendSms(target.phone, text) }
+                .onSuccess {
+                    sendingReply = false
+                    showReply = false
+                    selected = null
+                    replyText = ""
+                    toastHost.show("Respuesta enviada a ${target.phone}")
+                }
+                .onFailure { e ->
+                    sendingReply = false
+                    replyError = humanizeError(e)
                 }
         }
     }
@@ -158,29 +240,73 @@ fun SmsScreen(
                         fontSize = FontHeaderSubtitle
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .glassSurface(CircleShape)
-                        .border(BorderWidth, GlassBorder, CircleShape)
-                        .pressEffect(
-                            scale = 0.97f,
-                            brighten = 0.12f,
-                            shape = CircleShape,
-                            onClick = { load() }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Refresh,
-                        contentDescription = "Actualizar bandeja",
-                        modifier = Modifier.size(20.dp),
-                        tint = White
-                    )
-                }
+                HeaderCircleButton(
+                    icon = ViewIcons.Checklist,
+                    description = "Seleccionar mensajes",
+                    enabled = messages.isNotEmpty() && !loading,
+                    onClick = {
+                        selecting = true
+                        selectedIndexes = emptySet()
+                    }
+                )
+                Spacer(Modifier.size(SpaceXS))
+                HeaderCircleButton(
+                    icon = AppIcons.Refresh,
+                    description = "Actualizar bandeja",
+                    enabled = true,
+                    onClick = { load() }
+                )
             }
         }
     ) {
+        if (selecting) {
+            CrystalCard(
+                modifier = Modifier.fillMaxWidth().staggeredEnter(0),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                    Text(
+                        text = when (selectedIndexes.size) {
+                            0 -> "Ningún mensaje seleccionado"
+                            1 -> "1 mensaje seleccionado"
+                            else -> "${selectedIndexes.size} mensajes seleccionados"
+                        },
+                        color = White,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = FontBody
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                        CrystalButton(
+                            text = if (selectedIndexes.size == messages.size) "Ninguno" else "Todos",
+                            onClick = {
+                                selectedIndexes = if (selectedIndexes.size == messages.size) {
+                                    emptySet()
+                                } else {
+                                    messages.map { it.index }.toSet()
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        CrystalButton(
+                            text = "Cancelar",
+                            onClick = {
+                                selecting = false
+                                selectedIndexes = emptySet()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        CrystalButton(
+                            text = "Eliminar",
+                            onClick = { showDeleteSelected = true },
+                            style = ButtonStyle.Danger,
+                            enabled = selectedIndexes.isNotEmpty(),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
         CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
                 when {
@@ -219,9 +345,19 @@ fun SmsScreen(
                             messages.forEach { message ->
                                 SmsRow(
                                     message = message,
+                                    selecting = selecting,
+                                    selected = message.index in selectedIndexes,
                                     onClick = {
-                                        selected = message
-                                        markRead(message)
+                                        if (selecting) {
+                                            selectedIndexes = if (message.index in selectedIndexes) {
+                                                selectedIndexes - message.index
+                                            } else {
+                                                selectedIndexes + message.index
+                                            }
+                                        } else {
+                                            selected = message
+                                            markRead(message)
+                                        }
                                     }
                                 )
                             }
@@ -265,15 +401,84 @@ fun SmsScreen(
                     horizontalArrangement = Arrangement.spacedBy(SpaceXS)
                 ) {
                     CrystalButton(
+                        text = "Responder",
+                        onClick = {
+                            replyText = ""
+                            replyError = null
+                            showReply = true
+                        },
+                        style = ButtonStyle.Primary,
+                        icon = ViewIcons.Reply,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CrystalButton(
                         text = "Eliminar",
                         onClick = { showDelete = true },
                         style = ButtonStyle.Danger,
                         icon = AppIcons.Delete,
                         modifier = Modifier.weight(1f)
                     )
+                }
+                Spacer(Modifier.height(SpaceXS))
+                CrystalButton(
+                    text = "Cerrar",
+                    onClick = { selected = null },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+
+    if (showReply && current != null) {
+        CrystalSheet(onDismiss = { showReply = false }) {
+            SheetCard {
+                SheetTitle("Responder")
+                Spacer(Modifier.height(SpaceXXS))
+                Text(
+                    text = "Para: ${current.phone.ifEmpty { "Sin remitente" }}",
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = FontSubtitle
+                )
+                Spacer(Modifier.height(SpaceS))
+                FieldLabel("Tu respuesta")
+                CrystalTextField(
+                    value = replyText,
+                    onValueChange = {
+                        replyText = it
+                        replyError = null
+                    },
+                    hint = "Escribe tu mensaje…",
+                    focusRequester = replyFocus,
+                    height = 108.dp,
+                    multiLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (replyError != null) {
+                    Text(
+                        text = replyError!!,
+                        color = DangerText,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = FontBody,
+                        modifier = Modifier.padding(top = SpaceXS)
+                    )
+                }
+                Spacer(Modifier.height(SpaceS))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SpaceXS)
+                ) {
                     CrystalButton(
-                        text = "Cerrar",
-                        onClick = { selected = null },
+                        text = "Enviar",
+                        onClick = { sendReply() },
+                        style = ButtonStyle.Primary,
+                        enabled = !sendingReply,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CrystalButton(
+                        text = "Cancelar",
+                        onClick = { showReply = false },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -303,11 +508,62 @@ fun SmsScreen(
             onDismiss = { showDelete = false }
         )
     }
+
+    if (showDeleteSelected) {
+        val count = selectedIndexes.size
+        ConfirmDialog(
+            title = "Eliminar $count ${if (count == 1) "mensaje" else "mensajes"}",
+            message = "Se borran del módem y no se pueden recuperar.",
+            confirmText = "Eliminar",
+            confirmDanger = true,
+            onConfirm = {
+                showDeleteSelected = false
+                deleteSelected()
+            },
+            onDismiss = { showDeleteSelected = false }
+        )
+    }
+}
+
+/** Botón circular de la cabecera (seleccionar y actualizar): 48 dp, cristal. */
+@Composable
+private fun HeaderCircleButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .glassSurface(CircleShape)
+            .border(BorderWidth, GlassBorder, CircleShape)
+            .pressEffect(
+                scale = 0.97f,
+                brighten = 0.12f,
+                shape = CircleShape,
+                enabled = enabled,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.size(20.dp),
+            tint = if (enabled) White else SecondaryText
+        )
+    }
 }
 
 /** Una fila de la bandeja: remitente, fecha, avance del texto y punto de no leído. */
 @Composable
-private fun SmsRow(message: SmsMessage, onClick: () -> Unit) {
+private fun SmsRow(
+    message: SmsMessage,
+    onClick: () -> Unit,
+    selecting: Boolean = false,
+    selected: Boolean = false
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -316,6 +572,31 @@ private fun SmsRow(message: SmsMessage, onClick: () -> Unit) {
             .padding(SpaceXS),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selecting) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (selected) {
+                            Modifier.background(Emerald, CircleShape)
+                        } else {
+                            Modifier.border(BorderWidth, GlassBorder, CircleShape)
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = AppIcons.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = White
+                    )
+                }
+            }
+            Spacer(Modifier.size(SpaceXS))
+        }
         if (!message.isRead) {
             Box(
                 modifier = Modifier

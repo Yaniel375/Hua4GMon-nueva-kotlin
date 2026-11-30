@@ -434,6 +434,12 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
         check()
     }
 
+    override suspend fun sendSms(phone: String, message: String) {
+        // La bandeja demo está vacía (sin SIM con mensajes), así que
+        // nunca hay un mensaje al que responder; sin operación.
+        check()
+    }
+
     override suspend fun hostList(): Map<String, Any?> = check().hostList()
     override suspend fun macFilterSettings(): Map<String, Any?> =
         check().macFilterSettings()

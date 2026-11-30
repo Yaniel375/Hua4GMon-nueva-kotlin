@@ -44,6 +44,7 @@ interface RouterClient {
     suspend fun smsList(page: Int = 1, readCount: Int = 20): Map<String, Any?>
     suspend fun setSmsRead(index: Int)
     suspend fun deleteSms(index: Int)
+    suspend fun sendSms(phone: String, message: String)
     suspend fun hostList(): Map<String, Any?>
     suspend fun macFilterSettings(): Map<String, Any?>
     suspend fun setMacFilterSettings(data: Map<String, Any?>)
@@ -112,6 +113,10 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
 
     override suspend fun deleteSms(index: Int) {
         sms.deleteSms(index)
+    }
+
+    override suspend fun sendSms(phone: String, message: String) {
+        sms.sendSms(phone, message)
     }
 
     override suspend fun hostList(): Map<String, Any?> = wlan.hostList()
@@ -675,6 +680,10 @@ class RouterSession(
 
     override suspend fun deleteSms(index: Int) {
         mutex.withLock { requireClient().deleteSms(index) }
+    }
+
+    override suspend fun sendSms(phone: String, message: String) {
+        mutex.withLock { requireClient().sendSms(phone, message) }
     }
 
     /**

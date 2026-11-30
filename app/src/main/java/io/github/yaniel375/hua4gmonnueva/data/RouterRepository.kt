@@ -272,6 +272,8 @@ class RouterRepository(
 
     suspend fun deleteSms(index: Int) = dataSource.deleteSms(index)
 
+    suspend fun sendSms(phone: String, message: String) = dataSource.sendSms(phone, message)
+
     /** Equipos conectados a la Wi-Fi y bloqueo por filtro MAC. */
     suspend fun connectedDevices(): List<ConnectedDevice> = dataSource.connectedDevices()
 
@@ -359,6 +361,8 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
     suspend fun setSmsRead(index: Int) = repository.setSmsRead(index)
 
     suspend fun deleteSms(index: Int) = repository.deleteSms(index)
+
+    suspend fun sendSms(phone: String, message: String) = repository.sendSms(phone, message)
 
     suspend fun connectedDevices(): List<ConnectedDevice> = repository.connectedDevices()
 

@@ -54,6 +54,28 @@ fun parseSmsCount(response: Map<String, Any?>): Pair<Int, Int> {
     return inbox to unread
 }
 
+/** Fecha y hora UTC actual en el formato del módem («yyyy-MM-dd HH:mm:ss»). */
+fun utcNowString(): String {
+    val format = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+    format.timeZone = java.util.TimeZone.getTimeZone("UTC")
+    return format.format(java.util.Date())
+}
+
+/**
+ * Alfabeto GSM 7 bits (tabla por defecto de GSM 03.38, sin la tabla
+ * de extensión): si el texto cabe entero aquí, el SMS se envía en
+ * 7 bits (`Reserved` = 1, como huawei-lte-api); con acentos, «ñ»,
+ * «¡», «¿» o emoji, va en UCS2 (`Reserved` = 0).
+ */
+private const val GSM7_ALPHABET =
+    "@£\$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡" +
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
+
+fun isGsm7Bit(text: String): Boolean = text.all { it in GSM7_ALPHABET }
+
+/** Longitud de un SMS como la cuenta huawei-lte-api: puntos de código, no UTF-16. */
+fun smsLength(text: String): Int = text.codePointCount(0, text.length)
+
 /**
  * Plan mensual de datos del módem (`monitoring/start_date`):
  * día del mes en que empieza el ciclo, límite en bytes (null si el

@@ -37,6 +37,10 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleSmallHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleSmallKnobInset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleSmallKnobSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleSmallWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleTinyHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleTinyKnobInset
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleTinyKnobSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleTinyWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToggleWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
@@ -52,20 +56,39 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
  * Medidas de la referencia: genérico 52 × 32 dp, pulgar 24 dp,
  * inset 3 dp, recorrido 20 dp; variante pequeña para filas de
  * banda 42 × 24 dp, pulgar 18 dp, inset 2 dp, recorrido 18 dp
- * (`small = true`).
+ * (`small = true`); variante diminuta para Red compacta (tanda 2)
+ * 38 × 22 dp, pulgar 16 dp, inset 2 dp, recorrido 16 dp
+ * (`tiny = true`).
  */
 @Composable
 fun ToggleSwitch(
     active: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    small: Boolean = false
+    small: Boolean = false,
+    tiny: Boolean = false
 ) {
     val reduced = LocalReducedMotion.current
-    val width = if (small) ToggleSmallWidth else ToggleWidth
-    val height = if (small) ToggleSmallHeight else ToggleHeight
-    val knobSize = if (small) ToggleSmallKnobSize else ToggleKnobSize
-    val knobInset = if (small) ToggleSmallKnobInset else ToggleKnobInset
+    val width = when {
+        tiny -> ToggleTinyWidth
+        small -> ToggleSmallWidth
+        else -> ToggleWidth
+    }
+    val height = when {
+        tiny -> ToggleTinyHeight
+        small -> ToggleSmallHeight
+        else -> ToggleHeight
+    }
+    val knobSize = when {
+        tiny -> ToggleTinyKnobSize
+        small -> ToggleSmallKnobSize
+        else -> ToggleKnobSize
+    }
+    val knobInset = when {
+        tiny -> ToggleTinyKnobInset
+        small -> ToggleSmallKnobInset
+        else -> ToggleKnobInset
+    }
     val knobOffset: Dp by animateDpAsState(
         targetValue = if (active) width - knobSize - knobInset else knobInset,
         animationSpec = motionSpec(SwitchMs, EaseToken, reduced),
@@ -114,4 +137,14 @@ fun SmallToggleSwitch(
     modifier: Modifier = Modifier
 ) {
     ToggleSwitch(active = active, onToggle = onToggle, modifier = modifier, small = true)
+}
+
+/** Variante diminuta (38 × 22 dp) para las filas compactas de Red. */
+@Composable
+fun TinyToggleSwitch(
+    active: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    ToggleSwitch(active = active, onToggle = onToggle, modifier = modifier, tiny = true)
 }

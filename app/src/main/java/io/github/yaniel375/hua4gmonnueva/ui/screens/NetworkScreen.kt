@@ -315,6 +315,7 @@ fun NetworkScreen(
             viewModel = viewModel,
             onConfig = { config -> antennaCode = config.antenna },
             showStatus = false,
+            compact = true,
             modifier = Modifier.staggeredEnter(0)
         )
         // Antena (relleno 12×16 px de la vista viva).

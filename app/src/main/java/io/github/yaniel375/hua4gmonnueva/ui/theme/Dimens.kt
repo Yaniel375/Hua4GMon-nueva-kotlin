@@ -74,8 +74,17 @@ val ToggleSmallHeight = 24.dp
 val ToggleSmallKnobSize = 18.dp
 val ToggleSmallKnobInset = 2.dp
 
+/** Variante diminuta (Red compacta, tanda 2): 38×22 dp, pomo 16 dp, inset 2 dp. */
+val ToggleTinyWidth = 38.dp
+val ToggleTinyHeight = 22.dp
+val ToggleTinyKnobSize = 16.dp
+val ToggleTinyKnobInset = 2.dp
+
 /** Fila de banda estilo Apple. */
 val BandRowHeight = 40.dp
+
+/** Fila de banda compacta de Red (tanda 2, vista §12): 34 dp. */
+val BandRowHeightCompact = 34.dp
 
 /** Mini-tarjeta de métrica de Señal. */
 val MetricCardHeight = 124.dp

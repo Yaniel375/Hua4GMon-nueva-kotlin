@@ -47,6 +47,9 @@ val FontField = 16.sp
  * 21 sp no cabe junto al subtítulo, así que la vista viva usa 15 sp.
  */
 val FontBandName = 14.sp
+
+/** Nombre de banda de las filas compactas de Red (tanda 2, vista §12): 13 sp. */
+val FontBandNameCompact = 13.sp
 val FontMetricHome = 18.sp
 val FontConnBw = 24.sp
 val FontHealthPct = 22.sp

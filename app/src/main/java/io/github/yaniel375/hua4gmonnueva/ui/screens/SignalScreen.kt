@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -50,6 +53,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
+import io.github.yaniel375.hua4gmonnueva.ui.metricQuality
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.ratLabelEs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ArcMs
@@ -81,6 +85,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityBad
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityExcellent
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityFair
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityGood
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
@@ -134,38 +139,6 @@ private fun healthLine(health: Int?, ratLabel: String): String = when {
     health >= 70 -> "Conexión estable, con margen justo"
     health >= 45 -> "Señal inestable: revisa la antena"
     else -> "Señal muy débil en $ratLabel"
-}
-
-/** (palabra, color) de calidad de una métrica, con los umbrales de la vista. */
-private fun metricQuality(param: String, value: Double?): Pair<String, Color> {
-    if (value == null || !value.isFinite()) return "Sin datos" to SecondaryText
-    return when (param) {
-        "sinr" -> when {
-            value >= 20 -> "Excelente" to QualityExcellent
-            value >= 13 -> "Buena" to QualityGood
-            value >= 0 -> "Regular" to QualityFair
-            else -> "Mala" to QualityBad
-        }
-        "rsrp" -> when {
-            value >= -80 -> "Excelente" to QualityExcellent
-            value >= -90 -> "Buena" to QualityGood
-            value >= -100 -> "Regular" to QualityFair
-            else -> "Mala" to QualityBad
-        }
-        "rsrq" -> when {
-            value >= -10 -> "Excelente" to QualityExcellent
-            value >= -15 -> "Buena" to QualityGood
-            value >= -20 -> "Regular" to QualityFair
-            else -> "Mala" to QualityBad
-        }
-        "rssi" -> when {
-            value >= -65 -> "Fuerte" to QualityExcellent
-            value >= -75 -> "Buena" to QualityGood
-            value >= -85 -> "Regular" to QualityFair
-            else -> "Débil" to QualityBad
-        }
-        else -> "Sin datos" to SecondaryText
-    }
 }
 
 /** «B1 | 2100» de la vista para una celda de Mejores celdas: banda por
@@ -412,12 +385,42 @@ fun SignalScreen(
             }
         }
         // Velocidades (desde Información; solo Descarga y Subida).
-        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(4)) {
-            Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+        // Compacta (tanda 2, vista §10): relleno 12×14 px, cifras a
+        // 17 px, sin las dos cajas interiores: cada velocidad va junto
+        // a un icono circular (flecha abajo en esmeralda para la
+        // descarga, flecha arriba en rojo para la subida), separadas
+        // por una línea fina vertical.
+        CrystalCard(
+            modifier = Modifier.fillMaxWidth().staggeredEnter(4),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Column {
                 CardHeader(icon = AppIcons.Speed, title = "Velocidades")
-                Row(horizontalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
-                    SpeedBox(label = "Descarga", bytesPerSec = snap?.dlRate, modifier = Modifier.weight(1f))
-                    SpeedBox(label = "Subida", bytesPerSec = snap?.ulRate, modifier = Modifier.weight(1f))
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SpeedSide(
+                        label = "Descarga",
+                        bytesPerSec = snap?.dlRate,
+                        icon = AppIcons.ArrowDownward,
+                        tint = Emerald,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(40.dp)
+                            .background(White.copy(alpha = 0.07f))
+                    )
+                    SpeedSide(
+                        label = "Subida",
+                        bytesPerSec = snap?.ulRate,
+                        icon = AppIcons.ArrowUpward,
+                        tint = Red,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -466,22 +469,38 @@ private fun CardHeader(
     }
 }
 
-/** Caja interior de Velocidades: etiqueta + valor en Mbps. */
+/** Un lado de Velocidades (tanda 2, vista §10): icono circular de
+ * 34 px con la flecha (18 px) + etiqueta en mayúsculas + valor en
+ * Mbps a 17 px (unidad a 11 px). El grupo va centrado en su mitad. */
 @Composable
-private fun SpeedBox(
+private fun SpeedSide(
     label: String,
     bytesPerSec: Int?,
+    icon: ImageVector,
+    tint: Color,
     modifier: Modifier = Modifier
 ) {
-    CrystalCard(
+    Row(
         modifier = modifier,
-        compact = true
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(SpaceXXS)
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = 0.10f), CircleShape)
+                .border(BorderWidth, tint.copy(alpha = 0.28f), CircleShape),
+            contentAlignment = Alignment.Center
         ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = tint
+            )
+        }
+        Column(modifier = Modifier.padding(start = 10.dp)) {
             Text(
                 text = label.uppercase(),
                 color = SecondaryText,
@@ -496,15 +515,16 @@ private fun SpeedBox(
                     color = White,
                     fontFamily = JetBrainsMono,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 22.sp
+                    fontSize = 17.sp,
+                    modifier = Modifier.padding(top = 1.dp)
                 )
                 if (bytesPerSec != null && bytesPerSec >= 0) {
                     Text(
                         text = " Mbps",
                         color = SecondaryText,
                         fontFamily = Inter,
-                        fontSize = FontLabel,
-                        modifier = Modifier.padding(bottom = 3.dp)
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
             }

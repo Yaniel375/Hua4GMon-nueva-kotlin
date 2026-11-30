@@ -144,21 +144,15 @@ import kotlin.math.roundToInt
  * El botón de actualizar gira 360° en .7s con `ease` solo al
  * pulsar (Etapa 3, vista viva); al cargar no gira.
  *
- * El hero «Estado de fijación» muestra la fijación de celda
- * (`fixedCell`, solo local: PCI/EARFCN validados en Celda) con
- * prioridad sobre el bloqueo de bandas del router; sin celda
- * fijada, muestra el bloqueo de bandas (una banda: «B1 fijada.»,
- * varias: «B1 + B3 fijadas.»). La fijación de bandas limpia la de
- * celda (la última acción manda, como en la vista).
+ * El hero «Estado de fijación» muestra el bloqueo de bandas del
+ * router (una banda: «B1 fijada.», varias: «B1 + B3 fijadas.»).
  */
 @Composable
 fun HomeScreen(
     viewModel: RouterViewModel,
     isDemo: Boolean,
     onNavigateToBands: () -> Unit,
-    onNavigateToCell: () -> Unit,
-    onNavigateToSms: () -> Unit,
-    fixedCell: Pair<Int, Int>? = null
+    onNavigateToSms: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val toastHost = LocalToastHost.current
@@ -202,7 +196,6 @@ fun HomeScreen(
 
     val locked = config?.locked
     val lockDesc = when {
-        fixedCell != null -> "PCI ${fixedCell.first} · EARFCN ${fixedCell.second}."
         locked == null -> "Nada fijado."
         locked.isEmpty() -> "Nada fijado."
         locked.size == 1 -> "B${locked[0]} fijada."
@@ -348,26 +341,21 @@ fun HomeScreen(
                     HeroKvRow(label = "Banda", value = heroBand, mono = false)
                     HeroKvRow(label = "eNb : CID", value = heroEnb, mono = true)
                 }
-                Row(
-                    modifier = Modifier.padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    CrystalButton(
-                        text = "Bandas",
-                        onClick = onNavigateToBands,
-                        style = ButtonStyle.Tint,
-                        icon = ViewIcons.BarsTile,
-                        iconSize = 19.dp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CrystalButton(
-                        text = "Celda",
-                        onClick = onNavigateToCell,
-                        icon = ViewIcons.Pin,
-                        iconSize = 19.dp,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                // Solo queda «Bandas» (la pantalla Celda se eliminó
+                // el 2026-11-30: el E8372h-153 no admite bloqueo por
+                // celda): a todo el ancho, como el control de
+                // cobertura, para que la tarjeta quede un solo bloque
+                // uniforme.
+                CrystalButton(
+                    text = "Bandas",
+                    onClick = onNavigateToBands,
+                    style = ButtonStyle.Tint,
+                    icon = ViewIcons.BarsTile,
+                    iconSize = 19.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                )
             }
         }
         // Tarjeta Consumo de datos (datos reales del módem).

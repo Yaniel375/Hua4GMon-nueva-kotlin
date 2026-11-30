@@ -7,8 +7,8 @@ import androidx.compose.ui.unit.dp
  * Referencia: DISENO-Vista-interactiva-Hua4GMon-nueva.md (v32),
  * escala 1:1 en dp, sin zoom.
  *
- * Ojo: SpaceS (16 dp) NO es el margen lateral: CrystalCard y
- * CellScreen lo usan como relleno de tarjeta (16 dp) y
+ * Ojo: SpaceS (16 dp) NO es el margen lateral: CrystalCard lo
+ * usa como relleno de tarjeta (16 dp) y
  * ScreenScaffold lo usa además como separación entre bloques. El
  * margen lateral es SpaceScreenMargin (20 dp) y la separación entre
  * tarjetas es SpaceCardGap (12 dp); la Etapa 2 los cablea en

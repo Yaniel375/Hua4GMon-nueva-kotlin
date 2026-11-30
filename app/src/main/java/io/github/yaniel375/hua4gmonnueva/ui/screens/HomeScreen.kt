@@ -51,10 +51,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.ConnectedDevice
 import io.github.yaniel375.hua4gmonnueva.data.DataPlan
+import io.github.yaniel375.hua4gmonnueva.data.earfcnToBand
 import io.github.yaniel375.hua4gmonnueva.data.isMobileDataEnabled
 import io.github.yaniel375.hua4gmonnueva.data.openMobileDataSettings
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
+import io.github.yaniel375.hua4gmonnueva.ui.components.bandShortLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
@@ -280,12 +282,14 @@ fun HomeScreen(
         // datos activos y de rojo con los datos desactivados. Textos
         // centrados. La banda y el eNb:CID son de la sesión viva del
         // router (o «—» sin datos), nunca demo.
-        val heroBand = if (snap?.bandLabel != null && snap?.bandLabel != "-" &&
-            snap?.freqMhz != null
-        ) {
-            "${snap?.bandLabel} | ${fmtNum(snap?.freqMhz, 0)}"
-        } else {
-            "—"
+        // Banda como la vista («B1 | 2100»): banda por el EARFCN y
+        // frecuencia nominal de la tabla de bandas (auditoría H-I1).
+        // La etiqueta del snapshot trae paréntesis y la frecuencia
+        // del canal, no la nominal.
+        val heroBand = run {
+            val band = snap?.earfcn?.let { earfcnToBand(it) }
+                ?: snap?.bands?.firstOrNull()
+            band?.let { bandShortLabel(it) } ?: "—"
         }
         val heroEnb = if (snap?.enodeb != null && snap?.sector != null) {
             "${snap?.enodeb} : ${snap?.sector}"
@@ -390,7 +394,9 @@ private fun HeroKvRow(label: String, value: String, mono: Boolean) {
             color = White,
             fontFamily = if (mono) JetBrainsMono else Inter,
             fontWeight = if (mono) FontWeight.Normal else FontWeight.SemiBold,
-            fontSize = 13.5.sp
+            fontSize = 13.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -704,6 +710,7 @@ private fun DataUsageCard(
                 CrystalButton(
                     text = "Límite",
                     onClick = { showLimit = true },
+                    style = ButtonStyle.Primary,
                     icon = AppIcons.DataUsage,
                     modifier = Modifier.weight(1f)
                 )

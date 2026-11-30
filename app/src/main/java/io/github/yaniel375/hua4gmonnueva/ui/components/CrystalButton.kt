@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BackButtonWidth
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
@@ -40,7 +39,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MintActiveAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MintBorderAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MintGlassAlpha
-import io.github.yaniel375.hua4gmonnueva.ui.theme.MintText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
@@ -49,10 +47,13 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
 /**
  * El ÚNICO botón de la app. Todos son píldora (radio = alto/2), 48 dp
- * de alto: Primario esmeralda sólido (texto negro), Tinte esmeralda
- * sobre cristal (texto #C9FFE7, como `.btn.lav` de la vista: el botón
- * «Bandas» del hero y «Desbloquear» de dispositivos), Secundario de
- * cristal (texto blanco) y Peligro (tinte rojo, texto #FFD7D7).
+ * de alto: Primario tinte esmeralda sobre cristal con texto blanco
+ * (`.btn.accent` de la vista: «Conectar», «Aplicar fijación», «Fijar
+ * celda», «Responder» y los confirmar de las hojas), Tinte esmeralda
+ * igual que Primario (`.btn.lav`: el botón «Bandas» del hero y
+ * «Desbloquear» de dispositivos), Secundario de cristal (texto
+ * blanco) y Peligro (tinte rojo, texto #FFD7D7). La vista no tiene
+ * ningún botón sólido: el sólido desapareció (auditoría G1).
  *
  * Presión de la vista viva (Etapa 3): escala .97 + brillo 1.28 en
  * .16s con la `ease` de CSS. Deshabilitado → alfa 0,45 con
@@ -81,11 +82,11 @@ fun CrystalButton(
     val dangerFill = Red.copy(alpha = 0.13f)
     val dangerBorder = Red.copy(alpha = 0.45f)
     val dangerText = DangerText
-    val (solidColor, contentColor) = when (style) {
-        ButtonStyle.Primary -> Emerald to Black
-        ButtonStyle.Secondary -> null to White
-        ButtonStyle.Danger -> null to dangerText
-        ButtonStyle.Tint -> null to MintText
+    val contentColor = when (style) {
+        ButtonStyle.Primary -> White
+        ButtonStyle.Secondary -> White
+        ButtonStyle.Danger -> dangerText
+        ButtonStyle.Tint -> White
     }
     val reduced = LocalReducedMotion.current
     val disabledAlpha by animateFloatAsState(
@@ -98,15 +99,14 @@ fun CrystalButton(
             .height(height)
             .then(
                 when {
-                    solidColor != null -> Modifier.background(solidColor, PillShape)
                     style == ButtonStyle.Danger ->
                         Modifier.background(dangerFill, PillShape)
                             .border(BorderWidth, dangerBorder, PillShape)
-                    style == ButtonStyle.Tint ->
+                    style == ButtonStyle.Tint || style == ButtonStyle.Primary ->
                         // Tinte esmeralda sobre el mismo cristal
-                        // (`.btn.lav` de la vista): degradado esmeralda
-                        // .30 → .20 → .24 sobre el cristal, borde
-                        // esmeralda al 50 %, texto #C9FFE7.
+                        // (`.btn.accent` / `.btn.lav` de la vista):
+                        // degradado esmeralda .30 → .20 → .24 sobre el
+                        // cristal, borde esmeralda al 50 %, texto blanco.
                         Modifier.glassSurface(PillShape)
                             .background(
                                 Brush.linearGradient(

@@ -81,6 +81,13 @@ import kotlinx.coroutines.launch
  */
 data class BandInfo(val freq: String, val earfcn: Int, val maxBw: Int)
 
+/**
+ * «B‹n› | ‹frecuencia nominal›» como la vista (hero de Inicio, H-I1):
+ * la misma forma que las filas de banda («B1 | 2100», sin « MHz»).
+ */
+fun bandShortLabel(band: Int): String? =
+    BandInfoTable[band]?.let { "B$band | ${it.freq.removeSuffix(" MHz")}" }
+
 private val BandInfoTable: Map<Int, BandInfo> = mapOf(
     1 to BandInfo("2100 MHz", 500, 20),
     3 to BandInfo("1800 MHz", 1300, 20),
@@ -536,20 +543,27 @@ fun BandLockPanel(
                         fontSize = FontBody
                     )
                 } else {
-                    state.bands.forEachIndexed { index, band ->
-                        if (index > 0) {
-                            HorizontalDivider(
-                                color = Color.White.copy(alpha = GridLineAlpha),
-                                thickness = DividerHeight
+                    // Filas pegadas, separadas solo por la línea fina
+                    // (vista viva `.band-row` + `border-top`): sin hueco
+                    // entre filas (auditoría B-I2). La columna interior
+                    // no lleva `spacedBy`; el hueco de 8 dp del resto
+                    // de la tarjeta se conserva.
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        state.bands.forEachIndexed { index, band ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    color = Color.White.copy(alpha = GridLineAlpha),
+                                    thickness = DividerHeight
+                                )
+                            }
+                            BandRow(
+                                band = band,
+                                selected = band in state.selected,
+                                enabled = !state.busy,
+                                onToggle = { state.toggle(band) },
+                                compact = compact
                             )
                         }
-                        BandRow(
-                            band = band,
-                            selected = band in state.selected,
-                            enabled = !state.busy,
-                            onToggle = { state.toggle(band) },
-                            compact = compact
-                        )
                     }
                 }
                 if (!rowsOnly) {

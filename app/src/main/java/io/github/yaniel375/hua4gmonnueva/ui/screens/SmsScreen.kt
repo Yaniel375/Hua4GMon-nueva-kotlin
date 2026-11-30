@@ -216,6 +216,7 @@ fun SmsScreen(
 
     ScreenScaffold(
         isDemo = isDemo,
+        showDemoPill = false,
         glowColor = Emerald,
         glowAlpha = GlowAlpha,
         header = {

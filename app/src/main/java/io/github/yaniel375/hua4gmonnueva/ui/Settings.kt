@@ -24,7 +24,7 @@ class AppSettings(context: Context) {
         private set
     var password by mutableStateOf(prefs.getString("password", "admin") ?: "admin")
         private set
-    var remember by mutableStateOf(prefs.getBoolean("remember", true))
+    var remember by mutableStateOf(prefs.getBoolean("remember", false))
         private set
     /**
      * Si la contraseña se guardó de verdad al conectar con

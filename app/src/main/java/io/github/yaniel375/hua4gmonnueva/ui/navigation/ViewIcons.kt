@@ -788,4 +788,25 @@ object ViewIcons {
             }
         }.build()
     }
+
+    /** Radar del escáner (trazo 2, SVG exacto de la vista: 3 arcos + punto). */
+    val ScanRadar: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ScanRadar", defaultWidth = 24.dp, defaultHeight = 24.dp,
+            viewportWidth = 24f, viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round) {
+                moveTo(2.5f, 9f)
+                arcTo(15f, 15f, 0f, false, true, 21.5f, 9f)
+                moveTo(5.5f, 12.5f)
+                arcTo(10.5f, 10.5f, 0f, false, true, 18.5f, 12.5f)
+                moveTo(8.6f, 16f)
+                arcTo(6f, 6f, 0f, false, true, 15.4f, 16f)
+                moveTo(12f, 19.4f)
+                horizontalLineTo(12.01f)
+            }
+        }.build()
+    }
 }

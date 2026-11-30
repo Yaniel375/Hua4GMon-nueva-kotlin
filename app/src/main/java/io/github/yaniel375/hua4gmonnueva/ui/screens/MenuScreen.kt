@@ -6,8 +6,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -34,9 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -63,11 +64,13 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetMessage
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ToggleSwitch
+import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
@@ -76,6 +79,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
@@ -430,6 +434,12 @@ private fun MenuRow(
         modifier = modifier
             .fillMaxWidth()
             .height(MenuRowHeight)
+            // Cada fila es una píldora de cristal propia (vista viva
+            // `.menu-row`: mismo degradado 155° + tinte radial + borde
+            // + brillo que las tarjetas, sombra 14 dp) — auditoría M-I1.
+            .shadow(14.dp, PillShape)
+            .glassSurface(PillShape)
+            .border(BorderWidth, GlassBorder, PillShape)
             .then(
                 if (onClick != null) {
                     // Fila de Menú de la vista: presión .98 + brillo 1.22.
@@ -606,28 +616,22 @@ private fun RadarIcon(modifier: Modifier = Modifier) {
         ),
         label = "radarAlpha"
     )
-    Canvas(
+    // Círculo de 54 dp con borde esmeralda 40 % y el SVG exacto de la
+    // vista (3 arcos + punto, como el Wi-Fi, 26 dp, trazo 2), con el
+    // pulso de opacidad 1 ↔ .35 en 1,4 s (auditoría M-I2).
+    Box(
         modifier = modifier
             .size(54.dp)
             .graphicsLayer { alpha = if (reduced) 1f else radarAlpha }
+            .border(2.dp, Emerald.copy(alpha = 0.40f), CircleShape),
+        contentAlignment = Alignment.Center
     ) {
-        val r = size.minDimension / 2f
-        drawCircle(
-            color = Emerald.copy(alpha = 0.35f),
-            radius = r,
-            style = Stroke(1.dp.toPx())
+        Icon(
+            imageVector = ViewIcons.ScanRadar,
+            contentDescription = null,
+            modifier = Modifier.size(26.dp),
+            tint = Emerald
         )
-        drawCircle(
-            color = Emerald.copy(alpha = 0.20f),
-            radius = r * 0.66f,
-            style = Stroke(1.dp.toPx())
-        )
-        drawCircle(
-            color = Emerald.copy(alpha = 0.12f),
-            radius = r * 0.33f,
-            style = Stroke(1.dp.toPx())
-        )
-        drawCircle(color = Emerald, radius = 3.dp.toPx(), center = center)
     }
 }
 
@@ -668,7 +672,14 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .pressEffect(shape = RoundedCornerShape(12.dp)) {
+                    // Misma píldora de cristal que las filas del Menú
+                    // (vista viva `.radio-row`, radio de píldora,
+                    // relleno 12×14 dp) — auditoría M-I1.
+                    .shadow(14.dp, PillShape)
+                    .glassSurface(PillShape)
+                    .border(BorderWidth, GlassBorder, PillShape)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .pressEffect(shape = PillShape) {
                         toastHost.show("Acento esmeralda aplicado")
                     },
                 verticalAlignment = Alignment.CenterVertically

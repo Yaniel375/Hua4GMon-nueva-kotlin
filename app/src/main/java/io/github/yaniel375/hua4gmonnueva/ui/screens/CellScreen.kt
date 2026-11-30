@@ -129,6 +129,7 @@ fun CellScreen(
 
     ScreenScaffold(
         isDemo = isDemo,
+        showDemoPill = false,
         glowColor = Mint,
         glowAlpha = GlowAlpha,
         header = {

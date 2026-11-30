@@ -1,5 +1,7 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,12 +43,19 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.PillAccent
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
+import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.ratLabelEs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ArcMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ColorMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CountMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseOutCubic
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
@@ -62,6 +71,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityBad
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityExcellent
@@ -74,6 +84,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceM
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -225,7 +236,7 @@ fun SignalScreen(
         }
     ) {
         // Tarjeta de salud con el instrumento.
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HealthGauge(percent = health, word = healthWordText, color = healthWordColor)
                 Column(modifier = Modifier.padding(start = SpaceM)) {
@@ -241,7 +252,10 @@ fun SignalScreen(
             }
         }
         // Cuadrícula 2×2.
-        Row(horizontalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(SpaceCardGap),
+            modifier = Modifier.fillMaxWidth().staggeredEnter(1)
+        ) {
             MetricCard(
                 title = "SINR",
                 value = fmtNum(snap?.sinr),
@@ -251,6 +265,8 @@ fun SignalScreen(
                 barFraction = metricBarFraction("sinr", snap?.sinr),
                 compact = true,
                 icon = AppIcons.Signal,
+                numericValue = snap?.sinr?.toFloat(),
+                numericFormat = { v -> fmtNum(v.toDouble()) },
                 modifier = Modifier.weight(1f)
             )
             MetricCard(
@@ -263,10 +279,15 @@ fun SignalScreen(
                 compact = true,
                 icon = AppIcons.Target,
                 barGradient = rsrpBarGradient(rsrpQ.first),
+                numericValue = snap?.rsrp?.toFloat(),
+                numericFormat = { v -> fmtNum(v.toDouble()) },
                 modifier = Modifier.weight(1f)
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(SpaceCardGap),
+            modifier = Modifier.fillMaxWidth().staggeredEnter(2)
+        ) {
             MetricCard(
                 title = "RSRQ",
                 value = fmtNum(snap?.rsrq, 1),
@@ -277,6 +298,8 @@ fun SignalScreen(
                 compact = true,
                 icon = AppIcons.Waves,
                 iconTint = Cyan,
+                numericValue = snap?.rsrq?.toFloat(),
+                numericFormat = { v -> fmtNum(v.toDouble(), 1) },
                 modifier = Modifier.weight(1f)
             )
             MetricCard(
@@ -288,11 +311,13 @@ fun SignalScreen(
                 barFraction = metricBarFraction("rssi", snap?.rssi),
                 compact = true,
                 icon = AppIcons.CellTower,
+                numericValue = snap?.rssi?.toFloat(),
+                numericFormat = { v -> fmtNum(v.toDouble()) },
                 modifier = Modifier.weight(1f)
             )
         }
         // Mejores celdas (desde Información).
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(3)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
                 CardHeader(icon = AppIcons.Signal, title = "Mejores celdas")
                 if (topCells.isEmpty()) {
@@ -357,7 +382,7 @@ fun SignalScreen(
             }
         }
         // Velocidades (desde Información; solo Descarga y Subida).
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(4)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
                 CardHeader(icon = AppIcons.Speed, title = "Velocidades")
                 Row(horizontalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
@@ -455,9 +480,32 @@ private fun SpeedBox(
  * Instrumento de salud de Señal (vista v32, SVG 140×140): escala
  * graduada, aro metálico, arco segmentado esmeralda→cian y, en el
  * centro, el porcentaje y la palabra de calidad.
+ *
+ * Animaciones (Etapa 3, vista viva): el arco NO barre desde 0 al
+ * entrar en Señal (el HTML ya trae el valor final); solo anima en
+ * .9s con la curva del token cuando el valor cambia. El número
+ * central se cuenta en 650 ms con easeOutCubic (tweenNum de la
+ * vista) desde el valor mostrado hasta el nuevo; al cargar aparece
+ * directo. La palabra de calidad cambia de color en .5s.
  */
 @Composable
 private fun HealthGauge(percent: Int?, word: String, color: Color) {
+    val reduced = LocalReducedMotion.current
+    val arcFraction by animateFloatAsState(
+        targetValue = (percent ?: 0) / 100f,
+        animationSpec = motionSpec(ArcMs, EaseToken, reduced),
+        label = "arc"
+    )
+    val countedPercent by animateFloatAsState(
+        targetValue = (percent ?: 0).toFloat(),
+        animationSpec = motionSpec(CountMs, EaseOutCubic, reduced),
+        label = "countedPercent"
+    )
+    val animatedWordColor by animateColorAsState(
+        targetValue = color,
+        animationSpec = motionSpec(ColorMs, CssEase, reduced),
+        label = "wordColor"
+    )
     Box(
         modifier = Modifier.size(HealthGaugeSize),
         contentAlignment = Alignment.Center
@@ -511,7 +559,7 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
                 style = Stroke(width = 9.dp.toPx())
             )
             if (percent != null && percent > 0) {
-                val sweep = 360f * percent / 100f
+                val sweep = 360f * arcFraction
                 val arcBrush = Brush.linearGradient(
                     colorStops = arrayOf(
                         0f to Color(0xFF12B981),
@@ -552,7 +600,7 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    text = percent?.toString() ?: "—",
+                    text = if (percent == null) "—" else countedPercent.roundToInt().toString(),
                     color = White,
                     fontFamily = Inter,
                     fontWeight = FontWeight.Bold,
@@ -571,7 +619,7 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
             }
             Text(
                 text = word.uppercase(),
-                color = color,
+                color = animatedWordColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.Bold,
                 fontSize = 11.sp,

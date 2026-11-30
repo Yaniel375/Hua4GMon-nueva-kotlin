@@ -1,32 +1,61 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PopupRadius
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceM
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
+import kotlinx.coroutines.launch
 
 /**
  * Las ventanas emergentes de la app, como hojas inferiores (.sheet) de
@@ -39,14 +68,112 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * comportamiento de descarte también se conserva: tocar el velo,
  * deslizar hacia abajo o pulsar atrás llama a `onDismiss`.
  *
- * Sin animación de salida propia: al cerrarse, el llamador retira el
- * composable (la animación de apertura/cierre de las hojas es Etapa 3).
- * En Python las ventanas conservan el degradado sin desenfoque real;
- * aquí igual: el desenfoque es solo para tarjetas y fondo.
+ * Animación de entrada (Etapa 3, vista viva): el «pop» es entrada
+ * desde 24 px abajo + escala .98→1 en .34s con la curva del token,
+ * más fundido de opacidad en .28s; el velo funde en .28s. Aplica a
+ * las 6 hojas (Tema, Escáner, Reinicio, Confirmación genérica,
+ * Listas blancas, Ayuda). Al cerrar no hay animación de salida: la
+ * vista oculta la hoja al instante (display:none).
+ *
+ * Es un Dialog propio y no ModalBottomSheet: el de Material 3
+ * entra con un deslizamiento de toda la altura de la pantalla y no
+ * permite el pop de 24 px + escala .98 de la vista.
  */
+@Composable
+fun CrystalSheet(
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val reduced = LocalReducedMotion.current
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    val scrimAlpha by animateFloatAsState(
+        targetValue = if (visible) 0.55f else 0f,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "scrim"
+    )
+    val sheetAlpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "sheetAlpha"
+    )
+    val sheetScale by animateFloatAsState(
+        targetValue = if (visible) 1f else 0.98f,
+        animationSpec = motionSpec(SheetMs, EaseToken, reduced),
+        label = "sheetScale"
+    )
+    val sheetOffset by animateFloatAsState(
+        targetValue = if (visible) 0f else 24f,
+        animationSpec = motionSpec(SheetMs, EaseToken, reduced),
+        label = "sheetOffset"
+    )
+    val dragOffset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val dismissThreshold = with(density) { 100.dp.toPx() }
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        // Sin el velo propio del Dialog (dimAmount 0): el velo es
+        // el Box negro de abajo, con su fundido animado.
+        val view = LocalView.current
+        SideEffect {
+            (view.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
+        }
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = scrimAlpha))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { onDismiss() }
+            )
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        alpha = sheetAlpha
+                        scaleX = sheetScale
+                        scaleY = sheetScale
+                        translationY = with(density) { sheetOffset.dp.toPx() } +
+                            dragOffset.value
+                    }
+                    .pointerInput(Unit) {
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (dragOffset.value > dismissThreshold) {
+                                    onDismiss()
+                                } else {
+                                    scope.launch {
+                                        dragOffset.animateTo(0f, spring())
+                                    }
+                                }
+                            },
+                            onVerticalDrag = { _, dragAmount ->
+                                scope.launch {
+                                    dragOffset.snapTo(
+                                        (dragOffset.value + dragAmount).coerceAtLeast(0f)
+                                    )
+                                }
+                            }
+                        )
+                    }
+            ) {
+                content()
+            }
+        }
+    }
+}
 
 /** Hoja de confirmación con botón «Atrás» a la izquierda. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -57,43 +184,35 @@ fun ConfirmDialog(
     /** Confirmar en peligro (rojo): lo usa «Reiniciar el router» en Red. */
     confirmDanger: Boolean = false
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.Transparent,
-        scrimColor = Color.Black.copy(alpha = 0.55f),
-        dragHandle = null,
-        content = {
-            SheetCard {
-                SheetTitle(title)
-                Spacer(Modifier.height(SpaceXS))
-                SheetMessage(message)
-                Spacer(Modifier.height(SpaceS))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SpaceXS)
-                ) {
-                    CrystalButton(
-                        text = "Atrás",
-                        onClick = onDismiss,
-                        height = ButtonHeight,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CrystalButton(
-                        text = confirmText,
-                        onClick = onConfirm,
-                        style = if (confirmDanger) ButtonStyle.Danger else ButtonStyle.Primary,
-                        height = ButtonHeight,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+    CrystalSheet(onDismiss = onDismiss) {
+        SheetCard {
+            SheetTitle(title)
+            Spacer(Modifier.height(SpaceXS))
+            SheetMessage(message)
+            Spacer(Modifier.height(SpaceS))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SpaceXS)
+            ) {
+                CrystalButton(
+                    text = "Atrás",
+                    onClick = onDismiss,
+                    height = ButtonHeight,
+                    modifier = Modifier.weight(1f)
+                )
+                CrystalButton(
+                    text = confirmText,
+                    onClick = onConfirm,
+                    style = if (confirmDanger) ButtonStyle.Danger else ButtonStyle.Primary,
+                    height = ButtonHeight,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
-    )
+    }
 }
 
 /** Hoja informativa (ayuda del escáner, resultado de listas blancas). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InfoDialog(
     title: String,
@@ -101,28 +220,21 @@ fun InfoDialog(
     onDismiss: () -> Unit,
     confirmText: String = "Cerrar"
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.Transparent,
-        scrimColor = Color.Black.copy(alpha = 0.55f),
-        dragHandle = null,
-        content = {
-            SheetCard {
-                SheetTitle(title)
-                Spacer(Modifier.height(SpaceXS))
-                SheetMessage(message)
-                Spacer(Modifier.height(SpaceS))
-                CrystalButton(
-                    text = confirmText,
-                    onClick = onDismiss,
-                    style = ButtonStyle.Primary,
-                    height = ButtonHeight,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+    CrystalSheet(onDismiss = onDismiss) {
+        SheetCard {
+            SheetTitle(title)
+            Spacer(Modifier.height(SpaceXS))
+            SheetMessage(message)
+            Spacer(Modifier.height(SpaceS))
+            CrystalButton(
+                text = confirmText,
+                onClick = onDismiss,
+                style = ButtonStyle.Primary,
+                height = ButtonHeight,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-    )
+    }
 }
 
 /**

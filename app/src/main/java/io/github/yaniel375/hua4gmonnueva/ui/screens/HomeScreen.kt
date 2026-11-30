@@ -1,9 +1,8 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,18 +37,24 @@ import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
+import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
 import io.github.yaniel375.hua4gmonnueva.ui.components.PillAccent
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
+import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
+import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtG
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.ratLabelEs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarHeightLarge
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BarMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontConnBw
@@ -65,13 +70,16 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpinMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import io.github.yaniel375.hua4gmonnueva.ui.totalBandwidth
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -85,7 +93,8 @@ import kotlin.math.roundToInt
  * no entrega ese dato y no se inventa); las filas clave-valor
  * viven en Información → Estación.
  *
- * El giro del botón de actualizar al pulsar es animación (Etapa 3).
+ * El botón de actualizar gira 360° en .7s con `ease` solo al
+ * pulsar (Etapa 3, vista viva); al cargar no gira.
  *
  * El hero «Estado de fijación» muestra la fijación de celda
  * (`fixedCell`, solo local: PCI/EARFCN validados en Celda) con
@@ -104,8 +113,17 @@ fun HomeScreen(
 ) {
     val snap by viewModel.snapshot.collectAsState()
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val toastHost = LocalToastHost.current
     var config by remember { mutableStateOf<RouterConfig?>(null) }
+    // Giro del botón de actualizar (Etapa 3): cada pulsación suma
+    // 360° y la animación lo gira en .7s; al cargar no gira.
+    val reduced = LocalReducedMotion.current
+    var spinAngle by remember { mutableStateOf(0f) }
+    val animatedAngle by animateFloatAsState(
+        targetValue = spinAngle,
+        animationSpec = motionSpec(SpinMs, CssEase, reduced),
+        label = "spin"
+    )
 
     fun loadConfig() {
         scope.launch {
@@ -168,23 +186,29 @@ fun HomeScreen(
                         fontSize = FontHeaderSubtitle
                     )
                 }
-                // Botón circular de actualizar (el giro es Etapa 3).
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(CircleShape)
                         .glassSurface(CircleShape)
                         .border(BorderWidth, GlassBorder, CircleShape)
-                        .clickable {
-                            loadConfig()
-                            Toast.makeText(context, "Datos actualizados", Toast.LENGTH_SHORT).show()
-                        },
+                        .pressEffect(
+                            scale = 0.97f,
+                            brighten = 0.12f,
+                            shape = CircleShape,
+                            onClick = {
+                                spinAngle += 360f
+                                loadConfig()
+                                toastHost.show("Datos actualizados")
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = AppIcons.Refresh,
                         contentDescription = "Actualizar",
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier
+                            .size(20.dp)
+                            .graphicsLayer { rotationZ = animatedAngle },
                         tint = White
                     )
                 }
@@ -192,7 +216,7 @@ fun HomeScreen(
         }
     ) {
         // Hero: estado de fijación.
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -251,7 +275,7 @@ fun HomeScreen(
             }
         }
         // Tarjeta Conexión.
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(1)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -330,7 +354,7 @@ fun HomeScreen(
             }
         }
         // Tarjeta Banda.
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(2)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -396,8 +420,15 @@ fun HomeScreen(
 /** Barra de ancho de banda segmentada (10 tramos de 2 MHz, 12 dp). */
 @Composable
 private fun SegmentedBar(fraction: Float, modifier: Modifier = Modifier) {
+    // El ancho anima en .8s con la curva del token (vista viva).
+    val reduced = LocalReducedMotion.current
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = motionSpec(BarMs, EaseToken, reduced),
+        label = "barFraction"
+    )
     val segments = 10
-    val filled = (fraction.coerceIn(0f, 1f) * segments).roundToInt()
+    val filled = (animatedFraction * segments).roundToInt()
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(2.dp)

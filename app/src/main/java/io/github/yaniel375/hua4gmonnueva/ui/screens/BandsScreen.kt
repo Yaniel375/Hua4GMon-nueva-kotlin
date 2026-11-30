@@ -1,6 +1,5 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -27,8 +25,10 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.BandLockUiState
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.CircleBackButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
+import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
+import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
@@ -68,7 +68,7 @@ fun BandsScreen(
     onApplied: () -> Unit
 ) {
     val snap by viewModel.snapshot.collectAsState()
-    val context = LocalContext.current
+    val toastHost = LocalToastHost.current
     var applyError by remember { mutableStateOf<String?>(null) }
 
     // El panel necesita el snapshot para las advertencias de Band Lock.
@@ -81,7 +81,7 @@ fun BandsScreen(
     // en onDone el panel ya no está en composición.
     fun showSuccessToast() {
         bandLockState.toastText?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            toastHost.show(it)
             bandLockState.clearToast()
         }
     }
@@ -136,7 +136,8 @@ fun BandsScreen(
         BandLockPanel(
             state = bandLockState,
             viewModel = viewModel,
-            rowsOnly = true
+            rowsOnly = true,
+            modifier = Modifier.staggeredEnter(0)
         )
         if (applyError != null) {
             Text(
@@ -145,7 +146,7 @@ fun BandsScreen(
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = FontBody,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().staggeredEnter(1)
             )
         } else {
             Text(
@@ -153,7 +154,7 @@ fun BandsScreen(
                 color = SecondaryText,
                 fontFamily = Inter,
                 fontSize = FontBody,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().staggeredEnter(1)
             )
         }
         CrystalButton(
@@ -174,7 +175,7 @@ fun BandsScreen(
             style = ButtonStyle.Primary,
             enabled = !bandLockState.busy,
             fontSize = 14.5.sp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().staggeredEnter(2)
         )
         CrystalButton(
             text = "Quitar fijación",
@@ -193,7 +194,7 @@ fun BandsScreen(
                 }
             },
             enabled = !bandLockState.busy,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().staggeredEnter(3)
         )
     }
 }

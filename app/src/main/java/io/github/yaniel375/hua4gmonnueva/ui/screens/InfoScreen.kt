@@ -33,6 +33,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.PillAccent
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
+import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.ratLabelEs
@@ -163,7 +164,7 @@ fun InfoScreen(
         }
     ) {
         // Estación.
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
                 CardHeader(icon = AppIcons.CellTower, title = "Estación")
                 InfoRows(
@@ -180,7 +181,7 @@ fun InfoScreen(
             }
         }
         // SIM y dispositivo.
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(1)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceCardGap)) {
                 CardHeader(icon = AppIcons.SimCard, title = "SIM y dispositivo")
                 InfoRows(

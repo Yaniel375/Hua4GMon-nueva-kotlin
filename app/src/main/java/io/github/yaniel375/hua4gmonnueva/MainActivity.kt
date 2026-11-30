@@ -11,6 +11,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,14 +21,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -37,7 +46,11 @@ import io.github.yaniel375.hua4gmonnueva.data.RouterViewModelFactory
 import io.github.yaniel375.hua4gmonnueva.ui.AppSettings
 import io.github.yaniel375.hua4gmonnueva.ui.components.BandLockUiState
 import io.github.yaniel375.hua4gmonnueva.ui.components.BottomBarVariant
+import io.github.yaniel375.hua4gmonnueva.ui.components.LocalEnterKey
+import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.PillBottomBar
+import io.github.yaniel375.hua4gmonnueva.ui.components.ToastHost
+import io.github.yaniel375.hua4gmonnueva.ui.components.ToastHostState
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
 import io.github.yaniel375.hua4gmonnueva.ui.screens.BandsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.CellScreen
@@ -49,8 +62,13 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.NetworkScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Hua4GMonTheme
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
+import io.github.yaniel375.hua4gmonnueva.ui.theme.rememberReducedMotion
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -227,6 +245,28 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Hua4GMonApp(activity: MainActivity) {
     val navController = rememberNavController()
+    // Animaciones (Etapa 3, vista viva): movimiento reducido se lee
+    // una sola vez al arrancar; el estado del toast es único para
+    // toda la app; enterKey se incrementa en cada cambio de destino
+    // y dispara de nuevo la entrada escalonada de cada pantalla
+    // (la vista la repite en cada entrada; al volver del segundo
+    // plano NO se re-anima, por eso no se usa ON_RESUME).
+    val reduced = rememberReducedMotion()
+    val toastHostState = remember { ToastHostState() }
+    var enterKey by remember { mutableIntStateOf(0) }
+    DisposableEffect(navController) {
+        val listener = object : NavController.OnDestinationChangedListener {
+            override fun onDestinationChanged(
+                controller: NavController,
+                destination: androidx.navigation.NavDestination,
+                arguments: Bundle?
+            ) {
+                enterKey++
+            }
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val current = NavDestination.fromRoute(backStackEntry?.destination?.route)
     // Barra del grupo Inicio (Inicio, Bandas, Señal, Red, Menú) para
@@ -258,6 +298,11 @@ fun Hua4GMonApp(activity: MainActivity) {
     // se entra directo en DEMO ni en la última pantalla.
     val startDestination = NavDestination.Connection
 
+    CompositionLocalProvider(
+        LocalReducedMotion provides reduced,
+        LocalToastHost provides toastHostState,
+        LocalEnterKey provides enterKey
+    ) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -268,7 +313,15 @@ fun Hua4GMonApp(activity: MainActivity) {
             NavHost(
                 navController = navController,
                 startDestination = startDestination.route,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                // Cambio de pantalla de la vista viva: solo fundido
+                // de opacidad en .28s al entrar; al salir,
+                // instantáneo (display:none). Con movimiento
+                // reducido, instantáneo en ambos sentidos.
+                enterTransition = { fadeIn(motionSpec(UiMs, CssEase, reduced)) },
+                exitTransition = { fadeOut(snap()) },
+                popEnterTransition = { fadeIn(motionSpec(UiMs, CssEase, reduced)) },
+                popExitTransition = { fadeOut(snap()) }
             ) {
                 composable(NavDestination.Home.route) {
                     HomeScreen(
@@ -393,5 +446,14 @@ fun Hua4GMonApp(activity: MainActivity) {
                     )
             )
         }
+        // Toast propio de la vista (Etapa 3): píldora a 104 dp del
+        // borde inferior, visible 2600 ms, sobre la barra inferior.
+        ToastHost(
+            state = toastHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 104.dp)
+        )
+    }
     }
 }

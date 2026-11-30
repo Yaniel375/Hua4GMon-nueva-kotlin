@@ -1,9 +1,9 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,11 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -31,12 +28,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,17 +51,22 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
+import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
+import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
+import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
+import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.qualityColor
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
@@ -75,6 +76,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
@@ -82,7 +84,9 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -111,7 +115,7 @@ fun NetworkScreen(
 ) {
     val snap by viewModel.snapshot.collectAsState()
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val toastHost = LocalToastHost.current
     val clipboard = LocalClipboardManager.current
 
     // Línea de estado única de la pantalla (vista v32).
@@ -135,7 +139,7 @@ fun NetworkScreen(
     var whitelistError by remember { mutableStateOf<String?>(null) }
 
     fun toast(text: String) {
-        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        toastHost.show(text)
     }
 
     // Mientras hay una operación en curso, los 8 botones de Red
@@ -291,12 +295,13 @@ fun NetworkScreen(
             state = bandLockState,
             viewModel = viewModel,
             onConfig = { config -> antennaCode = config.antenna },
-            showStatus = false
+            showStatus = false,
+            modifier = Modifier.staggeredEnter(0)
         )
         // Antena (relleno 12×16 px de la vista viva).
         CrystalCard(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().staggeredEnter(1)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -328,7 +333,7 @@ fun NetworkScreen(
         // Gestión del router (radio 16 px, relleno 12 px, igual que Acciones).
         CrystalCard(
             compact = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().staggeredEnter(2)
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -501,6 +506,10 @@ private fun CardHeaderRow(
  * Botón de modo de antena de la vista viva: 48 dp, texto 12,5 sp,
  * icono 15 dp. Activo: fondo esmeralda 15 %, borde 48 %, texto
  * #C9FFE7. Inactivo: cristal, texto blanco.
+ *
+ * Animaciones (Etapa 3): presión .97 + brillo 1.28; el activo
+ * (velo, borde y color del contenido) anima en .28s; la opacidad
+ * de deshabilitado también anima en .28s.
  */
 @Composable
 private fun AntennaModeButton(
@@ -510,33 +519,64 @@ private fun AntennaModeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val reduced = LocalReducedMotion.current
+    val veilAlpha by animateFloatAsState(
+        targetValue = if (active) 0.15f else 0f,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "veilAlpha"
+    )
+    val borderAlpha by animateFloatAsState(
+        targetValue = if (active) 0.48f else 0f,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "borderAlpha"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (active) AntennaActiveText else White,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "contentColor"
+    )
+    val disabledAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.45f,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "disabledAlpha"
+    )
     val shape = PillShape
     Box(
         modifier = modifier
             .height(ButtonHeight)
-            .clip(shape)
-            .then(
-                if (active) {
-                    Modifier
-                        .background(Emerald.copy(alpha = 0.15f), shape)
-                        .border(BorderWidth, Emerald.copy(alpha = 0.48f), shape)
-                } else Modifier.glassSurface(shape)
+            .pressEffect(
+                scale = 0.97f,
+                brighten = 0.12f,
+                enabled = enabled,
+                shape = shape,
+                onClick = onClick
             )
-            .clickable(enabled = enabled, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.45f),
+            .graphicsLayer { alpha = disabledAlpha },
         contentAlignment = Alignment.Center
     ) {
+        // Base cristal siempre; el velo esmeralda y el borde animan.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .glassSurface(shape)
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(Emerald.copy(alpha = veilAlpha), shape)
+                .border(BorderWidth, Emerald.copy(alpha = borderAlpha), shape)
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = antennaIcon(mode),
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
-                tint = if (active) AntennaActiveText else White
+                tint = contentColor
             )
             Spacer(Modifier.width(6.dp))
             Text(
                 text = mode.labelEs,
-                color = if (active) AntennaActiveText else White,
+                color = contentColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.5.sp,
@@ -549,11 +589,11 @@ private fun AntennaModeButton(
 /**
  * Hoja de listas blancas de la vista viva: se abre al pulsar el
  * botón y ejecuta la prueba real; cada fila pasa de «Probando…» a
- * su resultado real («TCP ✓ · TLS ✓ · OK» o el error), una cada
- * ~280 ms, y el veredicto queda dentro de la hoja. Nada de esto se
- * simula: los resultados y el veredicto vienen del núcleo.
+ * su resultado real («TCP ✓ · TLS ✓ · OK» o el error), la primera
+ * a los 500 ms y una cada 280 ms, y el veredicto queda dentro de
+ * la hoja. Nada de esto se simula: los resultados y el veredicto
+ * vienen del núcleo.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WhitelistSheet(
     report: WhitelistReport?,
@@ -566,82 +606,77 @@ private fun WhitelistSheet(
     LaunchedEffect(report) {
         revealed = 0
         if (report != null) {
+            // Vista viva: primera fila a los 500 ms, una cada 280 ms.
+            delay(500)
             val total = report.white.size + report.neutral.size
             repeat(total) {
-                delay(280)
                 revealed++
+                delay(280)
             }
         }
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.Transparent,
-        scrimColor = Color.Black.copy(alpha = 0.55f),
-        dragHandle = null,
-        content = {
-            SheetCard {
-                SheetTitle("Listas blancas")
-                Spacer(Modifier.height(SpaceXS))
-                WhitelistGroup(
-                    label = "En la lista blanca del operador",
-                    hosts = WhitelistHostsRu,
-                    results = report?.white ?: emptyList(),
-                    revealed = revealed,
-                    offset = 0
-                )
-                Spacer(Modifier.height(SpaceXS))
-                WhitelistGroup(
-                    label = "Control · sitios neutrales",
-                    hosts = ControlHostsNeutral,
-                    results = report?.neutral ?: emptyList(),
-                    revealed = revealed,
-                    offset = report?.white?.size ?: WhitelistHostsRu.size
-                )
-                if (report != null) {
-                    Spacer(Modifier.height(SpaceS))
-                    Text(
-                        text = report.title,
-                        color = White,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = FontSectionTitle
-                    )
-                    Text(
-                        text = report.detail,
-                        color = SecondaryText,
-                        fontFamily = Inter,
-                        fontSize = FontBody
-                    )
-                }
-                if (error != null) {
-                    Spacer(Modifier.height(SpaceS))
-                    Text(
-                        text = error,
-                        color = Red,
-                        fontFamily = Inter,
-                        fontSize = FontBody
-                    )
-                }
+    CrystalSheet(onDismiss = onDismiss) {
+        SheetCard {
+            SheetTitle("Listas blancas")
+            Spacer(Modifier.height(SpaceXS))
+            WhitelistGroup(
+                label = "En la lista blanca del operador",
+                hosts = WhitelistHostsRu,
+                results = report?.white ?: emptyList(),
+                revealed = revealed,
+                offset = 0
+            )
+            Spacer(Modifier.height(SpaceXS))
+            WhitelistGroup(
+                label = "Control · sitios neutrales",
+                hosts = ControlHostsNeutral,
+                results = report?.neutral ?: emptyList(),
+                revealed = revealed,
+                offset = report?.white?.size ?: WhitelistHostsRu.size
+            )
+            if (report != null) {
                 Spacer(Modifier.height(SpaceS))
-                Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                    CrystalButton(
-                        text = "Repetir prueba",
-                        onClick = onRepeat,
-                        style = ButtonStyle.Primary,
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CrystalButton(
-                        text = "Cerrar",
-                        onClick = onDismiss,
-                        enabled = !busy,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                Text(
+                    text = report.title,
+                    color = White,
+                    fontFamily = Inter,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = FontSectionTitle
+                )
+                Text(
+                    text = report.detail,
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = FontBody
+                )
+            }
+            if (error != null) {
+                Spacer(Modifier.height(SpaceS))
+                Text(
+                    text = error,
+                    color = Red,
+                    fontFamily = Inter,
+                    fontSize = FontBody
+                )
+            }
+            Spacer(Modifier.height(SpaceS))
+            Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                CrystalButton(
+                    text = "Repetir prueba",
+                    onClick = onRepeat,
+                    style = ButtonStyle.Primary,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f)
+                )
+                CrystalButton(
+                    text = "Cerrar",
+                    onClick = onDismiss,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
-    )
+    }
 }
 
 /** Grupo de destinos de la hoja: nombre a la izquierda, resultado a la derecha. */

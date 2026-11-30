@@ -1,47 +1,54 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.CircleShape
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BackButtonWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
+import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
 /**
  * El ÚNICO botón de la app. Todos son píldora (radio = alto/2), 48 dp
  * de alto: Primario esmeralda sólido (texto negro), Secundario de
  * cristal (texto blanco) y Peligro (tinte rojo, texto #FFD7D7).
- * Deshabilitado → alfa 0,45.
+ *
+ * Presión de la vista viva (Etapa 3): escala .97 + brillo 1.28 en
+ * .16s con la `ease` de CSS. Deshabilitado → alfa 0,45 con
+ * transición de .28s (la vista: `btn:disabled` opacidad .45 en .28s).
  *
  * `fontSize`/`iconSize` permiten las medidas exactas de cada vista:
  * las cuadrículas de Red usan texto 13 sp e icono 16 dp; el resto
@@ -71,10 +78,15 @@ fun CrystalButton(
         ButtonStyle.Secondary -> null to White
         ButtonStyle.Danger -> null to dangerText
     }
+    val reduced = LocalReducedMotion.current
+    val disabledAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.45f,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "disabledAlpha"
+    )
     Box(
         modifier = modifier
             .height(height)
-            .clip(PillShape)
             .then(
                 when {
                     solidColor != null -> Modifier.background(solidColor, PillShape)
@@ -84,8 +96,14 @@ fun CrystalButton(
                     else -> Modifier.glassSurface(PillShape)
                 }
             )
-            .clickable(enabled = enabled, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.45f),
+            .pressEffect(
+                scale = 0.97f,
+                brighten = 0.12f,
+                enabled = enabled,
+                shape = PillShape,
+                onClick = onClick
+            )
+            .alpha(disabledAlpha),
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -137,10 +155,14 @@ fun CircleBackButton(
     Box(
         modifier = modifier
             .size(ButtonHeight)
-            .clip(CircleShape)
             .glassSurface(CircleShape)
             .border(BorderWidth, GlassBorder, CircleShape)
-            .clickable(onClick = onClick),
+            .pressEffect(
+                scale = 0.97f,
+                brighten = 0.12f,
+                shape = CircleShape,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(

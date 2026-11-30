@@ -43,9 +43,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
 import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.InfoDialog
+import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
+import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
@@ -94,6 +96,7 @@ fun ConnectionScreen(
     onConnected: () -> Unit
 ) {
     val context = LocalContext.current
+    val toastHost = LocalToastHost.current
     val scope = rememberCoroutineScope()
     var host by remember { mutableStateOf(settings.host) }
     var username by remember { mutableStateOf(settings.username) }
@@ -122,11 +125,7 @@ fun ConnectionScreen(
             ConnectionStatus.Connected -> {
                 awaitingConnection = false
                 if (!pendingDemo) {
-                    Toast.makeText(
-                        context,
-                        "Conectado al router ${host.trim()}",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    toastHost.show("Conectado al router ${host.trim()}")
                 }
                 pendingDemo = false
                 onConnected()
@@ -180,11 +179,7 @@ fun ConnectionScreen(
             searching = false
             if (found != null) {
                 host = found.ip
-                Toast.makeText(
-                    context,
-                    "Router encontrado en ${found.ip}",
-                    Toast.LENGTH_SHORT
-                ).show()
+                toastHost.show("Router encontrado en ${found.ip}")
             } else {
                 errorText = "No se encontró ningún router Huawei en tu red."
             }
@@ -226,7 +221,7 @@ fun ConnectionScreen(
             }
         }
     ) {
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
                 FieldLabel("IP o host del router")
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -295,7 +290,8 @@ fun ConnectionScreen(
                 text = notice,
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontBody
+                fontSize = FontBody,
+                modifier = Modifier.fillMaxWidth().staggeredEnter(1)
             )
         }
         CrystalButton(
@@ -311,9 +307,12 @@ fun ConnectionScreen(
             },
             style = ButtonStyle.Primary,
             enabled = !busy && !searching,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().staggeredEnter(2)
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(SpaceXS)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(SpaceXS),
+            modifier = Modifier.fillMaxWidth().staggeredEnter(3)
+        ) {
             CrystalButton(
                 text = "Modo de prueba",
                 icon = AppIcons.Flask,
@@ -322,11 +321,7 @@ fun ConnectionScreen(
                     onClearNotice()
                     pendingDemo = true
                     awaitingConnection = true
-                    Toast.makeText(
-                        context,
-                        "Modo de prueba · datos simulados",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    toastHost.show("Modo de prueba · datos simulados")
                     onUseDemo()
                 },
                 enabled = !busy && !searching,

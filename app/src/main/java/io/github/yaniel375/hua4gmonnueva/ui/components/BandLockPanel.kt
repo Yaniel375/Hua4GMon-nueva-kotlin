@@ -1,9 +1,8 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
-import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.BandFreqMap
@@ -42,6 +40,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BandRowHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBandName
@@ -53,13 +52,16 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RowHighlightRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -381,28 +383,37 @@ private fun BandRow(
         val t = "B$band" + if (freq != null && freq.all { it.isDigit() }) " · $freq MHz" else ""
         t to "EARFCN —"
     }
+    // Fila marcada de la vista viva: fondo esmeralda 7 % + borde
+    // interior 16 %, con transición de .28s; la fila se presiona
+    // (.99 + brillo 1.25) como las filas de banda de la vista.
+    val reduced = LocalReducedMotion.current
+    val selectedBg by animateColorAsState(
+        targetValue = if (selected) Emerald.copy(alpha = 0.07f) else Color.Transparent,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "rowBg"
+    )
+    val selectedBorder by animateColorAsState(
+        targetValue = if (selected) Emerald.copy(alpha = 0.16f) else Color.Transparent,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "rowBorder"
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(BandRowHeight)
-            .clip(RoundedCornerShape(RowHighlightRadius))
-            .then(
-                if (selected) {
-                    // Fila marcada de la vista viva: fondo esmeralda 7 %
-                    // + borde interior 16 %.
-                    Modifier
-                        .background(
-                            Emerald.copy(alpha = 0.07f),
-                            RoundedCornerShape(RowHighlightRadius)
-                        )
-                        .border(
-                            BorderWidth,
-                            Emerald.copy(alpha = 0.16f),
-                            RoundedCornerShape(RowHighlightRadius)
-                        )
-                } else Modifier
+            .background(selectedBg, RoundedCornerShape(RowHighlightRadius))
+            .border(
+                BorderWidth,
+                selectedBorder,
+                RoundedCornerShape(RowHighlightRadius)
             )
-            .clickable(enabled = enabled) { onToggle() }
+            .pressEffect(
+                scale = 0.99f,
+                brighten = 0.10f,
+                enabled = enabled,
+                shape = RoundedCornerShape(RowHighlightRadius),
+                onClick = onToggle
+            )
             .padding(horizontal = SpaceXXS),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -454,10 +465,10 @@ fun BandLockPanel(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val toastHost = LocalToastHost.current
     LaunchedEffect(state.toastText) {
         state.toastText?.let {
-            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            toastHost.show(it)
             state.clearToast()
         }
     }

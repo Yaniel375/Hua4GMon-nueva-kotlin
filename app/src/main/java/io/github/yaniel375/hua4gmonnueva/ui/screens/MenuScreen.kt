@@ -1,7 +1,6 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import android.widget.Toast
-import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -9,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,11 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,12 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,6 +46,8 @@ import io.github.yaniel375.hua4gmonnueva.data.Snapshot
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
+import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
+import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
@@ -60,9 +55,13 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetMessage
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ToggleSwitch
+import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
+import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
@@ -72,9 +71,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MenuRowHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
+import io.github.yaniel375.hua4gmonnueva.ui.theme.RadarPulseMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
@@ -123,7 +124,7 @@ fun MenuScreen(
 ) {
     var showScanner by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
-    val context = LocalContext.current
+    val toastHost = LocalToastHost.current
 
     ScreenScaffold(
         isDemo = isDemo,
@@ -140,7 +141,7 @@ fun MenuScreen(
             )
         }
     ) {
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
                 MenuRow(
                     icon = AppIcons.Radar,
@@ -166,12 +167,10 @@ fun MenuScreen(
                             active = isDemo,
                             onToggle = {
                                 val next = !isDemo
-                                Toast.makeText(
-                                    context,
+                                toastHost.show(
                                     if (next) "Modo demo activado"
-                                    else "Modo demo desactivado",
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                    else "Modo demo desactivado"
+                                )
                                 onDemoChange(next)
                             }
                         )
@@ -179,7 +178,7 @@ fun MenuScreen(
                 )
             }
         }
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(1)) {
             Column {
                 CrystalButton(
                     text = "Desconectar",
@@ -207,7 +206,8 @@ fun MenuScreen(
             fontSize = 12.5.sp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 30.dp),
+                .padding(top = 30.dp)
+                .staggeredEnter(2),
             textAlign = TextAlign.Center
         )
     }
@@ -242,8 +242,19 @@ private fun MenuRow(
         modifier = modifier
             .fillMaxWidth()
             .height(MenuRowHeight)
-            .clip(PillShape)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
+            .then(
+                if (onClick != null) {
+                    // Fila de Menú de la vista: presión .98 + brillo 1.22.
+                    Modifier.pressEffect(
+                        scale = 0.98f,
+                        brighten = 0.08f,
+                        shape = PillShape,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier.clip(PillShape)
+                }
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -313,7 +324,6 @@ private fun MenuRow(
  * arranca al abrir la hoja y se detiene al cerrarla; cada snapshot
  * nuevo se observa (Survey.observe).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScannerSheet(
     viewModel: RouterViewModel,
@@ -333,13 +343,7 @@ private fun ScannerSheet(
     }
     val cells = survey.ranked()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.Transparent,
-        scrimColor = Color.Black.copy(alpha = 0.55f),
-        dragHandle = null
-    ) {
+    CrystalSheet(onDismiss = onDismiss) {
         SheetCard {
             SheetTitle("Escáner de celdas")
             Spacer(Modifier.height(SpaceS))
@@ -394,22 +398,31 @@ private fun scannerCellLine(snap: Snapshot): String {
 }
 
 /**
- * Radar de 54 dp: tres anillos concéntricos y una cuña de barrido
- * que gira (2,4 s por vuelta) mientras se escanea.
+ * Radar de 54 dp (vista v32, Etapa 3, CORRECCIÓN): tres anillos
+ * concéntricos y punto central que pulsan en opacidad (1 ↔ .35)
+ * en ciclo de 1,4 s ease-in-out infinito. NO gira: la rotación de
+ * 2,4 s/vuelta que tenía Kotlin era incorrecta (en la fuente no
+ * hay ningún rotate para el escáner) y se quitó, junto con la
+ * cuña de barrido.
  */
 @Composable
 private fun RadarIcon(modifier: Modifier = Modifier) {
-    val sweep = rememberInfiniteTransition(label = "radar")
-    val angle by sweep.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
+    val reduced = LocalReducedMotion.current
+    val pulse = rememberInfiniteTransition(label = "radarPulse")
+    val radarAlpha by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.35f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
+            animation = tween(RadarPulseMs / 2, easing = CssEase),
+            repeatMode = RepeatMode.Reverse
         ),
-        label = "sweep"
+        label = "radarAlpha"
     )
-    Canvas(modifier = modifier.size(54.dp)) {
+    Canvas(
+        modifier = modifier
+            .size(54.dp)
+            .graphicsLayer { alpha = if (reduced) 1f else radarAlpha }
+    ) {
         val r = size.minDimension / 2f
         drawCircle(
             color = Emerald.copy(alpha = 0.35f),
@@ -425,14 +438,6 @@ private fun RadarIcon(modifier: Modifier = Modifier) {
             color = Emerald.copy(alpha = 0.12f),
             radius = r * 0.33f,
             style = Stroke(1.dp.toPx())
-        )
-        drawArc(
-            color = Emerald.copy(alpha = 0.30f),
-            startAngle = angle - 60f,
-            sweepAngle = 60f,
-            useCenter = true,
-            topLeft = Offset.Zero,
-            size = size
         )
         drawCircle(color = Emerald, radius = 3.dp.toPx(), center = center)
     }
@@ -450,16 +455,20 @@ private const val ThemeParagraph =
  * #34F5A5 → #1FBF86) y marca de elegida, y «Listo» a 48 px. No hay
  * opción cian.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThemeSheet(onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color.Transparent,
-        scrimColor = Color.Black.copy(alpha = 0.55f),
-        dragHandle = null
-    ) {
+    val reduced = LocalReducedMotion.current
+    // Pop del punto del radio seleccionado (vista viva): escala
+    // .3→1 en .3s con la curva del token, al aparecer la hoja.
+    val checkScale = remember { Animatable(0.3f) }
+    LaunchedEffect(Unit) {
+        if (reduced) {
+            checkScale.snapTo(1f)
+        } else {
+            checkScale.animateTo(1f, tween(300, easing = EaseToken))
+        }
+    }
+    CrystalSheet(onDismiss = onDismiss) {
         SheetCard {
             SheetTitle("Tema")
             Spacer(Modifier.height(SpaceXS))
@@ -490,7 +499,12 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
                 Icon(
                     imageVector = AppIcons.Check,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer {
+                            scaleX = checkScale.value
+                            scaleY = checkScale.value
+                        },
                     tint = Emerald
                 )
             }

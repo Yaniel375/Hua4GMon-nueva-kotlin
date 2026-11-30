@@ -1,5 +1,7 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,8 +33,14 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarHeightSmall
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BarMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ColorMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CountMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseOutCubic
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontUnit
@@ -39,15 +48,18 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontValue
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import kotlin.math.roundToInt
 
 /**
  * Barra de progreso fina (2×2 de Señal, ancho de banda de Inicio).
+ * El ancho anima en .8s con la curva del token (vista viva).
  */
 @Composable
 fun ProgressBar(
@@ -56,6 +68,12 @@ fun ProgressBar(
     height: Dp = BarHeightSmall,
     modifier: Modifier = Modifier
 ) {
+    val reduced = LocalReducedMotion.current
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = motionSpec(BarMs, EaseToken, reduced),
+        label = "barFraction"
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -65,7 +83,7 @@ fun ProgressBar(
     ) {
         Box(
             Modifier
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                .fillMaxWidth(animatedFraction)
                 .fillMaxHeight()
                 .clip(PillShape)
                 .background(color)
@@ -89,7 +107,8 @@ private fun sampleGradient(stops: List<Color>, fraction: Float): Color {
 /**
  * Barra segmentada con degradado (vista v32, `.bar.seg`): 10 tramos
  * de 5 dp con 2 dp de separación; los tramos llenos muestrean el
- * degradado, los vacíos quedan en el color de pista.
+ * degradado, los vacíos quedan en el color de pista. La fracción
+ * anima en .8s con la curva del token (vista viva).
  */
 @Composable
 private fun SegmentedGradientBar(
@@ -97,8 +116,14 @@ private fun SegmentedGradientBar(
     gradient: List<Color>,
     modifier: Modifier = Modifier
 ) {
+    val reduced = LocalReducedMotion.current
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = motionSpec(BarMs, EaseToken, reduced),
+        label = "barFraction"
+    )
     val segments = 10
-    val filled = (fraction.coerceIn(0f, 1f) * segments).roundToInt()
+    val filled = (animatedFraction * segments).roundToInt()
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -123,6 +148,12 @@ private fun SegmentedGradientBar(
  * espaciado de letra, valor grande, unidad, estado y barra.
  * Es la ÚNICA tarjeta de métrica de la app (Señal e Inicio).
  *
+ * Animaciones de la vista viva (Etapa 3): el color del valor y de
+ * la palabra de calidad cambia en .5s; con `numericValue` el valor
+ * se cuenta en 650 ms con easeOutCubic al cambiar (tweenNum de la
+ * vista: al cargar aparece directo, porque animateFloatAsState
+ * arranca en el valor objetivo en la primera composición).
+ *
  * La variante compacta (`compact = true`, con `icon`) es la de las
  * tarjetas de intensidad de Señal de la vista viva v32: etiqueta
  * 11 sp, valor 21 sp en JetBrains Mono, unidad y calidad 11,5 sp,
@@ -145,8 +176,33 @@ fun MetricContent(
     icon: ImageVector? = null,
     iconTint: Color = Emerald,
     barGradient: List<Color>? = null,
+    /** Valor numérico para el conteo animado (null → sin conteo). */
+    numericValue: Float? = null,
+    /** Formato del valor contado (p. ej. `{ fmtNum(it.toDouble()) }`). */
+    numericFormat: ((Float) -> String)? = null,
     modifier: Modifier = Modifier
 ) {
+    val reduced = LocalReducedMotion.current
+    val animatedValueColor by animateColorAsState(
+        targetValue = valueColor,
+        animationSpec = motionSpec(ColorMs, CssEase, reduced),
+        label = "valueColor"
+    )
+    val animatedStatusColor by animateColorAsState(
+        targetValue = statusColor,
+        animationSpec = motionSpec(ColorMs, CssEase, reduced),
+        label = "statusColor"
+    )
+    val animatedNumber by animateFloatAsState(
+        targetValue = numericValue ?: 0f,
+        animationSpec = motionSpec(CountMs, EaseOutCubic, reduced),
+        label = "countedValue"
+    )
+    val shownValue = if (numericValue != null && numericFormat != null) {
+        numericFormat(animatedNumber)
+    } else {
+        value
+    }
     val labelSize = if (compact) 11.sp else FontLabel
     val smallSize = if (compact) 11.5.sp else FontUnit
     Column(
@@ -192,8 +248,8 @@ fun MetricContent(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = value,
-                color = valueColor,
+                text = shownValue,
+                color = animatedValueColor,
                 fontFamily = if (compact) JetBrainsMono else Inter,
                 fontWeight = FontWeight.Bold,
                 fontSize = valueFontSize
@@ -211,7 +267,7 @@ fun MetricContent(
         if (status != null) {
             Text(
                 text = status,
-                color = statusColor,
+                color = animatedStatusColor,
                 fontFamily = Inter,
                 fontSize = smallSize
             )
@@ -254,6 +310,8 @@ fun MetricCard(
     icon: ImageVector? = null,
     iconTint: Color = Emerald,
     barGradient: List<Color>? = null,
+    numericValue: Float? = null,
+    numericFormat: ((Float) -> String)? = null,
     modifier: Modifier = Modifier
 ) {
     if (compact) {
@@ -275,7 +333,9 @@ fun MetricCard(
                 compact = true,
                 icon = icon,
                 iconTint = iconTint,
-                barGradient = barGradient
+                barGradient = barGradient,
+                numericValue = numericValue,
+                numericFormat = numericFormat
             )
         }
     } else {
@@ -288,7 +348,9 @@ fun MetricCard(
                 status = status,
                 statusColor = statusColor,
                 barFraction = barFraction,
-                barColor = barColor
+                barColor = barColor,
+                numericValue = numericValue,
+                numericFormat = numericFormat
             )
         }
     }

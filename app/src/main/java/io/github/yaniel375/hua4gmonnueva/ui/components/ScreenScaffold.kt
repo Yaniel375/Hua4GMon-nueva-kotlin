@@ -129,7 +129,7 @@ fun ScreenScaffold(
         ) {
             header()
             if (isDemo && showDemoPill) {
-                DemoPill(visible = true)
+                DemoPill(visible = true, modifier = Modifier.staggeredEnter(0))
             }
             content()
         }

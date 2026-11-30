@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -33,9 +32,11 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.CircleBackButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
+import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
+import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
@@ -80,7 +81,7 @@ fun CellScreen(
     onCleared: () -> Unit
 ) {
     val snap by viewModel.snapshot.collectAsState()
-    val context = LocalContext.current
+    val toastHost = LocalToastHost.current
     val pciFocus = remember { FocusRequester() }
     val earfcnFocus = remember { FocusRequester() }
     var pciText by remember { mutableStateOf("") }
@@ -114,11 +115,7 @@ fun CellScreen(
             return
         }
         error = null
-        Toast.makeText(
-            context,
-            "Celda fijada · PCI $pci · EARFCN $earfcn",
-            Toast.LENGTH_SHORT
-        ).show()
+        toastHost.show("Celda fijada · PCI $pci · EARFCN $earfcn")
         onFixed(pci, earfcn)
     }
 
@@ -126,7 +123,7 @@ fun CellScreen(
         error = null
         pciText = snap?.pci?.toString() ?: ""
         earfcnText = snap?.earfcn?.toString() ?: ""
-        Toast.makeText(context, "Fijación de celda retirada", Toast.LENGTH_SHORT).show()
+        toastHost.show("Fijación de celda retirada")
         onCleared()
     }
 
@@ -151,7 +148,7 @@ fun CellScreen(
             )
         }
     ) {
-        CrystalCard(modifier = Modifier.fillMaxWidth()) {
+        CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
                 // Cabecera interior: baldosa 36 dp con pin en cian.
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -222,19 +219,19 @@ fun CellScreen(
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = FontBody,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().staggeredEnter(1)
             )
         }
         CrystalButton(
             text = "Fijar celda",
             onClick = { fixCell() },
             style = ButtonStyle.Primary,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().staggeredEnter(2)
         )
         CrystalButton(
             text = "Quitar fijación",
             onClick = { clearFixation() },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().staggeredEnter(3)
         )
     }
 }

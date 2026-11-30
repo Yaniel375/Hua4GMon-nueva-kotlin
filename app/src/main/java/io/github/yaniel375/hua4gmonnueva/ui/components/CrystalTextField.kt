@@ -1,5 +1,6 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,13 +30,17 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FieldShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontField
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
 /**
  * El ÚNICO campo de texto de la app (Conexión y Celda). Radio 16 dp,
@@ -61,17 +66,19 @@ fun CrystalTextField(
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
+    // Anillo de foco de la referencia (0 0 0 3px esmeralda 18 %):
+    // aparece en .28s al enfocar (vista viva). El borde del propio
+    // OutlinedTextField lo anima Material 3 por su cuenta.
+    val reduced = LocalReducedMotion.current
+    val ringAlpha by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "focusRing"
+    )
     Box(
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
-            .then(
-                if (focused) {
-                    // Anillo de foco de la referencia (0 0 0 3px esmeralda 18 %).
-                    Modifier.border(3.dp, Emerald.copy(alpha = 0.18f), FieldShape)
-                } else {
-                    Modifier
-                }
-            )
+            .border(3.dp, Emerald.copy(alpha = 0.18f * ringAlpha), FieldShape)
     ) {
         OutlinedTextField(
             value = value,

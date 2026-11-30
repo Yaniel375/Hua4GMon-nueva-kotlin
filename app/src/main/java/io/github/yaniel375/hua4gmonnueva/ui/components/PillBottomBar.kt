@@ -1,7 +1,7 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,25 +11,29 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.MintActiveAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillPadding
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.TabLabelGap
+import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
 /** Variante de la barra inferior: principal o del grupo Inicio. */
 enum class BottomBarVariant { Main, HomeGroup }
@@ -95,14 +99,29 @@ fun PillBottomBar(
     ) {
         for ((destination, icon, hasLabel) in items) {
             val active = destination == current
+            // Fondo/borde/color del activo en .28s (vista viva); el
+            // ítem se presiona como un botón (.97 + brillo 1.25).
+            val reduced = LocalReducedMotion.current
+            val itemBg by animateColorAsState(
+                targetValue = if (active) Emerald.copy(alpha = MintActiveAlpha)
+                else Color.Transparent,
+                animationSpec = motionSpec(UiMs, CssEase, reduced),
+                label = "barBg"
+            )
+            val iconTint by animateColorAsState(
+                targetValue = if (active) Emerald else SecondaryText,
+                animationSpec = motionSpec(UiMs, CssEase, reduced),
+                label = "barTint"
+            )
             Row(
                 modifier = Modifier
-                    .clip(PillShape)
-                    .background(
-                        if (active) Emerald.copy(alpha = MintActiveAlpha) else Color.Transparent,
-                        PillShape
+                    .background(itemBg, PillShape)
+                    .pressEffect(
+                        scale = 0.97f,
+                        brighten = 0.10f,
+                        shape = PillShape,
+                        onClick = { onNavigate(destination) }
                     )
-                    .clickable { onNavigate(destination) }
                     .padding(horizontal = PillPadding, vertical = SpaceXS),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -110,7 +129,7 @@ fun PillBottomBar(
                     imageVector = icon,
                     contentDescription = destination.label,
                     modifier = Modifier.size(IconSize),
-                    tint = if (active) Emerald else SecondaryText
+                    tint = iconTint
                 )
                 if (active && hasLabel) {
                     Text(

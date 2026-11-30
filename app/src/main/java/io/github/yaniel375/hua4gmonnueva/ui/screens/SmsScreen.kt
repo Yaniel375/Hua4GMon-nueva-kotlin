@@ -1,5 +1,6 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.SmsMessage
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
+import io.github.yaniel375.hua4gmonnueva.data.utcNowString
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.CircleBackButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
@@ -48,7 +50,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
-import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
@@ -98,6 +99,16 @@ import kotlinx.coroutines.launch
  * `sms/send-sms` (7 bits si el texto cabe en GSM, UCS2 si lleva
  * acentos o emoji). Leer o eliminar mensajes actualiza la pastilla
  * del icono de mensaje de la cabecera de Inicio.
+ *
+ * Conversación entera (2026-11-30): tocar un mensaje abre el hilo
+ * completo con ese número — todos sus mensajes en orden, burbujas
+ * a la izquierda (recibidos) y a la derecha (enviados desde aquí)
+ * — con la caja de respuesta fijada abajo. Al abrir el hilo se
+ * marcan como leídos todos sus mensajes sin leer. Las respuestas
+ * enviadas desde el hilo se muestran como burbujas propias: son
+ * mensajes reales que el router aceptó, solo que el módem no
+ * entrega la bandeja de enviados en `sms/sms-list`, así que viven
+ * en memoria durante la sesión.
  */
 @Composable
 fun SmsScreen(
@@ -117,12 +128,48 @@ fun SmsScreen(
     var selecting by remember { mutableStateOf(false) }
     var selectedIndexes by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var showDeleteSelected by remember { mutableStateOf(false) }
-    // Hoja de respuesta (tanda 2).
-    var showReply by remember { mutableStateOf(false) }
+    // Conversación entera: número del hilo abierto (null = bandeja).
+    var threadPhone by remember { mutableStateOf<String?>(null) }
+    // Respuestas enviadas desde el hilo (solo en memoria: el módem
+    // no entrega la bandeja de enviados).
+    var sentMessages by remember { mutableStateOf<List<SentSms>>(emptyList()) }
+    // Caja de respuesta del hilo (fijada abajo con el footer).
     var replyText by remember { mutableStateOf("") }
     var replyError by remember { mutableStateOf<String?>(null) }
     var sendingReply by remember { mutableStateOf(false) }
     val replyFocus = remember { FocusRequester() }
+
+    // Atrás del sistema dentro del hilo: vuelve a la bandeja, no
+    // sale de la pantalla.
+    BackHandler(enabled = threadPhone != null) { threadPhone = null }
+
+    // Hilo abierto: mensajes recibidos de ese número (los más
+    // recientes primero en la bandeja, aquí en orden) + respuestas
+    // enviadas desde aquí.
+    val threadItems: List<ThreadItem> = run {
+        val phone = threadPhone ?: return@run emptyList()
+        val incoming = messages
+            .filter { it.phone == phone }
+            .map {
+                ThreadItem(
+                    content = it.content,
+                    date = it.date,
+                    outgoing = false,
+                    index = it.index
+                )
+            }
+        val outgoing = sentMessages
+            .filter { it.phone == phone }
+            .map {
+                ThreadItem(
+                    content = it.content,
+                    date = it.date,
+                    outgoing = true,
+                    index = null
+                )
+            }
+        (incoming + outgoing).sortedBy { it.date }
+    }
 
     fun load() {
         scope.launch {
@@ -146,22 +193,26 @@ fun SmsScreen(
         }
     }
     LaunchedEffect(Unit) { load() }
-    LaunchedEffect(showReply) {
-        if (showReply) replyFocus.requestFocus()
-    }
 
-    fun markRead(message: SmsMessage) {
-        if (message.isRead) return
+    // Al abrir el hilo se marcan como leídos todos sus mensajes
+    // sin leer (un `sms/set-read` por índice).
+    fun markThreadRead(phone: String) {
+        val targets = messages.filter { it.phone == phone && !it.isRead }
+        if (targets.isEmpty()) return
         scope.launch {
-            runCatching { viewModel.setSmsRead(message.index) }
-                .onSuccess {
-                    messages = messages.map {
-                        if (it.index == message.index) it.copy(isRead = true) else it
-                    }
-                    val newUnread = (unread - 1).coerceAtLeast(0)
-                    unread = newUnread
-                    viewModel.setSmsUnread(newUnread)
+            val readIndexes = mutableSetOf<Int>()
+            for (target in targets) {
+                runCatching { viewModel.setSmsRead(target.index) }
+                    .onSuccess { readIndexes += target.index }
+            }
+            if (readIndexes.isNotEmpty()) {
+                messages = messages.map {
+                    if (it.index in readIndexes) it.copy(isRead = true) else it
                 }
+                val newUnread = (unread - readIndexes.size).coerceAtLeast(0)
+                unread = newUnread
+                viewModel.setSmsUnread(newUnread)
+            }
         }
     }
 
@@ -189,9 +240,11 @@ fun SmsScreen(
         }
     }
 
+    // Respuesta desde el hilo: envía al número del hilo abierto y
+    // la muestra como burbuja propia.
     fun sendReply() {
-        val target = selected ?: return
-        if (target.phone.isBlank()) {
+        val phone = threadPhone ?: return
+        if (phone.isBlank()) {
             replyError = "Sin remitente: no se puede responder."
             return
         }
@@ -204,13 +257,16 @@ fun SmsScreen(
         replyError = null
         sendingReply = true
         scope.launch {
-            runCatching { viewModel.sendSms(target.phone, text) }
+            runCatching { viewModel.sendSms(phone, text) }
                 .onSuccess {
                     sendingReply = false
-                    showReply = false
-                    selected = null
                     replyText = ""
-                    toastHost.show("Respuesta enviada a ${target.phone}")
+                    sentMessages = sentMessages + SentSms(
+                        phone = phone,
+                        content = text,
+                        date = utcNowString()
+                    )
+                    toastHost.show("Respuesta enviada a $phone")
                 }
                 .onFailure { e ->
                     sendingReply = false
@@ -226,53 +282,111 @@ fun SmsScreen(
         glowAlpha = 0.07f,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleBackButton(onClick = onBack)
+                CircleBackButton(onClick = {
+                    if (threadPhone != null) {
+                        threadPhone = null
+                    } else {
+                        onBack()
+                    }
+                })
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .padding(start = SpaceXS)
                 ) {
                     Text(
-                        text = "Mensajes SMS",
+                        text = threadPhone ?: "Mensajes SMS",
                         color = White,
                         fontFamily = Inter,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = FontTitle
+                        fontSize = FontTitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "Bandeja de entrada de la SIM",
+                        text = if (threadPhone != null) {
+                            "Conversación · ${threadItems.size} ${if (threadItems.size == 1) "mensaje" else "mensajes"}"
+                        } else {
+                            "Bandeja de entrada de la SIM"
+                        },
                         color = SecondaryText,
                         fontFamily = Inter,
                         fontSize = FontHeaderSubtitle
                     )
                 }
-                HeaderCircleButton(
-                    icon = ViewIcons.Checklist,
-                    description = "Seleccionar mensajes",
-                    enabled = messages.isNotEmpty() && !loading,
-                    onClick = {
-                        if (selecting) {
-                            selecting = false
-                            selectedIndexes = emptySet()
-                        } else {
-                            selecting = true
-                            selectedIndexes = emptySet()
+                if (threadPhone == null) {
+                    HeaderCircleButton(
+                        icon = ViewIcons.Checklist,
+                        description = "Seleccionar mensajes",
+                        enabled = messages.isNotEmpty() && !loading,
+                        onClick = {
+                            if (selecting) {
+                                selecting = false
+                                selectedIndexes = emptySet()
+                            } else {
+                                selecting = true
+                                selectedIndexes = emptySet()
+                            }
                         }
+                    )
+                    Spacer(Modifier.size(SpaceXS))
+                    HeaderCircleButton(
+                        icon = AppIcons.Refresh,
+                        description = "Actualizar bandeja",
+                        enabled = true,
+                        onClick = {
+                            load()
+                            toastHost.show("Bandeja actualizada")
+                        }
+                    )
+                }
+            }
+        },
+        footer = {
+            if (threadPhone != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                    CrystalTextField(
+                        value = replyText,
+                        onValueChange = {
+                            replyText = it
+                            replyError = null
+                        },
+                        hint = "Escribe tu mensaje…",
+                        focusRequester = replyFocus,
+                        height = 84.dp,
+                        multiLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (replyError != null) {
+                        Text(
+                            text = replyError!!,
+                            color = DangerText,
+                            fontFamily = Inter,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = FontBody
+                        )
                     }
-                )
-                Spacer(Modifier.size(SpaceXS))
-                HeaderCircleButton(
-                    icon = AppIcons.Refresh,
-                    description = "Actualizar bandeja",
-                    enabled = true,
-                    onClick = {
-                        load()
-                        toastHost.show("Bandeja actualizada")
-                    }
-                )
+                    CrystalButton(
+                        text = if (sendingReply) "Enviando…" else "Enviar",
+                        onClick = { sendReply() },
+                        style = ButtonStyle.Primary,
+                        enabled = !sendingReply,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     ) {
+        if (threadPhone != null) {
+            ThreadView(
+                items = threadItems,
+                onBubbleClick = { item ->
+                    if (item.index != null) {
+                        selected = messages.firstOrNull { it.index == item.index }
+                    }
+                }
+            )
+        } else {
         if (selecting) {
             CrystalCard(
                 modifier = Modifier.fillMaxWidth().staggeredEnter(0),
@@ -372,8 +486,8 @@ fun SmsScreen(
                                                 selectedIndexes + message.index
                                             }
                                         } else {
-                                            selected = message
-                                            markRead(message)
+                                            threadPhone = message.phone
+                                            markThreadRead(message.phone)
                                         }
                                     }
                                 )
@@ -382,6 +496,7 @@ fun SmsScreen(
                     }
                 }
             }
+        }
         }
     }
 
@@ -418,17 +533,6 @@ fun SmsScreen(
                     horizontalArrangement = Arrangement.spacedBy(SpaceXS)
                 ) {
                     CrystalButton(
-                        text = "Responder",
-                        onClick = {
-                            replyText = ""
-                            replyError = null
-                            showReply = true
-                        },
-                        style = ButtonStyle.Primary,
-                        icon = ViewIcons.Reply,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CrystalButton(
                         text = "Eliminar",
                         onClick = { showDelete = true },
                         style = ButtonStyle.Danger,
@@ -446,62 +550,6 @@ fun SmsScreen(
         }
     }
 
-    if (showReply && current != null) {
-        CrystalSheet(onDismiss = { showReply = false }) {
-            SheetCard {
-                SheetTitle("Responder")
-                Spacer(Modifier.height(SpaceXXS))
-                Text(
-                    text = "Para: ${current.phone.ifEmpty { "Sin remitente" }}",
-                    color = SecondaryText,
-                    fontFamily = Inter,
-                    fontSize = FontSubtitle
-                )
-                Spacer(Modifier.height(SpaceS))
-                FieldLabel("Tu respuesta")
-                CrystalTextField(
-                    value = replyText,
-                    onValueChange = {
-                        replyText = it
-                        replyError = null
-                    },
-                    hint = "Escribe tu mensaje…",
-                    focusRequester = replyFocus,
-                    height = 84.dp,
-                    multiLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (replyError != null) {
-                    Text(
-                        text = replyError!!,
-                        color = DangerText,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = FontBody,
-                        modifier = Modifier.padding(top = SpaceXS)
-                    )
-                }
-                Spacer(Modifier.height(SpaceS))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SpaceXS)
-                ) {
-                    CrystalButton(
-                        text = "Cancelar",
-                        onClick = { showReply = false },
-                        modifier = Modifier.weight(1f)
-                    )
-                    CrystalButton(
-                        text = "Enviar",
-                        onClick = { sendReply() },
-                        style = ButtonStyle.Primary,
-                        enabled = !sendingReply,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    }
 
     if (showDelete && current != null) {
         ConfirmDialog(
@@ -658,6 +706,90 @@ private fun SmsRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+/** Un mensaje del hilo: recibido (izquierda) o enviado desde aquí (derecha). */
+private data class ThreadItem(
+    val content: String,
+    val date: String,
+    val outgoing: Boolean,
+    /** Índice en el módem (null en las respuestas enviadas desde aquí). */
+    val index: Int?
+)
+
+/** Respuesta enviada desde el hilo (solo en memoria). */
+private data class SentSms(
+    val phone: String,
+    val content: String,
+    val date: String
+)
+
+/**
+ * El hilo entero con un número: burbujas en orden, recibidas a la
+ * izquierda con cristal y enviadas a la derecha con tinte
+ * esmeralda. Tocar una burbuja recibida abre su hoja (Eliminar).
+ */
+@Composable
+private fun ThreadView(
+    items: List<ThreadItem>,
+    onBubbleClick: (ThreadItem) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+        if (items.isEmpty()) {
+            Text(
+                text = "Sin mensajes en esta conversación",
+                color = SecondaryText,
+                fontFamily = Inter,
+                fontSize = FontBody,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
+        } else {
+            items.forEach { item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (item.outgoing) {
+                        Arrangement.End
+                    } else {
+                        Arrangement.Start
+                    }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth(0.85f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .then(
+                                if (item.outgoing) {
+                                    Modifier.background(
+                                        Emerald.copy(alpha = 0.18f),
+                                        RoundedCornerShape(16.dp)
+                                    )
+                                } else {
+                                    Modifier.glassSurface(RoundedCornerShape(16.dp))
+                                }
+                            )
+                            .border(BorderWidth, GlassBorder, RoundedCornerShape(16.dp))
+                            .pressEffect(onClick = { onBubbleClick(item) })
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = item.content.ifEmpty { "(mensaje vacío)" },
+                            color = White,
+                            fontFamily = Inter,
+                            fontSize = FontBody
+                        )
+                        Text(
+                            text = fmtSmsDate(item.date),
+                            color = SecondaryText,
+                            fontFamily = JetBrainsMono,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }

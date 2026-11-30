@@ -163,6 +163,15 @@ fun NetworkScreen(
     // El panel necesita el snapshot para las advertencias de Band Lock.
     LaunchedEffect(snap) { bandLockState.lastSnapshot = snap }
 
+    // Al entrar a Red las bandas aparecen siempre (2026-11-30): la
+    // configuración se lee del router al entrar, sin tocar la línea
+    // de estado ni avisar; «Actualizar» queda solo como refresco
+    // manual (y las bandas se ven igual en Bandas, que comparte
+    // este mismo estado).
+    LaunchedEffect(Unit) {
+        bandLockState.refreshConfig(viewModel, scope, announce = false)
+    }
+
     fun applyAntenna(mode: AntennaMode) {
         if (antennaBusy) return
         antennaBusy = true

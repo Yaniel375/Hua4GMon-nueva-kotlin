@@ -73,6 +73,11 @@ fun BandsScreen(
 
     // El panel necesita el snapshot para las advertencias de Band Lock.
     LaunchedEffect(snap) { bandLockState.lastSnapshot = snap }
+    // Como en Red (2026-11-30): las bandas aparecen siempre al
+    // entrar, sin pulsar Actualizar; comparten el mismo estado.
+    LaunchedEffect(Unit) {
+        bandLockState.refreshConfig(viewModel, viewModel.viewModelScope, announce = false)
+    }
     // El error se borra al cambiar la selección.
     LaunchedEffect(bandLockState.selected) { applyError = null }
 

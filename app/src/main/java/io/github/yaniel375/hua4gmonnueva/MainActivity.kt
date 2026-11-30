@@ -61,6 +61,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.MenuScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.NetworkScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SmsScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.WifiScreen
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
@@ -288,8 +289,9 @@ fun Hua4GMonApp(activity: MainActivity) {
     val barVariant = if (current == NavDestination.Home ||
         current == NavDestination.Bands || current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
+    // Wi-Fi no es ítem de ninguna barra (como SMS): ningún ítem queda activo.
     val barCurrent: NavDestination? =
-        if (current == NavDestination.Sms) null else current
+        if (current == NavDestination.Sms || current == NavDestination.Wifi) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
     val viewModel = activity.currentViewModel
@@ -392,7 +394,17 @@ fun Hua4GMonApp(activity: MainActivity) {
                             if (!reconnected) {
                                 doDisconnect("Contraseña cambiada · inicia sesión de nuevo")
                             }
+                        },
+                        onNavigateToWifi = {
+                            navController.navigate(NavDestination.Wifi.route)
                         }
+                    )
+                }
+                composable(NavDestination.Wifi.route) {
+                    WifiScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(NavDestination.Bands.route) {

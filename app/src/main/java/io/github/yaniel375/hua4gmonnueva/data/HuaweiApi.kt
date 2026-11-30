@@ -169,6 +169,10 @@ class SmsApi(private val session: HuaweiSession) {
  * Dispositivos conectados y filtro MAC (huawei-lte-api 2.0.1,
  * api/WLan.py). El consumo por dispositivo no existe en el API
  * del módem: host-list no trae tráfico.
+ *
+ * Los ajustes Wi-Fi (SSID, clave, handover) viven en [Wifi.kt]:
+ * GET/POST `wlan/basic-settings`, `wlan/security-settings`,
+ * `wlan/multi-basic-settings` y `wlan/handover-setting`.
  */
 class WlanApi(private val session: HuaweiSession) {
     /** GET wlan/host-list (equipos conectados a la Wi-Fi). */
@@ -181,6 +185,74 @@ class WlanApi(private val session: HuaweiSession) {
     /** POST wlan/multi-macfilter-settings (escribe la lista completa). */
     suspend fun setMacFilterSettings(data: Map<String, Any?>): String =
         session.post("wlan/multi-macfilter-settings", data)
+
+    /** GET wlan/basic-settings (SSID y ocultar SSID). */
+    suspend fun basicSettings(): Map<String, Any?> = session.get("wlan/basic-settings")
+
+    /**
+     * POST wlan/basic-settings {WifiSsid, WifiHide: 0|1, WifiRestart: 0|1}
+     * (misma carga que api/WLan.py `set_basic_settings`; WifiRestart = 1
+     * aplica el cambio reiniciando la Wi-Fi, como hace la WebUI).
+     */
+    suspend fun setBasicSettings(ssid: String, hide: Boolean, restart: Boolean = true): String =
+        session.post(
+            "wlan/basic-settings",
+            linkedMapOf<String, Any?>(
+                "WifiSsid" to ssid,
+                "WifiHide" to if (hide) 1 else 0,
+                "WifiRestart" to if (restart) 1 else 0
+            )
+        )
+
+    /** GET wlan/security-settings (modo, cifrado, clave WPA). */
+    suspend fun securitySettings(): Map<String, Any?> =
+        session.get("wlan/security-settings")
+
+    /**
+     * POST wlan/security-settings (misma carga que api/WLan.py
+     * `set_security_settings`: WifiAuthmode, WifiWepKey1,
+     * WifiWpaencryptionmodes, WifiBasicencryptionmodes, WifiWpapsk,
+     * WifiRestart). Los 0/1 van como Int: `buildRequestXml` serializa
+     * con `toString()` y un Boolean saldría «true»/«false».
+     */
+    suspend fun setSecuritySettings(
+        authMode: String,
+        wpaEncryption: String,
+        wepEncryption: String,
+        wepKey: String,
+        psk: String,
+        restart: Boolean = true
+    ): String =
+        session.post(
+            "wlan/security-settings",
+            linkedMapOf<String, Any?>(
+                "WifiAuthmode" to authMode,
+                "WifiWepKey1" to wepKey,
+                "WifiWpaencryptionmodes" to wpaEncryption,
+                "WifiBasicencryptionmodes" to wepEncryption,
+                "WifiWpapsk" to psk,
+                "WifiRestart" to if (restart) 1 else 0
+            )
+        )
+
+    /** GET wlan/multi-basic-settings (lista de SSID con su estado). */
+    suspend fun multiBasicSettings(): Map<String, Any?> =
+        session.get("wlan/multi-basic-settings")
+
+    /**
+     * POST wlan/multi-basic-settings {Ssids: {Ssid: [...]}, WifiRestart: 1}
+     * (misma carga que api/WLan.py `set_multi_basic_settings`).
+     */
+    suspend fun setMultiBasicSettings(data: Map<String, Any?>): String =
+        session.post("wlan/multi-basic-settings", data)
+
+    /** GET wlan/handover-setting (preferir 3G o Wi-Fi). */
+    suspend fun handoverSetting(): Map<String, Any?> =
+        session.get("wlan/handover-setting")
+
+    /** POST wlan/handover-setting {Handover: 0|2} */
+    suspend fun setHandoverSetting(value: Int): String =
+        session.post("wlan/handover-setting", mapOf("Handover" to value))
 }
 
 class DialUpApi(private val session: HuaweiSession) {

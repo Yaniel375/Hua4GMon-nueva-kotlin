@@ -301,6 +301,27 @@ class RouterRepository(
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
         dataSource.setDeviceBlocked(device, blocked)
 
+    /** Ajustes Wi-Fi del módem (SSID, clave, modos, invitado, handover). */
+    suspend fun wifiSettings(): WifiSettings = dataSource.wifiSettings()
+
+    suspend fun setWifiEnabled(enabled: Boolean): WifiSettings? =
+        dataSource.setWifiEnabled(enabled)
+
+    suspend fun setWifiGuestEnabled(enabled: Boolean): WifiSettings? =
+        dataSource.setWifiGuestEnabled(enabled)
+
+    suspend fun setWifiBasic(ssid: String, hide: Boolean): WifiSettings? =
+        dataSource.setWifiBasic(ssid, hide)
+
+    suspend fun setWifiSecurity(
+        authMode: String,
+        wpaEncryption: String,
+        psk: String
+    ): WifiSettings? = dataSource.setWifiSecurity(authMode, wpaEncryption, psk)
+
+    suspend fun setWifiHandover(value: Int): WifiSettings? =
+        dataSource.setWifiHandover(value)
+
     suspend fun changeRouterPassword(current: String, new: String): Boolean =
         dataSource.changeRouterPassword(current, new)
 
@@ -401,6 +422,26 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
         repository.setDeviceBlocked(device, blocked)
+
+    suspend fun wifiSettings(): WifiSettings = repository.wifiSettings()
+
+    suspend fun setWifiEnabled(enabled: Boolean): WifiSettings? =
+        repository.setWifiEnabled(enabled)
+
+    suspend fun setWifiGuestEnabled(enabled: Boolean): WifiSettings? =
+        repository.setWifiGuestEnabled(enabled)
+
+    suspend fun setWifiBasic(ssid: String, hide: Boolean): WifiSettings? =
+        repository.setWifiBasic(ssid, hide)
+
+    suspend fun setWifiSecurity(
+        authMode: String,
+        wpaEncryption: String,
+        psk: String
+    ): WifiSettings? = repository.setWifiSecurity(authMode, wpaEncryption, psk)
+
+    suspend fun setWifiHandover(value: Int): WifiSettings? =
+        repository.setWifiHandover(value)
 
     suspend fun changeRouterPassword(current: String, new: String): Boolean =
         repository.changeRouterPassword(current, new)

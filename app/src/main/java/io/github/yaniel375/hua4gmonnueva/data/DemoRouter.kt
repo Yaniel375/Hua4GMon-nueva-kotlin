@@ -74,6 +74,16 @@ class DemoModem(
     var dataOn: Boolean = true
     /** Contraseña de administración del módem simulado («admin» de fábrica). */
     var password: String = "admin"
+    /** Ajustes Wi-Fi del simulador (como los de la WebUI del E8372). */
+    var wifiSsid: String = "HUAWEI-E8372"
+    var wifiHide: Boolean = false
+    var wifiEnabled: Boolean = true
+    var wifiAuthMode: String = "WPA2-PSK"
+    var wifiWpaEncryption: String = "MIX"
+    var wifiWepEncryption: String = "WEP128"
+    var wifiPsk: String = "demo1234"
+    /** Handover: 2 = preferir Wi-Fi (como el valor de fábrica). */
+    var wifiHandover: Int = 2
     var bootId: Int = 0
     var offlineUntil: Double = 0.0
     var reregisterUntil: Double = 0.0
@@ -298,6 +308,74 @@ class DemoModem(
         blockedMacs = next
     }
 
+    /** Ajustes Wi-Fi del simulador (sin red de invitados, como el E8372). */
+    fun basicSettings(): Map<String, Any?> = mapOf(
+        "WifiSsid" to wifiSsid,
+        "WifiHide" to if (wifiHide) "1" else "0"
+    )
+
+    fun setBasicSettings(ssid: String, hide: Boolean) {
+        wifiSsid = ssid
+        wifiHide = hide
+    }
+
+    fun securitySettings(): Map<String, Any?> = mapOf(
+        "WifiAuthmode" to wifiAuthMode,
+        "WifiWpaencryptionmodes" to wifiWpaEncryption,
+        "WifiBasicencryptionmodes" to wifiWepEncryption,
+        "WifiWepKey1" to "",
+        "WifiWpapsk" to wifiPsk
+    )
+
+    fun setSecuritySettings(
+        authMode: String,
+        wpaEncryption: String,
+        wepEncryption: String,
+        psk: String
+    ) {
+        wifiAuthMode = authMode
+        wifiWpaEncryption = wpaEncryption
+        wifiWepEncryption = wepEncryption
+        wifiPsk = psk
+    }
+
+    fun multiBasicSettings(): Map<String, Any?> = mapOf(
+        "Ssids" to mapOf(
+            "Ssid" to listOf(
+                mapOf(
+                    "Index" to "0",
+                    "WifiEnable" to if (wifiEnabled) "1" else "0",
+                    "WifiSsid" to wifiSsid,
+                    "WifiMac" to "AA:BB:CC:DD:EE:FF",
+                    "WifiBroadcast" to if (wifiHide) "0" else "1",
+                    "WifiAuthmode" to wifiAuthMode,
+                    "WifiWpaencryptionmodes" to wifiWpaEncryption,
+                    "WifiWepKeyIndex" to "0",
+                    "wifiguestofftime" to "0",
+                    "wifiisguestnetwork" to "0"
+                )
+            )
+        )
+    )
+
+    fun setMultiBasicSettings(data: Map<String, Any?>) {
+        val ssids = (data["Ssids"] as? Map<*, *>)?.get("Ssid")
+        val items: List<Any?> = when (ssids) {
+            is List<*> -> ssids
+            else -> listOfNotNull(ssids)
+        }
+        (items.firstOrNull() as? Map<*, *>)?.let { ssid ->
+            ssid["WifiEnable"]?.toString()?.let { wifiEnabled = it == "1" }
+            ssid["WifiSsid"]?.toString()?.let { wifiSsid = it }
+        }
+    }
+
+    fun handoverSetting(): Map<String, Any?> = mapOf("Handover" to wifiHandover.toString())
+
+    fun setHandoverSetting(value: Int) {
+        wifiHandover = value
+    }
+
     fun setNetMode(lteband: Any?, networkband: Any?, networkmode: Any?) {
         lteMask = lteband.toString().toLong(16)
         networkBand = networkband.toString()
@@ -456,6 +534,35 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
 
     override suspend fun setMacFilterSettings(data: Map<String, Any?>) {
         check().setMacFilterSettings(data)
+    }
+
+    override suspend fun basicSettings(): Map<String, Any?> = check().basicSettings()
+    override suspend fun setBasicSettings(ssid: String, hide: Boolean, restart: Boolean) {
+        check().setBasicSettings(ssid, hide)
+    }
+
+    override suspend fun securitySettings(): Map<String, Any?> = check().securitySettings()
+    override suspend fun setSecuritySettings(
+        authMode: String,
+        wpaEncryption: String,
+        wepEncryption: String,
+        wepKey: String,
+        psk: String,
+        restart: Boolean
+    ) {
+        check().setSecuritySettings(authMode, wpaEncryption, wepEncryption, psk)
+    }
+
+    override suspend fun multiBasicSettings(): Map<String, Any?> =
+        check().multiBasicSettings()
+
+    override suspend fun setMultiBasicSettings(data: Map<String, Any?>) {
+        check().setMultiBasicSettings(data)
+    }
+
+    override suspend fun handoverSetting(): Map<String, Any?> = check().handoverSetting()
+    override suspend fun setHandoverSetting(value: Int) {
+        check().setHandoverSetting(value)
     }
 
     override suspend fun mobileDataswitch(): Map<String, Any?> =

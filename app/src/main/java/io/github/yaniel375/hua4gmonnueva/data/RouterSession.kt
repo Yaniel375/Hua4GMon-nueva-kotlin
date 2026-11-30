@@ -50,6 +50,21 @@ interface RouterClient {
     suspend fun hostList(): Map<String, Any?>
     suspend fun macFilterSettings(): Map<String, Any?>
     suspend fun setMacFilterSettings(data: Map<String, Any?>)
+    suspend fun basicSettings(): Map<String, Any?>
+    suspend fun setBasicSettings(ssid: String, hide: Boolean, restart: Boolean = true)
+    suspend fun securitySettings(): Map<String, Any?>
+    suspend fun setSecuritySettings(
+        authMode: String,
+        wpaEncryption: String,
+        wepEncryption: String,
+        wepKey: String,
+        psk: String,
+        restart: Boolean = true
+    )
+    suspend fun multiBasicSettings(): Map<String, Any?>
+    suspend fun setMultiBasicSettings(data: Map<String, Any?>)
+    suspend fun handoverSetting(): Map<String, Any?>
+    suspend fun setHandoverSetting(value: Int)
     suspend fun mobileDataswitch(): Map<String, Any?>
     suspend fun setMobileDataswitch(value: Int)
     /** POST user/password: cambia la contraseña de administración. */
@@ -130,6 +145,33 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     override suspend fun macFilterSettings(): Map<String, Any?> = wlan.macFilterSettings()
     override suspend fun setMacFilterSettings(data: Map<String, Any?>) {
         wlan.setMacFilterSettings(data)
+    }
+
+    override suspend fun basicSettings(): Map<String, Any?> = wlan.basicSettings()
+    override suspend fun setBasicSettings(ssid: String, hide: Boolean, restart: Boolean) {
+        wlan.setBasicSettings(ssid, hide, restart)
+    }
+
+    override suspend fun securitySettings(): Map<String, Any?> = wlan.securitySettings()
+    override suspend fun setSecuritySettings(
+        authMode: String,
+        wpaEncryption: String,
+        wepEncryption: String,
+        wepKey: String,
+        psk: String,
+        restart: Boolean
+    ) {
+        wlan.setSecuritySettings(authMode, wpaEncryption, wepEncryption, wepKey, psk, restart)
+    }
+
+    override suspend fun multiBasicSettings(): Map<String, Any?> = wlan.multiBasicSettings()
+    override suspend fun setMultiBasicSettings(data: Map<String, Any?>) {
+        wlan.setMultiBasicSettings(data)
+    }
+
+    override suspend fun handoverSetting(): Map<String, Any?> = wlan.handoverSetting()
+    override suspend fun setHandoverSetting(value: Int) {
+        wlan.setHandoverSetting(value)
     }
 
     override suspend fun mobileDataswitch(): Map<String, Any?> = dialUp.mobileDataswitch()
@@ -259,6 +301,24 @@ interface RouterDataSource {
     /** Equipos conectados a la Wi-Fi y bloqueo por filtro MAC. */
     suspend fun connectedDevices(): List<ConnectedDevice>
     suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean
+    /**
+     * Ajustes Wi-Fi del módem (SSID, clave, modos, invitado,
+     * handover). Las escrituras devuelven la configuración
+     * releída o null si el POST pasó pero la relectura no llegó
+     * (al aplicar, la Wi-Fi se reinicia y el teléfono se
+     * desconecta: null NO es un error, es «enviado sin
+     * confirmar»; la pantalla lo dice así y no finge éxito).
+     */
+    suspend fun wifiSettings(): WifiSettings
+    suspend fun setWifiEnabled(enabled: Boolean): WifiSettings?
+    suspend fun setWifiGuestEnabled(enabled: Boolean): WifiSettings?
+    suspend fun setWifiBasic(ssid: String, hide: Boolean): WifiSettings?
+    suspend fun setWifiSecurity(
+        authMode: String,
+        wpaEncryption: String,
+        psk: String
+    ): WifiSettings?
+    suspend fun setWifiHandover(value: Int): WifiSettings?
     /**
      * Contraseña de administración del router: la cambia en el
      * módem y vuelve a entrar con la nueva (el router cierra la
@@ -764,6 +824,105 @@ class RouterSession(
             val isListed = after.entries.any { normalizeMac(it.first) == mac }
             if (blocked) isListed else !isListed
         }
+
+    // ---- Wi-Fi (SSID, clave, handover) ----
+
+    /** Las cuatro lecturas juntas (bajo el Mutex del llamador). */
+    private suspend fun wifiSettingsLocked(): WifiSettings {
+        val c = requireClient()
+        val basic = c.basicSettings()
+        val security = c.securitySettings()
+        val multi = c.multiBasicSettings()
+        // Handover es opcional: si el firmware no lo trae (100002),
+        // la pantalla esconde esa sección en vez de fallar.
+        val handover = runCatching { toInt(c.handoverSetting()["Handover"]) }.getOrNull()
+        return parseWifiSettings(basic, security, multi, handover)
+    }
+
+    /**
+     * Relectura tras una escritura, con reintentos: al aplicar, la
+     * Wi-Fi se reinicia (WifiRestart = 1) y el teléfono tarda unos
+     * segundos en volver a conectarse. Si tras 5 intentos no llegó,
+     * se devuelve null («enviado sin confirmar»), no un error.
+     */
+    private suspend fun rereadWifiLocked(): WifiSettings? {
+        repeat(5) {
+            delay(2000)
+            runCatching { wifiSettingsLocked() }.onSuccess { return it }
+        }
+        return null
+    }
+
+    override suspend fun wifiSettings(): WifiSettings = mutex.withLock {
+        wifiSettingsLocked()
+    }
+
+    /**
+     * Enciende/apaga la Wi-Fi (read-modify-write de multi-basic,
+     * como `wifi_network_switch` de la librería: se lee la lista,
+     * se cambia WifiEnable de la SSID principal y se escribe la
+     * lista completa). Apagar desconecta el teléfono del router:
+     * la relectura fallará casi seguro y se devuelve null; la
+     * pantalla avisa de que sin Wi-Fi no se puede volver a entrar
+     * desde el teléfono.
+     */
+    override suspend fun setWifiEnabled(enabled: Boolean): WifiSettings? = mutex.withLock {
+        val c = requireClient()
+        val current = wifiSettingsLocked()
+        val entries = current.entries.map {
+            if (!it.isGuest) it.copy(enabled = enabled) else it
+        }
+        c.setMultiBasicSettings(buildMultiBasicSettings(entries))
+        rereadWifiLocked()
+    }
+
+    /** Igual que [setWifiEnabled], sobre la red de invitados. */
+    override suspend fun setWifiGuestEnabled(enabled: Boolean): WifiSettings? = mutex.withLock {
+        val c = requireClient()
+        val current = wifiSettingsLocked()
+        if (current.entries.none { it.isGuest }) {
+            throw IllegalStateException("El router no tiene red de invitados.")
+        }
+        val entries = current.entries.map {
+            if (it.isGuest) it.copy(enabled = enabled) else it
+        }
+        c.setMultiBasicSettings(buildMultiBasicSettings(entries))
+        rereadWifiLocked()
+    }
+
+    /** Cambia el nombre de la red y si se oculta (WifiRestart = 1). */
+    override suspend fun setWifiBasic(ssid: String, hide: Boolean): WifiSettings? =
+        mutex.withLock {
+            val c = requireClient()
+            c.setBasicSettings(ssid, hide, restart = true)
+            rereadWifiLocked()
+        }
+
+    /**
+     * Cambia el modo, el cifrado y la clave WPA (WifiRestart = 1).
+     * Read-modify-write de security-settings: la clave WEP y el modo
+     * básico se reenvían tal como se leyeron. Con OPEN la clave se
+     * envía vacía (el router la ignora).
+     */
+    override suspend fun setWifiSecurity(
+        authMode: String,
+        wpaEncryption: String,
+        psk: String
+    ): WifiSettings? = mutex.withLock {
+        val c = requireClient()
+        val security = c.securitySettings()
+        val wepKey = security["WifiWepKey1"]?.toString().orEmpty()
+        val wepEncryption = security["WifiBasicencryptionmodes"]?.toString() ?: "WEP128"
+        c.setSecuritySettings(authMode, wpaEncryption, wepEncryption, wepKey, psk, restart = true)
+        rereadWifiLocked()
+    }
+
+    /** Handover: 0 = preferir 3G, 2 = preferir Wi-Fi (sin reinicio). */
+    override suspend fun setWifiHandover(value: Int): WifiSettings? = mutex.withLock {
+        val c = requireClient()
+        c.setHandoverSetting(value)
+        rereadWifiLocked()
+    }
 
     /**
      * Cambia la contraseña de administración del router. El router

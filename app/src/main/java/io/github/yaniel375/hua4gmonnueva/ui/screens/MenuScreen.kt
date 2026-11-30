@@ -114,8 +114,9 @@ import kotlinx.coroutines.launch
  * interruptor 52×32 que refleja `isDemo`: al activar entra en
  * DEMO; al desactivar desconecta y vuelve a Conexión) y SEGURIDAD
  * Y CONEXIÓN (Contraseña del router, hoja con tres campos y
- * validación; Estado de conexión: modelo Huawei E8372h-153,
- * estado y host; Desconectar, fila roja compacta, SIN
+ * validación; Wi-Fi, pantalla con el nombre, la clave y los
+ * ajustes de la red inalámbrica; Estado de conexión: modelo Huawei
+ * E8372h-153, estado y host; Desconectar, fila roja compacta, SIN
  * confirmación: va directo a Conexión con el aviso «Sesión
  * cerrada · inicia sesión de nuevo»).
  *
@@ -146,7 +147,8 @@ fun MenuScreen(
     host: String,
     onDemoChange: (Boolean) -> Unit,
     onDisconnect: () -> Unit,
-    onPasswordChanged: (String, Boolean) -> Unit
+    onPasswordChanged: (String, Boolean) -> Unit,
+    onNavigateToWifi: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
@@ -229,6 +231,14 @@ fun MenuScreen(
                 sub = "Cambiar la contraseña de administración",
                 chevron = true,
                 onClick = { showPassword = true }
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Wifi,
+                title = "Wi-Fi",
+                sub = "Nombre, clave y ajustes de la red inalámbrica",
+                chevron = true,
+                onClick = onNavigateToWifi
             )
             MenuDivider()
             MenuRow(

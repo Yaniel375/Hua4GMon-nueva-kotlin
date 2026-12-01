@@ -50,8 +50,11 @@ val BottomBarOffset = 22.dp
  */
 val ScreenBottomPadding = 12.dp
 
-/** Desenfoque del cristal (dp), igual que en la app Python. */
-val BlurRadius = 28.dp
+/** Desenfoque del cristal (dp), igual que en la app Python.
+ * 2026-12-01: 28 → 36 dp, aprobado por el usuario en la vista
+ * interactiva para que las letras de las tarjetas se lean mejor.
+ * La barra inferior no usa este token (es opaca, sin desenfoque). */
+val BlurRadius = 36.dp
 
 /** Tamaño estándar de icono Material (24 dp) y grosor de borde (1 dp). */
 val IconSize = 24.dp

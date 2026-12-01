@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import io.github.yaniel375.hua4gmonnueva.data.AppVersion
 import io.github.yaniel375.hua4gmonnueva.data.Observation
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
@@ -143,9 +142,10 @@ import kotlinx.coroutines.launch
  * fábrica, fila roja con confirmación explícita: borra toda la
  * configuración del router y desconecta la app).
  *
- * Pie «Hua4GMon · v1.5.0» (12,5 sp, blanco 60 %, centrado) anclado
- * abajo con el slot `footer` del scaffold (`.app-footer` de la
- * vista: `margin-top: auto; padding-top: 30px`).
+ * Pie eliminado el 2026-12-01 a petición del usuario: el texto
+ * «Hua4GMon · v1.5.0» anclado abajo cortaba la animación de
+ * pantalla completa al entrar al Menú. El slot `footer` del
+ * scaffold queda sin uso (solo lo usaba el Menú).
  *
  * «Acerca de» NO existe en la vista viva (ni fila, ni botón, ni
  * hoja): no se crea.
@@ -233,20 +233,6 @@ fun MenuScreen(
                 fontSize = FontHeaderSubtitle
             )
         },
-        footer = {
-            Text(
-                text = "Hua4GMon · v$AppVersion",
-                color = White.copy(alpha = 0.60f),
-                fontFamily = Inter,
-                fontSize = FontCaption,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 30.dp)
-                    .staggeredEnter(4),
-                textAlign = TextAlign.Center
-            )
-        }
     ) {
         MenuGroup(title = "Herramientas", index = 0) {
             MenuRow(

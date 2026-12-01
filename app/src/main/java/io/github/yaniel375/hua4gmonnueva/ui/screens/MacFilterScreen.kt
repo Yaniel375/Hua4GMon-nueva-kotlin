@@ -173,19 +173,6 @@ fun MacFilterScreen(
         newName = ""
     }
 
-    /**
-     * Guardar: con lista blanca vacía ningún equipo podría
-     * conectarse a la Wi-Fi (incluido este teléfono), así que se
-     * pide confirmación explícita antes de aplicar.
-     */
-    fun save() {
-        if (status == "1" && entries.isEmpty()) {
-            showEmptyWhitelist = true
-            return
-        }
-        doSave()
-    }
-
     fun doSave() {
         if (busy) return
         busy = true
@@ -214,6 +201,19 @@ fun MacFilterScreen(
                 busy = false
             }
         }
+    }
+
+    /**
+     * Guardar: con lista blanca vacía ningún equipo podría
+     * conectarse a la Wi-Fi (incluido este teléfono), así que se
+     * pide confirmación explícita antes de aplicar.
+     */
+    fun save() {
+        if (status == "1" && entries.isEmpty()) {
+            showEmptyWhitelist = true
+            return
+        }
+        doSave()
     }
 
     LaunchedEffect(Unit) { load() }

@@ -102,8 +102,9 @@ class RouterRepository(
      * ViewModel: las pantallas observan siempre el mismo
      * ViewModel, porque el NavHost recuerda el primer grafo y
      * un ViewModel nuevo nunca les llegaba (Conectar no
-     * navegaba nunca a Inicio). El historial de señal se
-     * conserva y se va renovando con los datos nuevos.
+     * navegaba nunca a Inicio). Es una sesión nueva: el estado
+     * acumulado de señal (picos, mejores celdas) se reinicia
+     * para no arrastrar cumbres de la sesión anterior.
      */
     fun swapDataSource(
         newDataSource: RouterDataSource,
@@ -116,6 +117,7 @@ class RouterRepository(
         _deviceInfo.value = null
         _smsUnread.value = null
         _status.value = ConnectionStatus.Idle
+        signalState.reset()
     }
 
     /** Marca un error fatal sin conectar (p. ej. no se pudo construir la sesión). */
@@ -177,6 +179,8 @@ class RouterRepository(
                 }
             }
             if (!opened) return
+            // Nueva sesión de sondeo: se reinicia el estado acumulado.
+            signalState.reset()
             _status.value = ConnectionStatus.Connected
             fatal = pollLoop()
             if (fatal != null) _status.value = ConnectionStatus.Fatal(fatal)
@@ -233,7 +237,11 @@ class RouterRepository(
                 val snap = buildSnapshot(raw, dataSource.supportedBands)
                 // now = segundos monótonos (como time.monotonic() en Python):
                 // SignalState lo usa para la edad y la obsolescencia.
-                signalState.ingest(snap, System.nanoTime() / 1_000_000_000.0)
+                val now = System.nanoTime() / 1_000_000_000.0
+                signalState.ingest(snap, now)
+                // Las vecinas alimentan «Mejores celdas» siempre (no solo
+                // con el escáner abierto); el escáner sigue con su fuente.
+                signalState.ingestNeighbors(raw["_survey_cells"], now, dataSource.supportedBands)
                 if (dataSource.surveyEnabled) {
                     survey.observe(snap)
                     val surveyCells = raw["_survey_cells"]
@@ -242,6 +250,7 @@ class RouterRepository(
                     val extra = raw["_extra_cells"] as? Map<String, Any?>
                     extra?.forEach { (endpoint, data) ->
                         survey.acceptCells(data, endpoint)
+                        signalState.ingestNeighbors(data, now, dataSource.supportedBands)
                     }
                 }
                 _snapshot.value = snap

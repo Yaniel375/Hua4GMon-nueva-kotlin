@@ -659,8 +659,12 @@ class RouterSession(
             }
         }
 
+        // `net/cell-info` se lee siempre (cada 5 s) para que la tarjeta
+        // «Mejores celdas» vea las vecinas sin abrir el escáner; las
+        // fuentes extra solo se leen con el escáner abierto. Nunca se
+        // llama a la búsqueda PLMN por tick (puede interrumpir internet).
         val surveyData = mutableMapOf<String, Any?>()
-        if (surveyEnabled && System.currentTimeMillis() >= nextSurveyReadMs) {
+        if (System.currentTimeMillis() >= nextSurveyReadMs) {
             nextSurveyReadMs = System.currentTimeMillis() + 5000
             if ("net/cell-info" !in surveyUnsupported) {
                 try {
@@ -671,9 +675,11 @@ class RouterSession(
                     if (isUnsupportedEndpoint(e)) surveyUnsupported.add("net/cell-info")
                 }
             }
-            val (sources, srcErrors) = extraCellSourcesLocked(c)
-            surveyData["_extra_cells"] = sources
-            surveyData["_extra_cell_errors"] = srcErrors
+            if (surveyEnabled) {
+                val (sources, srcErrors) = extraCellSourcesLocked(c)
+                surveyData["_extra_cells"] = sources
+                surveyData["_extra_cell_errors"] = srcErrors
+            }
         }
         val after = readNetworkStatusLocked(c)
         cache["status"] = after

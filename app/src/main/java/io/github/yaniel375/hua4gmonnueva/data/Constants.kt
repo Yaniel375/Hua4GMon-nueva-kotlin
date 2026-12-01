@@ -199,6 +199,8 @@ const val StaleFactor: Double = 2.5
 const val StaleMinSeconds: Double = 3.0
 const val CellEventsMax: Int = 20
 const val BestCellsShown: Int = 5
+/** Las celdas sin avistamiento en 10 minutos salen de «Mejores celdas». */
+const val BestCellsMaxAgeSeconds: Double = 600.0
 
 // Cada cuántos ticks se piden los endpoints opcionales
 // (device/signal se pide en cada tick).

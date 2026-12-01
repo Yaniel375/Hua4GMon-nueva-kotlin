@@ -334,12 +334,14 @@ fun SignalScreen(
                                         .background(Color.White.copy(alpha = GridLineAlpha))
                                 )
                             }
-                            // Vista viva (build c3e6d443): una sola línea en
+                            // Vista viva: una sola línea en
                             // mono 12,5 sp — «B1 | 2100 · eNb 4821 : 105 · −98 dBm»,
                             // banda en negrita (esmeralda solo la primera fila),
-                            // eNb atenuado al 65 % y nivel a la derecha en su
-                            // color de calidad. Sin PCI ni EARFCN en la tarjeta.
-                            val cellRsrpQ = metricQuality("rsrp", cell.bestRsrp)
+                            // eNb atenuado al 65 % y nivel VIVO a la derecha en su
+                            // color de calidad, con el mejor de la sesión como
+                            // dato secundario («· mejor −78») solo si lo supera.
+                            // Sin PCI ni EARFCN en la tarjeta.
+                            val cellRsrpQ = metricQuality("rsrp", cell.lastRsrp)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -381,13 +383,24 @@ fun SignalScreen(
                                 )
                                 Spacer(modifier = Modifier.weight(1f))
                                 Text(
-                                    text = "${fmtNum(cell.bestRsrp)} dBm",
+                                    text = "${fmtNum(cell.lastRsrp)} dBm",
                                     color = cellRsrpQ.second,
                                     fontFamily = JetBrainsMono,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = FontCaption,
                                     maxLines = 1
                                 )
+                                val peak = cell.bestRsrp
+                                val live = cell.lastRsrp
+                                if (peak != null && live != null && peak - live >= 1.0) {
+                                    Text(
+                                        text = "· mejor ${fmtNum(peak)}",
+                                        color = TertiaryText,
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = FontCaption,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }

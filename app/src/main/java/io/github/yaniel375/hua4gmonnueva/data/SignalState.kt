@@ -111,18 +111,33 @@ class CellStats(
         private set
     var bestRsrp: Double? = null
         private set
+    /** Nivel vivo del último avistamiento (ordena y se muestra). */
+    var lastSinr: Double? = null
+        private set
+    var lastRsrp: Double? = null
+        private set
+    /** Segundos monótonos del último avistamiento (para caducar). */
+    var lastSeen: Double = Double.NEGATIVE_INFINITY
+        private set
     var samples: Int = 0
         private set
     var cellId: Long? = null
         private set
 
-    fun update(snap: Snapshot) {
+    fun update(snap: Snapshot, now: Double) {
         samples += 1
+        lastSeen = now
         if (key.identity != null) cellId = key.identity
         val sinr = if (key.nr) snap.nrSinr else snap.sinr
-        if (sinr != null && (bestSinr == null || sinr > bestSinr!!)) bestSinr = sinr
+        if (sinr != null) {
+            lastSinr = sinr
+            if (bestSinr == null || sinr > bestSinr!!) bestSinr = sinr
+        }
         val rsrp = if (key.nr) snap.nrRsrp else snap.rsrp
-        if (rsrp != null && (bestRsrp == null || rsrp > bestRsrp!!)) bestRsrp = rsrp
+        if (rsrp != null) {
+            lastRsrp = rsrp
+            if (bestRsrp == null || rsrp > bestRsrp!!) bestRsrp = rsrp
+        }
         if (snap.enodeb != null) {
             enodeb = snap.enodeb
             sector = snap.sector
@@ -146,6 +161,11 @@ class CellStats(
      * (al aparecer la identidad de una celda que antes no la tenía). */
     fun absorb(other: CellStats) {
         samples += other.samples
+        if (other.lastSeen > lastSeen) {
+            lastSeen = other.lastSeen
+            lastRsrp = other.lastRsrp
+            lastSinr = other.lastSinr
+        }
         if (other.bestRsrp != null && (bestRsrp == null || other.bestRsrp!! > bestRsrp!!)) {
             bestRsrp = other.bestRsrp
         }
@@ -251,6 +271,7 @@ class SignalState(
         val wallDate = wall ?: Date()
         last = snap
         lastOk = now
+        pruneCells(now)
 
         if (!snap.registered) {
             // Un hueco no es un cero ni una línea entre dos redes distintas.
@@ -282,7 +303,7 @@ class SignalState(
             if (hi == null || v > hi) sessionMax[p] = v
         }
 
-        val change = trackCell(snap, wallDate)
+        val change = trackCell(snap, wallDate, now)
         if (change != null) rsrpInCell = 0
         if (snap.metric("rsrp") != null) rsrpInCell += 1
 
@@ -296,7 +317,7 @@ class SignalState(
         return change
     }
 
-    private fun trackCell(snap: Snapshot, wall: Date): CellChange? {
+    private fun trackCell(snap: Snapshot, wall: Date, now: Double): CellChange? {
         val key = snap.cell
         if (!key.known) return null
         val previous = cell
@@ -325,7 +346,7 @@ class SignalState(
             stats = CellStats(effectiveKey, snap.bandLabel, snap.enodeb, snap.sector, snap.plmn, snap.operator)
             cells[snap.plmn to effectiveKey] = stats
         }
-        stats.update(snap)
+        stats.update(snap, now)
 
         val label = cellLabel(snap)
         var change: CellChange? = null
@@ -339,6 +360,50 @@ class SignalState(
         cellPlmn = snap.plmn
         cellLabelText = label
         return change
+    }
+
+    /** Ingiere las vecinas de `net/cell-info` (y de
+     * `device/nbrcellinfo` / `device/seccellinfo`): observaciones vivas
+     * que nunca tocan el estado de la celda servidora (ni eventos, ni
+     * tendencia, ni historia). Sin vecinas, la tarjeta muestra solo la
+     * servidora, sin inventar filas. */
+    fun ingestNeighbors(data: Any?, now: Double, knownBands: Iterable<Int>? = null) {
+        if (data == null) return
+        for (item in records(data)) {
+            if (item !is Map<*, *>) continue
+            // Solo campos explícitos con la semántica de device/signal.
+            if (!item.keys.any { it in setOf("rsrp", "nrrsrp", "earfcn", "nrearfcn") }) continue
+            @Suppress("UNCHECKED_CAST")
+            val snap = buildSnapshot((item as Map<String, Any?>) + ("_network_uncertain" to true), knownBands)
+            if (snap.earfcn != null || snap.nrArfcn != null) ingestNeighbor(snap, now)
+        }
+    }
+
+    private fun ingestNeighbor(snap: Snapshot, now: Double) {
+        val key = snap.cell
+        if (!key.known) return
+        // La misma celda puede llegar sin PLMN o sin identidad según
+        // el endpoint: se reutiliza la fila que ya coincide en
+        // (EARFCN, PCI, NR) para no duplicar la servidora.
+        val stats = cells[snap.plmn to key]
+            ?: cells.values.firstOrNull {
+                it.key.earfcn == key.earfcn && it.key.pci == key.pci && it.key.nr == key.nr
+            }
+            ?: CellStats(key, snap.bandLabel, snap.enodeb, snap.sector, snap.plmn, snap.operator)
+                .also { cells[snap.plmn to key] = it }
+        stats.update(snap, now)
+    }
+
+    /** Expulsa las celdas sin avistamiento reciente (salvo la servidora actual). */
+    private fun pruneCells(now: Double) {
+        val current = cell
+        val it = cells.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            val stats = entry.value
+            if (current != null && stats.key == current && stats.plmn == cellPlmn) continue
+            if (now - stats.lastSeen > BestCellsMaxAgeSeconds) it.remove()
+        }
     }
 
     fun isCurrentCell(stats: CellStats): Boolean =
@@ -402,10 +467,11 @@ class SignalState(
         return now - ok > maxOf(StaleMinSeconds, StaleFactor * interval)
     }
 
-    /** Mejores celdas de la sesión: por RSRP, luego por SINR. */
+    /** Mejores celdas por nivel VIVO (RSRP, luego SINR); el pico de
+     * sesión ya no ordena ni se muestra como nivel actual. */
     fun topCells(n: Int = BestCellsShown): List<CellStats> =
         cells.values.sortedWith(
-            compareByDescending<CellStats> { it.bestRsrp ?: -999.0 }
-                .thenByDescending { it.bestSinr ?: -999.0 }
+            compareByDescending<CellStats> { it.lastRsrp ?: -999.0 }
+                .thenByDescending { it.lastSinr ?: -999.0 }
         ).take(n)
 }

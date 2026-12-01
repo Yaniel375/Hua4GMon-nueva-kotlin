@@ -4,6 +4,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +47,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -1167,39 +1172,59 @@ private fun SmsHeaderButton(
     // `unread` es una propiedad delegada: se copia a un val local
     // para que el smart cast funcione (como `plan` en DataUsageCard).
     val unreadCount = unread
+    // La pastilla es HERMANA del botón, no hija: el botón se
+    // recorta a su círculo (glassSurface y pressEffect hacen
+    // clip) y la pastilla, alineada a la esquina superior
+    // derecha, quedaba cortada por arriba. Fuera del clip se
+    // dibuja entera y queda a caballo del borde, como la
+    // referencia. El Box exterior no recorta y el orden de
+    // dibujo pone la pastilla encima del botón.
     Box(
-        modifier = modifier
-            .size(ButtonHeight)
-            .glassSurface(CircleShape)
-            .border(BorderWidth, GlassBorder, CircleShape)
-            .pressEffect(
-                scale = 0.97f,
-                brighten = 0.12f,
-                shape = CircleShape,
-                onClick = onNavigateToSms
-            ),
+        modifier = modifier.size(ButtonHeight),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = ViewIcons.MessageCircle,
-            contentDescription = "Mensajes SMS",
-            modifier = Modifier.size(20.dp),
-            tint = White
-        )
+        Box(
+            modifier = Modifier
+                .size(ButtonHeight)
+                .glassSurface(CircleShape)
+                .border(BorderWidth, GlassBorder, CircleShape)
+                .pressEffect(
+                    scale = 0.97f,
+                    brighten = 0.12f,
+                    shape = CircleShape,
+                    onClick = onNavigateToSms
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = ViewIcons.MessageCircle,
+                contentDescription = "Mensajes SMS",
+                modifier = Modifier.size(20.dp),
+                tint = White
+            )
+        }
         if (unreadCount != null && unreadCount > 0) {
             // Pastilla de la vista (H-M7, HTML :1006-1015): mín.
             // 22×22 dp, 11 px/800, degradado esmeralda 135°,
-            // borde 2 px negro, sombra esmeralda. Va DENTRO del
-            // círculo (sin desplazamiento hacia fuera): con el
-            // desplazamiento de −3 dp el número quedaba cortado
-            // por el borde superior. El número va tal cual, sin
-            // topar en «9+».
+            // borde 2 px negro, sombra esmeralda. Forma de
+            // cápsula al 50 %: círculo perfecto con 1 dígito
+            // (22×22) y pastilla equilibrada con 2 o más
+            // dígitos, sin ovalar (CircleShape sobre un
+            // rectángulo dibuja una elipse). El número va tal
+            // cual, sin topar en «9+». Sin font padding para
+            // que el dígito quede centrado de verdad en
+            // vertical. Al pulsar abre la bandeja como el botón.
+            val badgeShape = RoundedCornerShape(50)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    // A caballo del borde: el centro queda a
+                    // 0,88 del radio del botón, como la
+                    // referencia (sin esto quedaría más dentro).
+                    .offset(x = 2.dp, y = (-2).dp)
                     .shadow(
                         elevation = 4.dp,
-                        shape = CircleShape,
+                        shape = badgeShape,
                         spotColor = Emerald.copy(alpha = 0.45f),
                         ambientColor = Emerald.copy(alpha = 0.45f)
                     )
@@ -1210,10 +1235,15 @@ private fun SmsHeaderButton(
                             start = Offset.Zero,
                             end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
                         ),
-                        CircleShape
+                        badgeShape
                     )
-                    .border(2.dp, Color.Black, CircleShape)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .border(2.dp, Color.Black, badgeShape)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onNavigateToSms
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -1221,7 +1251,11 @@ private fun SmsHeaderButton(
                     color = PillDarkText,
                     fontFamily = Inter,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = FontChipSmall
+                    fontSize = FontChipSmall,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false)
+                    )
                 )
             }
         }

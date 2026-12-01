@@ -44,8 +44,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * 42×24 dp, mismos datos) en una sola tarjeta SIN cabecera de
  * sección, SIN «Bandas actuales», SIN instrucción, SIN línea
  * «Estado» y SIN tarjeta «Acciones». Debajo: línea de conteo y
- * botones «Aplicar fijación» / «Quitar fijación», sin hoja de
- * confirmación.
+ * botones «Aplicar fijación» / «Quitar fijación», con la misma
+ * hoja de confirmación que Red (con los avisos de `lockWarnings`).
  *
  * La fijación es REAL (misma operación que en Red): «Aplicar
  * fijación» aplica las bandas elegidas al router; sin ninguna
@@ -55,8 +55,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * (el hero lee la configuración viva). Si el router no confirma o
  * falla, se queda en Bandas y el error se muestra en rojo en la
  * línea de conteo (la vista no tiene caso de error; la app real
- * necesita uno). Los avisos de `lockWarnings` solo se muestran en
- * la hoja de confirmación de Red.
+ * necesita uno).
  */
 @Composable
 fun BandsScreen(
@@ -173,13 +172,19 @@ fun BandsScreen(
                 applyError = null
                 // viewModelScope: la relectura tras aplicar sobrevive
                 // a la navegación a Inicio.
-                bandLockState.applyDirect(viewModel, viewModel.viewModelScope) { ok ->
+                val done: (Boolean) -> Unit = { ok ->
                     if (ok) {
                         showSuccessToast()
                         onApplied()
                     } else {
                         applyError = bandLockState.status
                     }
+                }
+                if (bandLockState.selected.isEmpty()) {
+                    // Sin ninguna marcada, «Aplicar» vuelve a AUTO.
+                    bandLockState.requestAuto(viewModel, viewModel.viewModelScope, done)
+                } else {
+                    bandLockState.requestApply(viewModel, viewModel.viewModelScope, done)
                 }
             },
             style = ButtonStyle.Primary,
@@ -190,10 +195,7 @@ fun BandsScreen(
             text = "Quitar fijación",
             onClick = {
                 applyError = null
-                bandLockState.autoDirect(
-                    viewModel, viewModel.viewModelScope,
-                    "Fijación de bandas retirada"
-                ) { ok ->
+                bandLockState.requestAuto(viewModel, viewModel.viewModelScope) { ok ->
                     if (ok) {
                         showSuccessToast()
                         onApplied()

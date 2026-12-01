@@ -118,6 +118,42 @@ class SmsStore(context: Context) {
         }
     }
 
+    /**
+     * Marca como leídos los recibidos de un número, en local (sin
+     * conexión al módem no hay `sms/set-read` que enviar).
+     * Devuelve cuántos se marcaron. Al reconectar, el módem manda:
+     * la sincronización repone el estado real y el hilo se marca
+     * entonces de verdad.
+     */
+    suspend fun markThreadRead(phone: String): Int = mutex.withLock {
+        val all = withContext(Dispatchers.IO) { readLocked() }
+        var marked = 0
+        val updated = all.map {
+            if (!it.outgoing && it.phone == phone && !it.isRead) {
+                marked++
+                it.copy(isRead = true)
+            } else it
+        }
+        if (marked > 0) withContext(Dispatchers.IO) { writeLocked(updated) }
+        marked
+    }
+
+    /** Marca como leídos los recibidos con estos índices del módem. */
+    suspend fun markReadByIndexes(indexes: Set<Int>) {
+        if (indexes.isEmpty()) return
+        mutex.withLock {
+            val all = withContext(Dispatchers.IO) { readLocked() }
+            var changed = false
+            val updated = all.map {
+                if (!it.outgoing && it.modemIndex in indexes && !it.isRead) {
+                    changed = true
+                    it.copy(isRead = true)
+                } else it
+            }
+            if (changed) withContext(Dispatchers.IO) { writeLocked(updated) }
+        }
+    }
+
     /** Quita del historial un enviado solo local. */
     suspend fun removeLocalSent(phone: String, date: String, content: String) {
         mutex.withLock {

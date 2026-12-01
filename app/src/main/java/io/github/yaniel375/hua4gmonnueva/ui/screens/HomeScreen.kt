@@ -1118,7 +1118,14 @@ private fun DataLimitSheet(
                                 val newPlan = DataPlan(day, bytes, threshold)
                                 scope.launch {
                                     runCatching { viewModel.setStartDate(newPlan) }
-                                        .onSuccess { onSaved(newPlan) }
+                                        .onSuccess { confirmed ->
+                                            if (confirmed) {
+                                                onSaved(newPlan)
+                                            } else {
+                                                saving = false
+                                                toastHost.show("Límite enviado, sin confirmar")
+                                            }
+                                        }
                                         .onFailure {
                                             saving = false
                                             toastHost.show("No se pudo guardar el límite")

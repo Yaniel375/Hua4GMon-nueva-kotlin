@@ -49,7 +49,7 @@ private val MessagesByCode: Map<Int, String> = mapOf(
     108003 to "Ya hay una sesión iniciada desde otro dispositivo — cierre la interfaz web del router y vuelva a intentarlo.",
     115002 to "El router exige cambiar la contraseña — hágalo en la interfaz web.",
     100002 to "No compatible con este modelo o firmware.",
-    100008 to "El router no pudo procesar el cambio (error 100008).",
+    100008 to "El router no pudo procesar el cambio.",
     108004 to "No se pudo modificar la contraseña.",
     100003 to "La sesión caducó — hay que iniciar sesión de nuevo.",
     100004 to "El router está ocupado — inténtelo de nuevo en unos segundos.",
@@ -84,6 +84,11 @@ fun humanizeError(exc: Throwable): String {
     if (exc is WifiBindException) return exc.message ?: ""
     val code = (exc as? RouterApiException)?.code
     if (code != null && code in MessagesByCode) return MessagesByCode[code]!!
+    if (exc is RouterApiException) {
+        // Código no mapeado: mensaje genérico, sin número pelado
+        // («NNNNN: mensaje» llegaba a la pantalla).
+        return "El router devolvió un error no reconocido."
+    }
     if (exc is NetModeUnavailableException) return exc.message ?: ""
     val status = (exc as? HttpStatusException)?.statusCode
     if (status != null && status >= 400) {

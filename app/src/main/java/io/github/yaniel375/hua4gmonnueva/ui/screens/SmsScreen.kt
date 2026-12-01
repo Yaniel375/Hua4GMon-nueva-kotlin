@@ -326,21 +326,50 @@ fun SmsScreen(
     }
 
     // Al abrir el hilo se marcan como leídos todos sus mensajes
-    // sin leer (un `sms/set-read` por índice).
+    // sin leer (un `sms/set-read` por índice). Sin conexión, la
+    // bandeja del módem está vacía y el hilo se alimenta del
+    // historial guardado: se marca en local para que el punto
+    // verde y la pastilla se actualicen ya; el `set-read` al
+    // módem queda pendiente hasta reconectar.
     fun markThreadRead(phone: String) {
         val targets = messages.filter { it.phone == phone && !it.isRead }
-        if (targets.isEmpty()) return
-        scope.launch {
-            val readIndexes = mutableSetOf<Int>()
-            for (target in targets) {
-                runCatching { viewModel.setSmsRead(target.index) }
-                    .onSuccess { readIndexes += target.index }
-            }
-            if (readIndexes.isNotEmpty()) {
-                messages = messages.map {
-                    if (it.index in readIndexes) it.copy(isRead = true) else it
+        if (targets.isNotEmpty()) {
+            scope.launch {
+                val readIndexes = mutableSetOf<Int>()
+                for (target in targets) {
+                    runCatching { viewModel.setSmsRead(target.index) }
+                        .onSuccess { readIndexes += target.index }
                 }
-                val newUnread = (unread - readIndexes.size).coerceAtLeast(0)
+                if (readIndexes.isNotEmpty()) {
+                    messages = messages.map {
+                        if (it.index in readIndexes) it.copy(isRead = true) else it
+                    }
+                    // El historial guardado también se marca, para
+                    // no volver a descontarlo si el hilo se abre
+                    // sin conexión.
+                    runCatching { smsStore.markReadByIndexes(readIndexes) }
+                    storedHistory = storedHistory.map {
+                        if (!it.outgoing && it.modemIndex in readIndexes) {
+                            it.copy(isRead = true)
+                        } else it
+                    }
+                    val newUnread = (unread - readIndexes.size).coerceAtLeast(0)
+                    unread = newUnread
+                    viewModel.setSmsUnread(newUnread)
+                }
+            }
+            return
+        }
+        if (!offlineHistory) return
+        scope.launch {
+            val marked = runCatching { smsStore.markThreadRead(phone) }.getOrDefault(0)
+            if (marked > 0) {
+                storedHistory = storedHistory.map {
+                    if (!it.outgoing && it.phone == phone && !it.isRead) {
+                        it.copy(isRead = true)
+                    } else it
+                }
+                val newUnread = (unread - marked).coerceAtLeast(0)
                 unread = newUnread
                 viewModel.setSmsUnread(newUnread)
             }

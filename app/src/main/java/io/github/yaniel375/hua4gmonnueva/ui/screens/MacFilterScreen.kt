@@ -312,9 +312,8 @@ fun MacFilterScreen(
                     )
                     if (status == "1") {
                         Text(
-                            text = "El bloqueo por dispositivo de Inicio solo aplica " +
-                                "en modo lista negra: con la lista blanca, solo " +
-                                "los equipos de la lista pueden conectarse.",
+                            text = "Bloquear un equipo en Inicio lo quita de " +
+                                "la lista blanca: dejará de poder conectarse.",
                             color = Amber,
                             fontFamily = Inter,
                             fontSize = FontBody,

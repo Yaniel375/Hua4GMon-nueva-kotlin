@@ -217,6 +217,10 @@ class RouterRepository(
                     try {
                         val info = dataSource.open()
                         _deviceInfo.value = info
+                        // Nueva sesión de sondeo: se reinicia el estado
+                        // acumulado (igual que en runLoop), para no
+                        // arrastrar celdas y picos de la sesión anterior.
+                        signalState.reset()
                     } catch (e2: CancellationException) {
                         throw e2
                     } catch (e2: Throwable) {
@@ -489,7 +493,25 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun startDate(): DataPlan = repository.startDate()
 
-    suspend fun setStartDate(plan: DataPlan) = repository.setStartDate(plan)
+    /**
+     * Guarda el plan mensual y lo confirma por relectura de
+     * `monitoring/start_date`: solo devuelve true si lo releído
+     * coincide con lo pedido. El límite se compara con el texto
+     * que acepta el módem (`formatDataLimit`), porque el POST
+     * trunca valores que no son MB exactos (p. ej. 1,2 GB se
+     * guarda como «1GB»); lo que se confirma es lo enviado.
+     * Si la relectura falla, no se finge éxito: false.
+     */
+    suspend fun setStartDate(plan: DataPlan): Boolean {
+        repository.setStartDate(plan)
+        val read = runCatching { repository.startDate() }.getOrNull() ?: return false
+        if (read.startDay != plan.startDay || read.threshold != plan.threshold) return false
+        val wanted = plan.limitBytes
+        val got = read.limitBytes
+        if (wanted == null) return got == null
+        if (got == null) return false
+        return formatDataLimit(wanted) == formatDataLimit(got)
+    }
 
     suspend fun smsCount(): Pair<Int, Int> = repository.smsCount()
 

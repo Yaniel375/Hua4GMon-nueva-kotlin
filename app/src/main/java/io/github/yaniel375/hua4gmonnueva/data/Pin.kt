@@ -63,6 +63,9 @@ data class PinStatus(
             "1" -> when {
                 pukRequired -> "Bloqueada: pide el PUK"
                 pinRequired -> "Pide el PIN"
+                // Sin PinState/PukState no se puede afirmar que no
+                // pide nada: estado desconocido, no «Lista».
+                pinState == null || pukState == null -> "Sin datos"
                 else -> "Lista"
             }
             null -> "Sin datos"

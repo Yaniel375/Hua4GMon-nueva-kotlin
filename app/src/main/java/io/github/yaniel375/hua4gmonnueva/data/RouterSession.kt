@@ -957,14 +957,22 @@ class RouterSession(
     }
 
     /**
-     * Bloquea o desbloquea un equipo por su MAC (lista negra del
-     * filtro MAC, estado 2). Read-modify-write: se lee la lista
-     * actual, se añade o se quita solo esa MAC y se escribe la
-     * lista completa, para no perder los demás equipos. Si el
-     * filtro estaba apagado o en lista blanca, escribir la lista
-     * negra lo pasa a lista negra: solo quedan bloqueadas las MAC
-     * de la lista, el resto de los equipos sigue conectado. La
-     * confirmación es una relectura de la lista tras escribir.
+     * Bloquea o desbloquea un equipo por su MAC, sin cambiar el
+     * modo del filtro MAC. Read-modify-write: se lee la lista
+     * actual y se añade o se quita solo esa MAC.
+     *
+     * - Lista blanca (1): bloquear QUITA la MAC de la lista (el
+     *   equipo queda fuera, sin poder conectarse) y desbloquear
+     *   la AÑADE; el modo sigue siendo lista blanca.
+     * - Apagado (0) o lista negra (2): se escribe la lista negra
+     *   (modo 2) con la MAC añadida o quitada, como antes.
+     *
+     * Antes, bloquear con la lista blanca activa escribía siempre
+     * el modo 2 con las mismas MAC dentro: la lista blanca se
+     * convertía en negra y todos los equipos permitidos perdían
+     * el Wi-Fi de golpe. La confirmación es una relectura de la
+     * lista tras escribir; el valor devuelto dice si el estado
+     * pedido quedó aplicado.
      */
     override suspend fun setDeviceBlocked(device: ConnectedDevice, blocked: Boolean): Boolean =
         mutex.withLock {
@@ -974,11 +982,24 @@ class RouterSession(
             val entries = settings.entries
                 .filter { normalizeMac(it.first) != mac }
                 .toMutableList()
-            if (blocked) entries.add(mac to device.name)
-            c.setMacFilterSettings(buildMacFilterSettings("2", entries))
+            val whitelist = settings.status == "1"
+            if (whitelist) {
+                // Lista blanca: bloquear es sacar de la lista.
+                if (!blocked) entries.add(mac to device.name)
+                c.setMacFilterSettings(buildMacFilterSettings("1", entries))
+            } else {
+                if (blocked) entries.add(mac to device.name)
+                c.setMacFilterSettings(buildMacFilterSettings("2", entries))
+            }
             val after = parseMacFilterSettings(c.macFilterSettings())
             val isListed = after.entries.any { normalizeMac(it.first) == mac }
-            if (blocked) isListed else !isListed
+            // En lista blanca, bloqueado = fuera de la lista; en
+            // lista negra o apagado, bloqueado = dentro de la lista.
+            if (whitelist) {
+                if (blocked) !isListed else isListed
+            } else {
+                if (blocked) isListed else !isListed
+            }
         }
 
     // ---- filtro MAC (modo + lista) ----

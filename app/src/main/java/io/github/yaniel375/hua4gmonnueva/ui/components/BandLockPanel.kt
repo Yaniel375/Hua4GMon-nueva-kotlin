@@ -238,7 +238,11 @@ class BandLockUiState {
         }
     }
 
-    fun requestApply(viewModel: RouterViewModel, scope: CoroutineScope) {
+    fun requestApply(
+        viewModel: RouterViewModel,
+        scope: CoroutineScope,
+        onDone: ((Boolean) -> Unit)? = null
+    ) {
         val chosen = selected.sorted()
         if (chosen.isEmpty()) {
             status = "Elige al menos una banda."
@@ -262,13 +266,18 @@ class BandLockUiState {
                     { vm -> vm.planBandLock(chosen) },
                     "Band Lock $label",
                     successStatus = "Band Lock $label aplicado (confirmado).",
-                    successToast = "Band Lock aplicado: $label"
+                    successToast = "Band Lock aplicado: $label",
+                    onDone = onDone
                 )
             }
         )
     }
 
-    fun requestAuto(viewModel: RouterViewModel, scope: CoroutineScope) {
+    fun requestAuto(
+        viewModel: RouterViewModel,
+        scope: CoroutineScope,
+        onDone: ((Boolean) -> Unit)? = null
+    ) {
         confirmRequest = ConfirmRequest(
             title = "Todas (AUTO)",
             message = "Volver a todas las bandas LTE (modo automático).",
@@ -279,7 +288,8 @@ class BandLockUiState {
                     { vm -> vm.planAllBands() },
                     "AUTO",
                     successStatus = "AUTO aplicado (confirmado).",
-                    successToast = "Bandas en automático"
+                    successToast = "Bandas en automático",
+                    onDone = onDone
                 )
             }
         )
@@ -310,9 +320,9 @@ class BandLockUiState {
     /**
      * Ejecuta un plan de Band Lock y re-lee la configuración en
      * silencio. `onDone` recibe si el router lo confirmó (true) o
-     * no (false: enviado sin confirmar o error); la pantalla que
-     * aplica sin hoja de confirmación (Bandas) lo usa para navegar
-     * o mostrar el error. El toast de éxito lo pone el panel.
+     * no (false: enviado sin confirmar o error); la pantalla lo
+     * usa para navegar o mostrar el error. El toast de éxito lo
+     * pone el panel.
      */
     private fun runPlan(
         viewModel: RouterViewModel,
@@ -349,55 +359,6 @@ class BandLockUiState {
             refreshConfig(viewModel, scope, announce = false)
             onDone?.invoke(confirmed)
         }
-    }
-
-    /**
-     * Aplica las bandas elegidas SIN hoja de confirmación (pantalla
-     * Bandas, como la vista viva: sin confirmación, sin estado
-     * ocupado visible). Sin ninguna marcada, vuelve a AUTO: es lo
-     * que hace real la «fijación» vacía de la vista (hero «Libre»)
-     * en vez de dejar el bloqueo anterior aplicado. Los avisos de
-     * `lockWarnings` solo se muestran en la hoja de Red.
-     */
-    fun applyDirect(
-        viewModel: RouterViewModel,
-        scope: CoroutineScope,
-        onDone: ((Boolean) -> Unit)? = null
-    ) {
-        val chosen = selected.sorted()
-        if (chosen.isEmpty()) {
-            autoDirect(viewModel, scope, "Sin fijación de bandas", onDone)
-            return
-        }
-        val label = chosen.joinToString(" + ") { "B$it" }
-        runPlan(
-            viewModel, scope,
-            { vm -> vm.planBandLock(chosen) },
-            "Band Lock $label",
-            successStatus = "Band Lock $label aplicado (confirmado).",
-            successToast = "Bandas fijadas: $label",
-            onDone = onDone
-        )
-    }
-
-    /**
-     * Vuelve a AUTO sin hoja de confirmación (pantalla Bandas:
-     * «Quitar fijación»). El toast es el de la vista.
-     */
-    fun autoDirect(
-        viewModel: RouterViewModel,
-        scope: CoroutineScope,
-        successToast: String,
-        onDone: ((Boolean) -> Unit)? = null
-    ) {
-        runPlan(
-            viewModel, scope,
-            { vm -> vm.planAllBands() },
-            "AUTO",
-            successStatus = "AUTO aplicado (confirmado).",
-            successToast = successToast,
-            onDone = onDone
-        )
     }
 
     fun dismissConfirm() {

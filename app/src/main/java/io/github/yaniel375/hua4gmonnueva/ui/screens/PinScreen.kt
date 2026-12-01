@@ -347,7 +347,11 @@ fun PinScreen(
                     )
                     KvRow(
                         label = "Verificación del PIN",
-                        value = if (loaded.pinVerificationEnabled) "Activada" else "Desactivada"
+                        value = when {
+                            loaded.simLockEnable == null -> "Sin datos"
+                            loaded.pinVerificationEnabled -> "Activada"
+                            else -> "Desactivada"
+                        }
                     )
                     KvRow(label = "Estado", value = loaded.stateLabel)
                     KvRow(
@@ -409,6 +413,21 @@ fun PinScreen(
                             style = ButtonStyle.Primary,
                             enabled = !busy,
                             modifier = Modifier.fillMaxWidth()
+                        )
+                    } else if (loaded.simState == null ||
+                        (loaded.simPresent && (loaded.pinState == null ||
+                            loaded.pukState == null || loaded.simLockEnable == null))
+                    ) {
+                        // Estado desconocido: sin campos no se sabe
+                        // qué operación ofrecer; no se muestra «Sin
+                        // SIM» ni se ofrecen botones hasta leerlo.
+                        Text(
+                            text = "Sin datos: no se pudo leer el estado de la SIM.",
+                            color = SecondaryText,
+                            fontFamily = Inter,
+                            fontSize = FontBody,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
                         )
                     } else if (loaded.simPresent) {
                         if (loaded.pinVerificationEnabled) {

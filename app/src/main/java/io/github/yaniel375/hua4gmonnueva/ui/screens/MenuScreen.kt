@@ -602,7 +602,14 @@ private fun ScannerSheet(
         viewModel.setSurveyEnabled(true)
         onDispose { viewModel.setSurveyEnabled(false) }
     }
-    val cells = survey.ranked()
+    // 2026-12-01 (M-04): `ranked()` ordena con 3 medianas por fila
+    // y corría EN composición en cada tick de 2 s (cada recomposición
+    // de la hoja lo re-ejecutaba). Recordado por `snap`: solo se
+    // re-ordena cuando llegan datos nuevos del sondeo; el resultado
+    // es idéntico y las recomposiciones por otros motivos ya no
+    // re-ordenan. `survey` solo cambia con el sondeo, que emite el
+    // snapshot en el mismo ciclo.
+    val cells = remember(snap) { survey.ranked() }
 
     CrystalSheet(onDismiss = onDismiss) {
         SheetCard {

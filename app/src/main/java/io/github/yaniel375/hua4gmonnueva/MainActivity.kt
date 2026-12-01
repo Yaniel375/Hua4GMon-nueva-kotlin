@@ -367,10 +367,10 @@ fun Hua4GMonApp(activity: MainActivity) {
                         viewModel = viewModel,
                         isDemo = activity.isDemo,
                         onNavigateToBands = {
-                            navController.navigate(NavDestination.Bands.route)
+                            navController.navigate(NavDestination.Bands.route) { launchSingleTop = true }
                         },
                         onNavigateToSms = {
-                            navController.navigate(NavDestination.Sms.route)
+                            navController.navigate(NavDestination.Sms.route) { launchSingleTop = true }
                         }
                     )
                 }
@@ -409,16 +409,16 @@ fun Hua4GMonApp(activity: MainActivity) {
                             doDisconnect("Sesión cerrada · inicia sesión de nuevo")
                         },
                         onNavigateToWifi = {
-                            navController.navigate(NavDestination.Wifi.route)
+                            navController.navigate(NavDestination.Wifi.route) { launchSingleTop = true }
                         },
                         onNavigateToMacFilter = {
-                            navController.navigate(NavDestination.MacFilter.route)
+                            navController.navigate(NavDestination.MacFilter.route) { launchSingleTop = true }
                         },
                         onNavigateToApn = {
-                            navController.navigate(NavDestination.Apn.route)
+                            navController.navigate(NavDestination.Apn.route) { launchSingleTop = true }
                         },
                         onNavigateToQuickSetup = {
-                            navController.navigate(NavDestination.QuickSetup.route)
+                            navController.navigate(NavDestination.QuickSetup.route) { launchSingleTop = true }
                         },
                         onRestored = {
                             doDisconnect(

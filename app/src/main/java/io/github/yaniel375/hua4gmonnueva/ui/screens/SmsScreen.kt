@@ -701,7 +701,7 @@ private fun SmsRow(
                 if (selected) Emerald.copy(alpha = 0.08f) else Color.Transparent,
                 RoundedCornerShape(12.dp)
             )
-            .pressEffect(onClick = onClick)
+            .pressEffect(shape = RoundedCornerShape(12.dp), onClick = onClick)
             .padding(SpaceXS),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -828,7 +828,14 @@ private fun ThreadView(
                                 }
                             )
                             .border(BorderWidth, GlassBorder, RoundedCornerShape(16.dp))
-                            .pressEffect(onClick = { onBubbleClick(item) })
+                            // 2026-12-01 (M-ANIM-03): la forma real de la
+                            // burbuja. Sin `shape`, pressEffect recortaba
+                            // con su estadio por defecto y mordía ~5 dp en
+                            // burbujas de 3 líneas y ~18 dp en las de 5.
+                            .pressEffect(
+                                shape = RoundedCornerShape(16.dp),
+                                onClick = { onBubbleClick(item) }
+                            )
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         Text(

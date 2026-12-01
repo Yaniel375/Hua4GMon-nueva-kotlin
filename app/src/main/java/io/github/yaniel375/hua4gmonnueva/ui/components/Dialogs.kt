@@ -84,7 +84,7 @@ import kotlinx.coroutines.launch
  * deslizar hacia abajo o pulsar atrás llama a `onDismiss`.
  *
  * Animación de entrada (Etapa 3, vista viva): el «pop» es entrada
- * desde 24 px abajo + escala .98→1 en .34s con la curva del token,
+ * desde 16 dp abajo + escala .98→1 en .34s con la curva del token,
  * más fundido de opacidad en .28s; el velo funde en .28s. Aplica a
  * todas las hojas de la app (Tema, Escáner, APN, detalle de SMS y
  * los ConfirmDialog/InfoDialog genéricos: Wi-Fi, APN, Quick Setup,
@@ -94,7 +94,7 @@ import kotlinx.coroutines.launch
  *
  * Es un Dialog propio y no ModalBottomSheet: el de Material 3
  * entra con un deslizamiento de toda la altura de la pantalla y no
- * permite el pop de 24 px + escala .98 de la vista.
+ * permite el pop de 16 dp + escala .98 de la vista.
  */
 @Composable
 fun CrystalSheet(
@@ -123,7 +123,12 @@ fun CrystalSheet(
         label = "sheetScale"
     )
     val sheetOffset by animateFloatAsState(
-        targetValue = if (visible) 0f else 24f,
+        // 2026-12-01 (M-ANIM-02): 24 dp → 16 dp. Con 24 dp el borde
+        // inferior cruzaba el borde de la ventana ~1-4 dp durante la
+        // entrada (margen inferior 20 dp + escala .98). Con 16 dp
+        // queda siempre por encima (16 − 20 = −4 dp) y se conserva
+        // el gesto de «subir desde abajo» de la vista.
+        targetValue = if (visible) 0f else 16f,
         animationSpec = motionSpec(SheetMs, EaseToken, reduced),
         label = "sheetOffset"
     )

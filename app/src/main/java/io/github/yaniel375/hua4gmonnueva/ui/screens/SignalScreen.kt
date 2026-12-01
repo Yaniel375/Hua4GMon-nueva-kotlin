@@ -24,9 +24,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -35,6 +37,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -564,77 +567,108 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
         animationSpec = motionSpec(ColorMs, CssEase, reduced),
         label = "wordColor"
     )
+    // 2026-12-01 (M-03): el guion del arco segmentado solo depende
+    // de la densidad: se crea una vez, no en cada frame de la
+    // animación del arco (900 ms, ~54 frames por tick).
+    val density = LocalDensity.current
+    val arcDashEffect = remember(density) {
+        with(density) {
+            PathEffect.dashPathEffect(
+                floatArrayOf(10.6f.dp.toPx(), 1.84f.dp.toPx()), 0f
+            )
+        }
+    }
     Box(
-        modifier = Modifier.size(HealthGaugeSize),
+        modifier = Modifier
+            .size(HealthGaugeSize)
+            .drawWithCache {
+                // Parte ESTÁTICA del instrumento (M-03): escala
+                // graduada, aro metálico, filete interior y pista no
+                // cambian nunca entre ticks. El bloque de caché solo
+                // se re-ejecuta si cambia el tamaño; el onDrawBehind
+                // no lee ningún estado animado, así que la animación
+                // del arco (Canvas de abajo) no lo invalida: cada
+                // frame solo redibuja el arco, no los guiones.
+                val d = size.minDimension
+                val cx = size.width / 2f
+                val cy = size.height / 2f
+                val center = Offset(cx, cy)
+                // Escala graduada (vista v32, HTML :1311-1312): dos
+                // círculos discontinuos en r=65 — menores (trazo 5,
+                // guion 1,3/5,51) y mayores (trazo 9, guion 2,2/31,83).
+                // Los valores del guion van en dp: a 140 dp de
+                // instrumento, 1 dp equivale a 1 unidad SVG, así que
+                // la escala coincide con la vista.
+                val tickR = d * 65f / 140f
+                val minorTicks = PathEffect.dashPathEffect(
+                    floatArrayOf(1.3f.dp.toPx(), 5.51f.dp.toPx()), 0f
+                )
+                val majorTicks = PathEffect.dashPathEffect(
+                    floatArrayOf(2.2f.dp.toPx(), 31.83f.dp.toPx()), 0f
+                )
+                // Aro metálico (r=57,5) + filete interior (r=54,4).
+                // metalGrad de la vista: degradado LINEAL en diagonal
+                // (0,0)→(1,1) con 5 paradas, no de barrido.
+                val metal = Brush.linearGradient(
+                    colorStops = arrayOf(
+                        0f to Color(0xFF7D8798),
+                        0.28f to Color(0xFFDDE5EF),
+                        0.52f to Color(0xFF4A5462),
+                        0.76f to Color(0xFFA7B2C2),
+                        1f to Color(0xFF39424E)
+                    ),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, size.height)
+                )
+                // Pista (r=47,5).
+                val arcR = d * 47.5f / 140f
+                onDrawBehind {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.20f),
+                        radius = tickR,
+                        center = center,
+                        style = Stroke(
+                            width = 5.dp.toPx(),
+                            pathEffect = minorTicks
+                        )
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.45f),
+                        radius = tickR,
+                        center = center,
+                        style = Stroke(
+                            width = 9.dp.toPx(),
+                            pathEffect = majorTicks
+                        )
+                    )
+                    drawCircle(
+                        brush = metal,
+                        radius = d * 57.5f / 140f,
+                        center = center,
+                        style = Stroke(width = 5.dp.toPx())
+                    )
+                    drawCircle(
+                        color = Color.Black.copy(alpha = 0.55f),
+                        radius = d * 54.4f / 140f,
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = RingTrackAlpha),
+                        radius = arcR,
+                        center = center,
+                        style = Stroke(width = 9.dp.toPx())
+                    )
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
+        // Solo el arco animado: lo único que depende de arcFraction.
         Canvas(modifier = Modifier.fillMaxSize()) {
             val d = size.minDimension
             val cx = size.width / 2f
             val cy = size.height / 2f
-            val center = Offset(cx, cy)
-            // Escala graduada (vista v32, HTML :1311-1312): dos círculos
-            // discontinuos en r=65 — menores (trazo 5, guion 1,3/5,51)
-            // y mayores (trazo 9, guion 2,2/31,83). Los valores del
-            // guion van en dp: a 140 dp de instrumento, 1 dp equivale
-            // a 1 unidad SVG, así que la escala coincide con la vista.
-            val tickR = d * 65f / 140f
-            drawCircle(
-                color = Color.White.copy(alpha = 0.20f),
-                radius = tickR,
-                center = center,
-                style = Stroke(
-                    width = 5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(
-                        floatArrayOf(1.3f.dp.toPx(), 5.51f.dp.toPx()), 0f
-                    )
-                )
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.45f),
-                radius = tickR,
-                center = center,
-                style = Stroke(
-                    width = 9.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(
-                        floatArrayOf(2.2f.dp.toPx(), 31.83f.dp.toPx()), 0f
-                    )
-                )
-            )
-            // Aro metálico (r=57,5) + filete interior (r=54,4).
-            // metalGrad de la vista: degradado LINEAL en diagonal
-            // (0,0)→(1,1) con 5 paradas, no de barrido.
-            val metal = Brush.linearGradient(
-                colorStops = arrayOf(
-                    0f to Color(0xFF7D8798),
-                    0.28f to Color(0xFFDDE5EF),
-                    0.52f to Color(0xFF4A5462),
-                    0.76f to Color(0xFFA7B2C2),
-                    1f to Color(0xFF39424E)
-                ),
-                start = Offset(0f, 0f),
-                end = Offset(size.width, size.height)
-            )
-            drawCircle(
-                brush = metal,
-                radius = d * 57.5f / 140f,
-                center = center,
-                style = Stroke(width = 5.dp.toPx())
-            )
-            drawCircle(
-                color = Color.Black.copy(alpha = 0.55f),
-                radius = d * 54.4f / 140f,
-                center = center,
-                style = Stroke(width = 1.dp.toPx())
-            )
-            // Pista (r=47,5).
             val arcR = d * 47.5f / 140f
-            drawCircle(
-                color = Color.White.copy(alpha = RingTrackAlpha),
-                radius = arcR,
-                center = center,
-                style = Stroke(width = 9.dp.toPx())
-            )
             if (percent != null && percent > 0) {
                 val sweep = 360f * arcFraction
                 val arcBrush = Brush.linearGradient(
@@ -649,9 +683,7 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
                 val arcStyle = Stroke(
                     width = 9.dp.toPx(),
                     cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(
-                        floatArrayOf(10.6.dp.toPx(), 1.84.dp.toPx()), 0f
-                    )
+                    pathEffect = arcDashEffect
                 )
                 // Halo suave detrás del arco.
                 drawArc(

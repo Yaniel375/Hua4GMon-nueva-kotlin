@@ -40,6 +40,18 @@ val FontStatus = 13.sp
 val FontSectionTitle = 15.sp
 val FontHeaderSubtitle = 13.5.sp
 
+/** Texto de botón y de título de fila (14,5 sp, vista `.btn` / filas del Menú). */
+val FontButton = 14.5.sp
+
+/** Subtítulo de fila y pie (12,5 sp). */
+val FontCaption = 12.5.sp
+
+/** Chip pequeño «Beta» del Menú (11 sp). */
+val FontChipSmall = 11.sp
+
+/** Título de hoja (19 sp, `h3` de la referencia). */
+val FontSheetTitle = 19.sp
+
 /** Tamaños que en la app Python estaban escritos a mano por pantalla. */
 val FontField = 16.sp
 /**

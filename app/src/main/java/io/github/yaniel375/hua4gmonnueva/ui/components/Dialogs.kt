@@ -39,20 +39,25 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CardElevation
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DismissThreshold
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSheetTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PopupRadius
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ScrimAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetMaxHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetSecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetSurface
@@ -103,7 +108,7 @@ fun CrystalSheet(
     // contenido de detrás; el oscurecimiento NO depende de la
     // transparencia del panel, que es 100 % opaco.
     val scrimAlpha by animateFloatAsState(
-        targetValue = if (visible) 0.72f else 0f,
+        targetValue = if (visible) ScrimAlpha else 0f,
         animationSpec = motionSpec(UiMs, CssEase, reduced),
         label = "scrim"
     )
@@ -125,7 +130,7 @@ fun CrystalSheet(
     val dragOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val dismissThreshold = with(density) { 100.dp.toPx() }
+    val dismissThreshold = with(density) { DismissThreshold.toPx() }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -227,7 +232,7 @@ fun ConfirmDialog(
     }
 }
 
-/** Hoja informativa (ayuda del escáner, resultado de listas blancas). */
+/** Hoja informativa (ayuda de Conexión). */
 @Composable
 fun InfoDialog(
     title: String,
@@ -266,7 +271,7 @@ fun SheetCard(content: @Composable () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = SpaceM, end = SpaceM, bottom = SpaceM)
-            .shadow(14.dp, RoundedCornerShape(PopupRadius))
+            .shadow(CardElevation, RoundedCornerShape(PopupRadius))
             .background(SheetSurface, RoundedCornerShape(PopupRadius))
             .border(BorderWidth, SheetBorder, RoundedCornerShape(PopupRadius))
             .padding(SpaceM)
@@ -275,7 +280,14 @@ fun SheetCard(content: @Composable () -> Unit) {
     }
 }
 
-/** Título de hoja (19 sp, negrita, como el `h3` de la referencia). */
+/**
+ * Título de hoja (19 sp, negrita, como el `h3` de la referencia).
+ * B-09: con tope de 3 líneas: un título largo (p. ej. «Eliminar
+ * “perfil…”») envolvía sin límite y empujaba mensaje + botones.
+ * El tope de altura de la tarjeta no se pone aquí: con el título
+ * acotado y el mensaje ya acotado a `SheetMaxHeight`, la altura
+ * total queda acotada por construcción.
+ */
 @Composable
 fun SheetTitle(text: String) {
     Text(
@@ -283,8 +295,9 @@ fun SheetTitle(text: String) {
         color = White,
         fontFamily = Inter,
         fontWeight = FontWeight.Bold,
-        // TODO(Fase 2, Etapa 1): token de título de hoja (19 sp).
-        fontSize = 19.sp
+        fontSize = FontSheetTitle,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis
     )
 }
 
@@ -294,7 +307,7 @@ fun SheetMessage(text: String) {
     Column(
         Modifier
             .verticalScroll(rememberScrollState())
-            .heightIn(max = 320.dp)
+            .heightIn(max = SheetMaxHeight)
     ) {
         Text(
             text = text,

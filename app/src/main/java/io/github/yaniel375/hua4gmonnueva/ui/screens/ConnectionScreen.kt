@@ -26,12 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
 import io.github.yaniel375.hua4gmonnueva.data.RouterSocketBinder
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
@@ -54,13 +53,21 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeightLarge
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ConnectionFieldBackground
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontButton
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontCaption
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
+import io.github.yaniel375.hua4gmonnueva.ui.theme.PillPadding
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
@@ -68,9 +75,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import kotlinx.coroutines.launch
-
-/** Fondo de los 3 campos de Conexión: `rgba(178,188,203,.07)` (vista viva, CSS :770-777). */
-private val ConnectionFieldBackground = Color(0x12B2BCCB)
 
 /**
  * Conexión (vista viva v32, `#scr-conexion`): pantalla inicial sin
@@ -241,7 +245,7 @@ fun ConnectionScreen(
                 }
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(ButtonHeight)
                         .clip(RoundedCornerShape(16.dp))
                         .glassSurface(RoundedCornerShape(16.dp))
                         .border(BorderWidth, GlassBorder, RoundedCornerShape(16.dp)),
@@ -269,7 +273,7 @@ fun ConnectionScreen(
                         leadingIcon = AppIcons.Network,
                         focusRequester = hostFocus,
                         fontFamily = JetBrainsMono,
-                        height = 52.dp,
+                        height = ButtonHeightLarge,
                         containerColor = ConnectionFieldBackground,
                         modifier = Modifier.weight(1f)
                     )
@@ -277,7 +281,6 @@ fun ConnectionScreen(
                     CrystalButton(
                         text = if (searching) "Buscando…" else "Buscar",
                         icon = AppIcons.Search,
-                        iconSize = 17.dp,
                         onClick = { searchRouter() },
                         enabled = !busy && !searching
                     )
@@ -290,7 +293,7 @@ fun ConnectionScreen(
                     leadingIcon = AppIcons.Person,
                     focusRequester = userFocus,
                     fontFamily = JetBrainsMono,
-                    height = 52.dp,
+                    height = ButtonHeightLarge,
                     containerColor = ConnectionFieldBackground,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -303,7 +306,7 @@ fun ConnectionScreen(
                     leadingIcon = ViewIcons.Lock,
                     focusRequester = passFocus,
                     fontFamily = JetBrainsMono,
-                    height = 52.dp,
+                    height = ButtonHeightLarge,
                     containerColor = ConnectionFieldBackground,
                     trailingIcon = {
                         // Píldora de cristal con ojo + texto (vista
@@ -317,7 +320,7 @@ fun ConnectionScreen(
                                     shape = PillShape,
                                     onClick = { showPassword = !showPassword }
                                 )
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .padding(horizontal = PillPadding, vertical = SpaceXS)
                         ) {
                             Icon(
                                 imageVector = ViewIcons.Eye,
@@ -331,7 +334,7 @@ fun ConnectionScreen(
                                 color = White,
                                 fontFamily = Inter,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
+                                fontSize = FontSubtitle
                             )
                         }
                     },
@@ -344,7 +347,7 @@ fun ConnectionScreen(
                 // Borde superior blanco 7 % (vista `.save-row`).
                 HorizontalDivider(
                     color = White.copy(alpha = 0.07f),
-                    thickness = 1.dp
+                    thickness = DividerHeight
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -356,17 +359,19 @@ fun ConnectionScreen(
                             color = White,
                             fontFamily = Inter,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.5.sp
+                            fontSize = FontButton
                         )
                         Text(
                             text = if (savePassword && settings.passwordSaved) {
                                 "Guardada en este dispositivo · se rellena sola"
                             } else {
-                                "Entra más rápido la próxima vez, sin escribirla"
+                                // B-18: acortado para caber en 1 línea
+                                // (antes envolvía siempre a 2 líneas).
+                                "Entra sin escribirla la próxima vez"
                             },
                             color = SecondaryText,
                             fontFamily = Inter,
-                            fontSize = 12.5.sp
+                            fontSize = FontCaption
                         )
                     }
                     ToggleSwitch(
@@ -393,6 +398,8 @@ fun ConnectionScreen(
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = FontBody,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = SpaceCardGap)
                     )
                 }

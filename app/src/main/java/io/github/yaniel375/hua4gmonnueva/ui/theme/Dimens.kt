@@ -137,3 +137,33 @@ val GraphLineWidth = 2.dp
 /** Altura por defecto de las píldoras e inset del interruptor. */
 val PillHeight = 32.dp
 val ToggleKnobInset = 3.dp
+
+/**
+ * Fila de opción con punto de radio (C-18, unificación Menú):
+ * medidas de la vista `.radio-row` (B-00, B-06, B-07, B-16).
+ */
+val RadioDotSize = 22.dp
+val RadioDotInner = 10.dp
+val RadioBorderWidth = 2.dp
+val RadioRowPaddingH = 14.dp
+val RadioRowPaddingV = 12.dp
+
+/** Elevación de tarjeta, fila de radio y hoja (vista: sombra 14 dp). */
+val CardElevation = 14.dp
+
+/** Altura máxima del contenido con scroll dentro de una hoja (escáner, mensajes). */
+val SheetMaxHeight = 320.dp
+
+/** Umbral de arrastre vertical para descartar una hoja (M-D-06). */
+val DismissThreshold = 100.dp
+
+/** Separación entre los segmentos del indicador de paso (Quick Setup). */
+val StepSegmentGap = 6.dp
+
+/** Baldosa de la cabecera interior de tarjeta de Información (B-11). */
+val InfoTileRadius = 11.dp
+val InfoTileGap = 10.dp
+
+/** Muestra de color de la fila «Acento esmeralda» (hoja Tema). */
+val ThemeSwatchSize = 26.dp
+val ThemeSwatchRadius = 10.dp

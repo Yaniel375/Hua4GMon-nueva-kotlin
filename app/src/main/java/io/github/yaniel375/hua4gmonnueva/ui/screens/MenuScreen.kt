@@ -1,5 +1,6 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -45,10 +46,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.AppVersion
 import io.github.yaniel375.hua4gmonnueva.data.Observation
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
@@ -75,14 +76,20 @@ import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeightLarge
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CardElevation
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ChipPositiveText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontButton
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontCaption
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChipSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassTop
@@ -92,12 +99,22 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadarPulseMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioBorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioDotInner
+import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioDotSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioRowPaddingH
+import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioRowPaddingV
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
+import io.github.yaniel375.hua4gmonnueva.ui.theme.RowHighlightRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetMaxHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetSurfaceSecondary
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ThemeSwatchRadius
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ThemeSwatchSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import kotlinx.coroutines.launch
 
@@ -172,6 +189,10 @@ fun MenuScreen(
      * vuelve a fábrica y hay que reconfigurarlo); en DEMO no se
      * restaura nada y no se desconecta. Si falla, aviso de error
      * sin desconectar ni fingir.
+     *
+     * M-A1: mientras dura, la fila muestra «Restaurando…» y el
+     * atrás se consume (M-D-02 / NAV-01): salir del Menú
+     * cancelaría la corrutina a mitad del POST `device/control`.
      */
     fun doRestore() {
         if (restoreBusy) return
@@ -192,6 +213,9 @@ fun MenuScreen(
                 }
         }
     }
+
+    // M-A1 / M-D-02: mientras se restaura, el atrás se consume.
+    BackHandler(enabled = restoreBusy) { /* Restaurando…: el atrás se consume. */ }
 
     ScreenScaffold(
         isDemo = isDemo,
@@ -214,7 +238,7 @@ fun MenuScreen(
                 text = "Hua4GMon · v$AppVersion",
                 color = White.copy(alpha = 0.60f),
                 fontFamily = Inter,
-                fontSize = 12.5.sp,
+                fontSize = FontCaption,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -246,7 +270,11 @@ fun MenuScreen(
             MenuRow(
                 icon = ViewIcons.ActivityPulse,
                 title = "Modo demo",
-                sub = "Muestra el aviso “DEMO · datos simulados” en Señal",
+                sub = "Aviso DEMO en Señal",
+                // B-19: el glifo solo va en esmeralda con el modo
+                // activo; apagado va en secundario (el interruptor
+                // ya comunicaba el estado, el glifo no).
+                iconTint = if (isDemo) Emerald else SecondaryText,
                 trailing = {
                     ToggleSwitch(
                         active = isDemo,
@@ -274,7 +302,7 @@ fun MenuScreen(
             MenuRow(
                 icon = AppIcons.Bolt,
                 title = "Configuración rápida",
-                sub = "Asistente: Wi-Fi, actualizaciones y contraseña",
+                sub = "Asistente de Wi-Fi y contraseña",
                 chevron = true,
                 onClick = onNavigateToQuickSetup
             )
@@ -317,7 +345,11 @@ fun MenuScreen(
                 title = "Restaurar valores de fábrica",
                 sub = "Borra toda la configuración del router",
                 danger = true,
-                onClick = { showRestore = true }
+                // M-A1: mientras se restaura, la fila lo muestra y
+                // no se puede volver a abrir el diálogo.
+                value = if (restoreBusy) "Restaurando…" else null,
+                valueColor = SecondaryText,
+                onClick = { if (!restoreBusy) showRestore = true }
             )
         }
     }
@@ -384,7 +416,7 @@ private fun MenuDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(1.dp)
+            .height(DividerHeight)
             .background(Color.White.copy(alpha = GridLineAlpha))
     )
 }
@@ -411,6 +443,8 @@ private fun MenuRow(
     chevron: Boolean = false,
     danger: Boolean = false,
     trailing: @Composable (() -> Unit)? = null,
+    // B-19: tinte del glifo; null → esmeralda (o rojo si `danger`).
+    iconTint: Color? = null,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -424,7 +458,7 @@ private fun MenuRow(
                     Modifier.pressEffect(
                         scale = 0.98f,
                         brighten = 0.08f,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(RowHighlightRadius),
                         onClick = onClick
                     )
                 } else {
@@ -432,13 +466,13 @@ private fun MenuRow(
                 }
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(SpaceCardGap)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(MenuRowIconSize),
-            tint = if (danger) Red else Emerald
+            tint = iconTint ?: if (danger) Red else Emerald
         )
         Column(
             modifier = Modifier.weight(1f)
@@ -449,7 +483,7 @@ private fun MenuRow(
                     color = if (danger) DangerText else White,
                     fontFamily = Inter,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.5.sp
+                    fontSize = FontButton
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(SpaceXS))
@@ -459,7 +493,7 @@ private fun MenuRow(
                     ViewChip(
                         text = badge,
                         positive = true,
-                        fontSize = 11.sp,
+                        fontSize = FontChipSmall,
                         minHeight = 24.dp,
                         verticalPadding = 2.dp,
                         horizontalPadding = 9.dp
@@ -470,7 +504,7 @@ private fun MenuRow(
                 text = sub,
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = 12.5.sp
+                fontSize = FontCaption
             )
         }
         if (value != null) {
@@ -532,7 +566,8 @@ private fun ViewChip(
             fontFamily = Inter,
             fontWeight = FontWeight.Medium,
             fontSize = fontSize,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -542,24 +577,30 @@ private fun ViewChip(
  * «Escaneando bandas cercanas…», las celdas observadas en vivo en
  * el formato de la vista y «Cerrar» a 48 px. El escáner real
  * arranca al abrir la hoja y se detiene al cerrarla; cada snapshot
- * nuevo se observa (Survey.observe).
+ * nuevo lo observa el bucle de sondeo (con el flag activo) y la
+ * hoja relee `survey.ranked()` al recomponerse.
  */
 @Composable
 private fun ScannerSheet(
     viewModel: RouterViewModel,
     onDismiss: () -> Unit
 ) {
+    // La lectura del snapshot recompone la hoja en cada ciclo del
+    // sondeo, así `ranked()` se relee y la lista se actualiza.
     val snap by viewModel.snapshot.collectAsState()
+    val hasSnap = snap != null
     val survey = viewModel.survey
 
+    // M-A2: al abrir se activa la fuente de celdas vecinas del
+    // repositorio (`setSurveyEnabled` = flag + `start()`/`stop()`),
+    // en vez de `survey.start()`/`stop()` directos: con el flag en
+    // `false`, el sondeo nunca leía `net/cell-info` y la hoja solo
+    // veía la celda servidora. La observación del snapshot la hace
+    // ya el bucle de sondeo cuando el flag está activo, así que la
+    // hoja no vuelve a observarlo (contaría cada muestra dos veces).
     DisposableEffect(Unit) {
-        survey.start()
-        onDispose { survey.stop() }
-    }
-    LaunchedEffect(snap) {
-        if (survey.running) {
-            snap?.let { survey.observe(it) }
-        }
+        viewModel.setSurveyEnabled(true)
+        onDispose { viewModel.setSurveyEnabled(false) }
     }
     val cells = survey.ranked()
 
@@ -588,20 +629,45 @@ private fun ScannerSheet(
                 Column(
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
-                        .heightIn(max = 320.dp)
+                        .heightIn(max = SheetMaxHeight)
                 ) {
                     for ((index, row) in cells.withIndex()) {
                         if (index > 0) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(1.dp)
-                                    .background(Color.White.copy(alpha = 0.07f))
+                                    .height(DividerHeight)
+                                    .background(Color.White.copy(alpha = GridLineAlpha))
                             )
                         }
                         ScanCellRow(row = row, isFirst = index == 0)
                     }
                 }
+            } else if (hasSnap) {
+                // M-A3: sin celdas todavía (ya llegó el primer
+                // snapshot y no hay ninguna observación): se
+                // distingue «escaneando» de «sin celdas».
+                Spacer(Modifier.height(SpaceS))
+                Text(
+                    text = "Sin celdas todavía.",
+                    color = SecondaryText,
+                    fontFamily = Inter,
+                    fontSize = FontBody,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (survey.limitReached) {
+                // M-A3: aviso del límite de 1000 observaciones.
+                Spacer(Modifier.height(SpaceXS))
+                Text(
+                    text = "Se alcanzó el límite de 1000 observaciones.",
+                    color = Amber,
+                    fontFamily = Inter,
+                    fontSize = FontBody,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
             Spacer(Modifier.height(SpaceS))
             CrystalButton(
@@ -638,7 +704,7 @@ private fun ScanCellRow(row: Observation, isFirst: Boolean) {
     val rsrpQuality = metricQuality("rsrp", rsrp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(SpaceCardGap),
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 10.dp)
@@ -657,13 +723,17 @@ private fun ScanCellRow(row: Observation, isFirst: Boolean) {
                 color = White,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 14.5.sp
+                fontSize = FontButton,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = "PCI $pci · EARFCN $earfcn",
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontChip
+                fontSize = FontChip,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Text(
@@ -671,7 +741,9 @@ private fun ScanCellRow(row: Observation, isFirst: Boolean) {
             color = rsrpQuality.second,
             fontFamily = Inter,
             fontWeight = FontWeight.Bold,
-            fontSize = FontBody
+            fontSize = FontBody,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -752,28 +824,34 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    // B-16: altura mínima (no fija) como las demás
+                    // filas de radio: con fuente ampliada la fila
+                    // crece en vez de comprimir el texto.
+                    .heightIn(min = ButtonHeightLarge)
                     // Misma píldora que las filas del Menú
                     // (vista viva `.radio-row`, radio de píldora,
                     // relleno 12×14 dp) — auditoría M-I1. Fondo
                     // opaco de hoja, no cristal (D-04).
-                    .shadow(14.dp, PillShape)
+                    .shadow(CardElevation, PillShape)
                     .background(SheetSurfaceSecondary, PillShape)
                     .border(BorderWidth, SheetBorder, PillShape)
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
                     // Presión de la vista (`.radio-row:active`):
                     // escala .98 + brillo 1.22, que en `pressEffect`
                     // es velo blanco .08 (ver PressEffect.kt: 1.22
                     // → .08, NO .22) — M-M9.
+                    // B-00: el relleno va DESPUÉS de `pressEffect`
+                    // (ver RadioRow.kt): antes iba antes y el clip
+                    // mordía el texto en las líneas fuera del centro.
                     .pressEffect(scale = 0.98f, brighten = 0.08f, shape = PillShape) {
                         toastHost.show("Acento esmeralda aplicado")
-                    },
+                    }
+                    .padding(horizontal = RadioRowPaddingH, vertical = RadioRowPaddingV),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(ThemeSwatchSize)
+                        .clip(RoundedCornerShape(ThemeSwatchRadius))
                         .background(
                             Brush.linearGradient(listOf(Emerald, EmeraldDark))
                         )
@@ -786,6 +864,8 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
                     fontSize = FontBody,
                     modifier = Modifier.weight(1f)
                 )
+                // B-06: 8 dp entre el texto y el punto.
+                Spacer(Modifier.width(SpaceXS))
                 // Marcador `.rd` de la vista (22 px): punto esmeralda
                 // de 10 px de diámetro al elegir, vacío si no (M-M9).
                 // La única opción está siempre elegida, así que el
@@ -795,13 +875,13 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
                 // sin elegir, que aquí nunca se ve).
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .border(2.dp, Emerald, CircleShape),
+                        .size(RadioDotSize)
+                        .border(RadioBorderWidth, Emerald, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(10.dp)
+                            .size(RadioDotInner)
                             .graphicsLayer {
                                 scaleX = checkScale.value
                                 scaleY = checkScale.value

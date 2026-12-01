@@ -1,19 +1,14 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,14 +19,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.WifiAuthMode
 import io.github.yaniel375.hua4gmonnueva.data.WifiSettings
@@ -45,25 +36,20 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
 import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
+import io.github.yaniel375.hua4gmonnueva.ui.components.RadioRow
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.SectionHeader
 import io.github.yaniel375.hua4gmonnueva.ui.components.ToggleSwitch
-import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
-import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
-import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
-import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
@@ -287,6 +273,13 @@ fun WifiScreen(
 
     LaunchedEffect(Unit) { load() }
 
+    // M-D-02 / NAV-01: mientras `busy`, el atrás se consume: salir
+    // de la pantalla cancelaría la corrutina de `applyWifi` a mitad
+    // de operación. Registrado después del BackHandler global, tiene
+    // prioridad mientras está habilitado; con `busy = false` no
+    // interfiere (el global vuelve atrás, como siempre).
+    BackHandler(enabled = busy) { /* Aplicando…: el atrás se consume. */ }
+
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
@@ -294,7 +287,7 @@ fun WifiScreen(
         glowAlpha = 0.07f,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleBackButton(onClick = onBack)
+                CircleBackButton(onClick = { if (!busy) onBack() })
                 ScreenTitle(
                     text = "Wi-Fi",
                     modifier = Modifier.padding(start = SpaceCardGap)
@@ -344,7 +337,9 @@ fun WifiScreen(
                         color = Red,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = FontBody
+                        fontSize = FontBody,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
                     )
                     CrystalButton(
                         text = "Reintentar",
@@ -413,12 +408,14 @@ fun WifiScreen(
                                 "puede cambiar desde aquí.",
                             color = Amber,
                             fontFamily = Inter,
-                            fontSize = FontBody
+                            fontSize = FontBody,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
                         )
                     } else {
                         FieldLabel("Autenticación")
                         for (mode in WifiAuthMode.entries) {
-                            WifiRadioRow(
+                            RadioRow(
                                 label = mode.labelEs,
                                 selected = auth == mode,
                                 enabled = !busy,
@@ -427,7 +424,7 @@ fun WifiScreen(
                         }
                         FieldLabel("Cifrado WPA")
                         for (encryption in WifiWpaEncryption.entries) {
-                            WifiRadioRow(
+                            RadioRow(
                                 label = encryption.apiValue,
                                 selected = wpa == encryption,
                                 enabled = !busy && auth != WifiAuthMode.OPEN,
@@ -476,7 +473,7 @@ fun WifiScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
                         if (loaded.handover != null) {
                             FieldLabel("Al perder la Wi-Fi")
-                            WifiRadioRow(
+                            RadioRow(
                                 label = "Preferir Wi-Fi",
                                 sub = "Intentar volver a la Wi-Fi antes que a los datos",
                                 selected = selectedHandover == 2,
@@ -485,7 +482,7 @@ fun WifiScreen(
                                     if (selectedHandover != 2) applyHandover(2)
                                 }
                             )
-                            WifiRadioRow(
+                            RadioRow(
                                 label = "Preferir 3G",
                                 sub = "Pasar a los datos móviles antes",
                                 selected = selectedHandover == 0,
@@ -514,6 +511,8 @@ fun WifiScreen(
                     fontFamily = Inter,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = FontBody,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().staggeredEnter(3)
                 )
             }
@@ -555,7 +554,9 @@ fun WifiScreen(
     if (showSaveBasic) {
         ConfirmDialog(
             title = "Cambiar el nombre de la red",
-            message = "El nombre pasará a ser «$ssid»" +
+            // M-D-03: el diálogo anuncia el nombre recortado, que es
+            // el que se aplica (`setWifiBasic(ssid.trim(), hide)`).
+            message = "El nombre pasará a ser «${ssid.trim()}»" +
                 (if (hide) " y la red quedará oculta" else "") +
                 ". Al aplicar, la Wi-Fi se reinicia y el teléfono se " +
                 "desconectará: vuelve a conectarte con el nombre nuevo.",
@@ -648,78 +649,5 @@ private fun WifiToggleRow(
             )
         }
         ToggleSwitch(active = active, onToggle = onToggle, enabled = enabled)
-    }
-}
-
-/**
- * Fila de opción con punto de radio (como la opción «Acento
- * esmeralda» de la hoja Tema): píldora de cristal de 52 dp con el
- * texto a la izquierda y el punto a la derecha (22 px, punto
- * esmeralda de 10 px al elegir).
- */
-@Composable
-private fun WifiRadioRow(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    sub: String? = null,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            // Mínimo 52 dp (como la fila de radio de Tema); crece si
-            // lleva subtítulo (handover), para no recortar el texto.
-            .heightIn(min = ButtonHeight + 4.dp)
-            .shadow(14.dp, PillShape)
-            .glassSurface(PillShape)
-            .border(BorderWidth, GlassBorder, PillShape)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-            .pressEffect(
-                scale = 0.98f,
-                brighten = 0.08f,
-                enabled = enabled,
-                shape = PillShape,
-                onClick = onClick
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                color = if (enabled) White else SecondaryText,
-                fontFamily = Inter,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = FontBody
-            )
-            if (sub != null) {
-                Text(
-                    text = sub,
-                    color = SecondaryText,
-                    fontFamily = Inter,
-                    fontSize = FontHeaderSubtitle
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .border(
-                    2.dp,
-                    if (selected) Emerald else Color.White.copy(alpha = 0.35f),
-                    CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(Emerald)
-                )
-            }
-        }
     }
 }

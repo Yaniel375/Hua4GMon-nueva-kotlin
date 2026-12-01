@@ -56,6 +56,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXXS
+import io.github.yaniel375.hua4gmonnueva.ui.theme.StepSegmentGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import kotlinx.coroutines.launch
 
@@ -255,6 +257,12 @@ fun QuickSetupScreen(
         } else onBack()
     }
 
+    // M-D-02 / NAV-01: mientras `busy`, el atrás se consume (este
+    // BackHandler se registra después del de pasos y tiene prioridad
+    // mientras está habilitado): salir del asistente cancelaría
+    // `applyAll` entre sus dos llamadas (autoupdate y guía).
+    BackHandler(enabled = busy) { /* Aplicando…: el atrás se consume. */ }
+
     // «Aplicar» solo si algo cambió frente a lo leído: aplicar sin
     // cambios reiniciaría la Wi-Fi (y desconectaría el teléfono)
     // sin necesidad.
@@ -273,10 +281,12 @@ fun QuickSetupScreen(
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircleBackButton(onClick = {
-                    if (!applied && step > 0) {
-                        stepError = null
-                        step--
-                    } else onBack()
+                    if (!busy) {
+                        if (!applied && step > 0) {
+                            stepError = null
+                            step--
+                        } else onBack()
+                    }
                 })
                 ScreenTitle(
                     text = "Configuración rápida",
@@ -327,7 +337,9 @@ fun QuickSetupScreen(
                         color = Red,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = FontBody
+                        fontSize = FontBody,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
                     )
                     CrystalButton(
                         text = "Reintentar",
@@ -386,14 +398,14 @@ fun QuickSetupScreen(
         } else {
             // Indicador de paso: 3 segmentos + «Paso X de 3 · título».
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(StepSegmentGap),
                 modifier = Modifier.fillMaxWidth().staggeredEnter(0)
             ) {
                 for (i in 0..2) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(4.dp)
+                            .height(SpaceXXS)
                             .clip(PillShape)
                             .background(
                                 if (i <= step) Emerald
@@ -413,34 +425,43 @@ fun QuickSetupScreen(
             when (step) {
                 0 -> {
                     SectionHeader(text = "Red Wi-Fi")
-                    FieldLabel("Nombre de la red")
-                    CrystalTextField(
-                        value = ssid,
-                        onValueChange = { ssid = it; stepError = null },
-                        hint = "Nombre de la red Wi-Fi",
+                    // B-08: los campos van en tarjeta compacta como
+                    // en Wi-Fi (antes iban sueltos sobre negro).
+                    CrystalCard(
+                        compact = true,
                         modifier = Modifier.fillMaxWidth().staggeredEnter(2)
-                    )
-                    FieldLabel("Clave Wi-Fi")
-                    CrystalTextField(
-                        value = psk,
-                        onValueChange = { psk = it; stepError = null },
-                        hint = "Clave de la red Wi-Fi",
-                        password = !showPsk,
-                        keyboardType = KeyboardType.Password,
-                        trailingIcon = {
-                            Text(
-                                text = if (showPsk) "Ocultar" else "Mostrar",
-                                color = SecondaryText,
-                                fontFamily = Inter,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = FontBody,
-                                modifier = Modifier
-                                    .clickable { showPsk = !showPsk }
-                                    .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                            FieldLabel("Nombre de la red")
+                            CrystalTextField(
+                                value = ssid,
+                                onValueChange = { ssid = it; stepError = null },
+                                hint = "Nombre de la red Wi-Fi",
+                                modifier = Modifier.fillMaxWidth()
                             )
-                        },
-                        modifier = Modifier.fillMaxWidth().staggeredEnter(3)
-                    )
+                            FieldLabel("Clave Wi-Fi")
+                            CrystalTextField(
+                                value = psk,
+                                onValueChange = { psk = it; stepError = null },
+                                hint = "Clave de la red Wi-Fi",
+                                password = !showPsk,
+                                keyboardType = KeyboardType.Password,
+                                trailingIcon = {
+                                    Text(
+                                        text = if (showPsk) "Ocultar" else "Mostrar",
+                                        color = SecondaryText,
+                                        fontFamily = Inter,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = FontBody,
+                                        modifier = Modifier
+                                            .clickable { showPsk = !showPsk }
+                                            .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                     CrystalCard(
                         compact = true,
                         modifier = Modifier.fillMaxWidth().staggeredEnter(4)
@@ -450,6 +471,7 @@ fun QuickSetupScreen(
                                 title = "Ocultar SSID",
                                 sub = "La red no aparece en la lista de Wi-Fi",
                                 active = hide,
+                                enabled = !busy,
                                 onToggle = { hide = !hide }
                             )
                             if (loadedAutoUpdate != null) {
@@ -458,6 +480,7 @@ fun QuickSetupScreen(
                                     sub = "Descargar actualizaciones del router " +
                                         "cuando estén disponibles",
                                     active = autoUpdate,
+                                    enabled = !busy,
                                     onToggle = { autoUpdate = !autoUpdate }
                                 )
                             }
@@ -478,7 +501,9 @@ fun QuickSetupScreen(
                             color = Red,
                             fontFamily = Inter,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = FontBody
+                            fontSize = FontBody,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Row(
@@ -507,76 +532,87 @@ fun QuickSetupScreen(
                 }
                 1 -> {
                     SectionHeader(text = "Contraseña del router")
-                    FieldLabel("Contraseña actual")
-                    CrystalTextField(
-                        value = current,
-                        onValueChange = { current = it; stepError = null },
-                        hint = "Contraseña actual",
-                        password = !showCurrent,
-                        keyboardType = KeyboardType.Password,
-                        trailingIcon = {
-                            Text(
-                                text = if (showCurrent) "Ocultar" else "Mostrar",
-                                color = SecondaryText,
-                                fontFamily = Inter,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = FontBody,
-                                modifier = Modifier
-                                    .clickable { showCurrent = !showCurrent }
-                                    .padding(horizontal = SpaceXS, vertical = SpaceXS)
-                            )
-                        },
+                    // B-08: los campos van en tarjeta compacta como
+                    // en Wi-Fi (antes iban sueltos sobre negro).
+                    CrystalCard(
+                        compact = true,
                         modifier = Modifier.fillMaxWidth().staggeredEnter(2)
-                    )
-                    FieldLabel("Contraseña nueva")
-                    CrystalTextField(
-                        value = newPass,
-                        onValueChange = { newPass = it; stepError = null },
-                        hint = "Contraseña nueva (mínimo 8 caracteres)",
-                        password = !showNew,
-                        keyboardType = KeyboardType.Password,
-                        trailingIcon = {
-                            Text(
-                                text = if (showNew) "Ocultar" else "Mostrar",
-                                color = SecondaryText,
-                                fontFamily = Inter,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = FontBody,
-                                modifier = Modifier
-                                    .clickable { showNew = !showNew }
-                                    .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                            FieldLabel("Contraseña actual")
+                            CrystalTextField(
+                                value = current,
+                                onValueChange = { current = it; stepError = null },
+                                hint = "Contraseña actual",
+                                password = !showCurrent,
+                                keyboardType = KeyboardType.Password,
+                                trailingIcon = {
+                                    Text(
+                                        text = if (showCurrent) "Ocultar" else "Mostrar",
+                                        color = SecondaryText,
+                                        fontFamily = Inter,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = FontBody,
+                                        modifier = Modifier
+                                            .clickable { showCurrent = !showCurrent }
+                                            .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             )
-                        },
-                        modifier = Modifier.fillMaxWidth().staggeredEnter(3)
-                    )
-                    FieldLabel("Repetir la contraseña nueva")
-                    CrystalTextField(
-                        value = confirm,
-                        onValueChange = { confirm = it; stepError = null },
-                        hint = "Repetir la contraseña nueva",
-                        password = !showConfirm,
-                        keyboardType = KeyboardType.Password,
-                        trailingIcon = {
-                            Text(
-                                text = if (showConfirm) "Ocultar" else "Mostrar",
-                                color = SecondaryText,
-                                fontFamily = Inter,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = FontBody,
-                                modifier = Modifier
-                                    .clickable { showConfirm = !showConfirm }
-                                    .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                            FieldLabel("Contraseña nueva")
+                            CrystalTextField(
+                                value = newPass,
+                                onValueChange = { newPass = it; stepError = null },
+                                hint = "Contraseña nueva (mínimo 8 caracteres)",
+                                password = !showNew,
+                                keyboardType = KeyboardType.Password,
+                                trailingIcon = {
+                                    Text(
+                                        text = if (showNew) "Ocultar" else "Mostrar",
+                                        color = SecondaryText,
+                                        fontFamily = Inter,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = FontBody,
+                                        modifier = Modifier
+                                            .clickable { showNew = !showNew }
+                                            .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
                             )
-                        },
-                        modifier = Modifier.fillMaxWidth().staggeredEnter(4)
-                    )
+                            FieldLabel("Repetir la contraseña nueva")
+                            CrystalTextField(
+                                value = confirm,
+                                onValueChange = { confirm = it; stepError = null },
+                                hint = "Repetir la contraseña nueva",
+                                password = !showConfirm,
+                                keyboardType = KeyboardType.Password,
+                                trailingIcon = {
+                                    Text(
+                                        text = if (showConfirm) "Ocultar" else "Mostrar",
+                                        color = SecondaryText,
+                                        fontFamily = Inter,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = FontBody,
+                                        modifier = Modifier
+                                            .clickable { showConfirm = !showConfirm }
+                                            .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
                     if (stepError != null) {
                         Text(
                             text = stepError!!,
                             color = Red,
                             fontFamily = Inter,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = FontBody
+                            fontSize = FontBody,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     CrystalButton(
@@ -722,6 +758,7 @@ private fun QuickToggleRow(
     sub: String,
     active: Boolean,
     onToggle: () -> Unit,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -744,7 +781,10 @@ private fun QuickToggleRow(
                 fontSize = FontHeaderSubtitle
             )
         }
-        ToggleSwitch(active = active, onToggle = onToggle)
+        // B-01: el interruptor respeta `enabled` (antes se podía
+        // tocar durante «Aplicando…», mientras en Wi-Fi el mismo
+        // control quedaba bloqueado por F2).
+        ToggleSwitch(active = active, onToggle = onToggle, enabled = enabled)
     }
 }
 
@@ -760,12 +800,15 @@ private fun QuickSummaryRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SpaceXS)
     ) {
+        // B-02: la etiqueta va a ancho natural y el valor se queda
+        // todo el resto (antes ambos llevaban `weight(1f)` y el
+        // valor solo tenía ~169 dp: el «viejo → nuevo» se recortaba
+        // a 2 líneas sin que se viera el SSID nuevo completo).
         Text(
             text = label,
             color = SecondaryText,
             fontFamily = Inter,
-            fontSize = FontBody,
-            modifier = Modifier.weight(1f)
+            fontSize = FontBody
         )
         Text(
             text = value,
@@ -774,7 +817,7 @@ private fun QuickSummaryRow(
             fontWeight = FontWeight.SemiBold,
             fontSize = FontBody,
             textAlign = TextAlign.End,
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )

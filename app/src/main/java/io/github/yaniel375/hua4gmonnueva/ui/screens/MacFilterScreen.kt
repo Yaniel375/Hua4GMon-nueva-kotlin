@@ -1,19 +1,14 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,13 +19,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.MacFilterSettings
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
@@ -43,24 +34,19 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
 import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
+import io.github.yaniel375.hua4gmonnueva.ui.components.RadioRow
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.SectionHeader
-import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
-import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
-import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
-import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
-import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
@@ -218,6 +204,11 @@ fun MacFilterScreen(
 
     LaunchedEffect(Unit) { load() }
 
+    // M-D-02 / NAV-01: mientras `busy`, el atrás se consume: salir
+    // de la pantalla cancelaría la corrutina de `doSave` a mitad de
+    // operación (mismo patrón que en Wi-Fi y Quick Setup).
+    BackHandler(enabled = busy) { /* Aplicando…: el atrás se consume. */ }
+
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
@@ -225,7 +216,7 @@ fun MacFilterScreen(
         glowAlpha = 0.07f,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleBackButton(onClick = onBack)
+                CircleBackButton(onClick = { if (!busy) onBack() })
                 ScreenTitle(
                     text = "Filtro MAC",
                     modifier = Modifier.padding(start = SpaceCardGap)
@@ -275,7 +266,9 @@ fun MacFilterScreen(
                         color = Red,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = FontBody
+                        fontSize = FontBody,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
                     )
                     CrystalButton(
                         text = "Reintentar",
@@ -292,21 +285,21 @@ fun MacFilterScreen(
                 modifier = Modifier.fillMaxWidth().staggeredEnter(0)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-                    MacRadioRow(
+                    RadioRow(
                         label = "Apagado",
                         sub = "Cualquier equipo puede conectarse",
                         selected = status == "0",
                         enabled = !busy,
                         onClick = { selectedStatus = "0"; formError = null }
                     )
-                    MacRadioRow(
+                    RadioRow(
                         label = "Lista blanca",
                         sub = "Solo los equipos de la lista pueden conectarse",
                         selected = status == "1",
                         enabled = !busy,
                         onClick = { selectedStatus = "1"; formError = null }
                     )
-                    MacRadioRow(
+                    RadioRow(
                         label = "Lista negra",
                         sub = "Los equipos de la lista no pueden conectarse",
                         selected = status == "2",
@@ -320,7 +313,9 @@ fun MacFilterScreen(
                                 "los equipos de la lista pueden conectarse.",
                             color = Amber,
                             fontFamily = Inter,
-                            fontSize = FontBody
+                            fontSize = FontBody,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (status == "1" && entries.isEmpty()) {
@@ -330,7 +325,9 @@ fun MacFilterScreen(
                             color = Amber,
                             fontFamily = Inter,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = FontBody
+                            fontSize = FontBody,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -423,6 +420,8 @@ fun MacFilterScreen(
                     fontFamily = Inter,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = FontBody,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().staggeredEnter(2)
                 )
             }
@@ -468,74 +467,5 @@ fun MacFilterScreen(
             },
             onDismiss = { showDiscard = false }
         )
-    }
-}
-
-/**
- * Fila de opción con punto de radio (como la opción «Acento
- * esmeralda» de la hoja Tema y las de Wi-Fi): píldora de cristal
- * de 52 dp con el texto a la izquierda y el punto a la derecha
- * (22 px, punto esmeralda de 10 px al elegir).
- */
-@Composable
-private fun MacRadioRow(
-    label: String,
-    sub: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = ButtonHeight + 4.dp)
-            .shadow(14.dp, PillShape)
-            .glassSurface(PillShape)
-            .border(BorderWidth, GlassBorder, PillShape)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-            .pressEffect(
-                scale = 0.98f,
-                brighten = 0.08f,
-                enabled = enabled,
-                shape = PillShape,
-                onClick = onClick
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                color = if (enabled) White else SecondaryText,
-                fontFamily = Inter,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = FontBody
-            )
-            Text(
-                text = sub,
-                color = SecondaryText,
-                fontFamily = Inter,
-                fontSize = FontHeaderSubtitle
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .border(
-                    2.dp,
-                    if (selected) Emerald else Color.White.copy(alpha = 0.35f),
-                    CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(Emerald)
-                )
-            }
-        }
     }
 }

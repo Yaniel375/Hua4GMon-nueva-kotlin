@@ -1,21 +1,17 @@
 package io.github.yaniel375.hua4gmonnueva.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,9 +23,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +44,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
 import io.github.yaniel375.hua4gmonnueva.ui.components.PillAccent
+import io.github.yaniel375.hua4gmonnueva.ui.components.RadioRow
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.SectionHeader
@@ -59,7 +53,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
-import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
@@ -68,11 +61,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
-import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetBorder
-import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetSurfaceSecondary
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
@@ -211,6 +201,11 @@ fun ApnScreen(
 
     LaunchedEffect(Unit) { load() }
 
+    // M-D-02 / NAV-01: mientras `busy`, el atrás se consume: salir
+    // de la pantalla cancelaría `setDefault`/`deleteProfile` o el
+    // guardado de la hoja a mitad de operación.
+    BackHandler(enabled = busy) { /* Aplicando…: el atrás se consume. */ }
+
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
@@ -218,7 +213,7 @@ fun ApnScreen(
         glowAlpha = 0.07f,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleBackButton(onClick = onBack)
+                CircleBackButton(onClick = { if (!busy) onBack() })
                 ScreenTitle(
                     text = "APN",
                     modifier = Modifier.padding(start = SpaceCardGap)
@@ -268,7 +263,9 @@ fun ApnScreen(
                         color = Red,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = FontBody
+                        fontSize = FontBody,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
                     )
                     CrystalButton(
                         text = "Reintentar",
@@ -446,7 +443,8 @@ private fun ApnProfileCard(
                 color = SecondaryText,
                 fontFamily = Inter,
                 fontSize = FontHeaderSubtitle,
-                maxLines = 2
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             if (!profile.readOnly) {
                 Row(
@@ -554,7 +552,13 @@ private fun ApnProfileSheet(
 
     CrystalSheet(onDismiss = { if (!busy) onDismiss() }) {
         SheetCard {
-            Column(modifier = Modifier.fillMaxHeight(0.9f)) {
+            // M-D-05: la hoja reserva la zona del teclado: con el
+            // teclado abierto, los botones «Cancelar» / «Añadir»
+            // suben por encima de él en vez de quedar tapados.
+            // Solo afecta a esta hoja (la única del Menú con campos
+            // de texto); el componente base no se toca. Pendiente
+            // de confirmación en el teléfono (prueba P-4).
+            Column(modifier = Modifier.fillMaxHeight(0.9f).imePadding()) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -615,7 +619,7 @@ private fun ApnProfileSheet(
                     )
                     FieldLabel("Autenticación")
                     ApnAuthMode.entries.forEach { mode ->
-                        ApnRadioRow(
+                        RadioRow(
                             label = mode.labelEs,
                             sub = when (mode) {
                                 ApnAuthMode.AUTO -> "El módem negocia con la red"
@@ -624,12 +628,13 @@ private fun ApnProfileSheet(
                             },
                             selected = selectedAuth == mode,
                             enabled = !busy,
+                            opaque = true,
                             onClick = { selectedAuth = mode; formError = null }
                         )
                     }
                     FieldLabel("Tipo de IP")
                     ApnIpType.entries.forEach { type ->
-                        ApnRadioRow(
+                        RadioRow(
                             label = type.labelEs,
                             sub = when (type) {
                                 ApnIpType.IPV4 -> "Solo direcciones IPv4"
@@ -638,18 +643,26 @@ private fun ApnProfileSheet(
                             },
                             selected = selectedIpType == type,
                             enabled = !busy,
+                            opaque = true,
                             onClick = { selectedIpType = type; formError = null }
                         )
                     }
-                    if (formError != null) {
-                        Text(
-                            text = formError!!,
-                            color = Red,
-                            fontFamily = Inter,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = FontBody
-                        )
-                    }
+                }
+                // M-D-01: el error va FUERA de la zona con scroll,
+                // justo encima de los botones: antes quedaba al
+                // final del formulario y no se veía al fallar la
+                // validación sin haber bajado.
+                if (formError != null) {
+                    Spacer(Modifier.height(SpaceXS))
+                    Text(
+                        text = formError!!,
+                        color = Red,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = FontBody,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(SpaceXS),
@@ -675,74 +688,6 @@ private fun ApnProfileSheet(
                         modifier = Modifier.weight(1f)
                     )
                 }
-            }
-        }
-    }
-}
-
-/**
- * Fila de opción con punto de radio (como la de Filtro MAC): píldora
- * de cristal de 52 dp con el texto a la izquierda y el punto a la
- * derecha (22 px, punto esmeralda de 10 px al elegir).
- */
-@Composable
-private fun ApnRadioRow(
-    label: String,
-    sub: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = ButtonHeight + 4.dp)
-            .shadow(14.dp, PillShape)
-            .background(SheetSurfaceSecondary, PillShape)
-            .border(BorderWidth, SheetBorder, PillShape)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-            .pressEffect(
-                scale = 0.98f,
-                brighten = 0.08f,
-                enabled = enabled,
-                shape = PillShape,
-                onClick = onClick
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                color = if (enabled) White else SecondaryText,
-                fontFamily = Inter,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = FontBody
-            )
-            Text(
-                text = sub,
-                color = SecondaryText,
-                fontFamily = Inter,
-                fontSize = FontHeaderSubtitle
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .border(
-                    2.dp,
-                    if (selected) Emerald else Color.White.copy(alpha = 0.35f),
-                    CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(Emerald)
-                )
             }
         }
     }

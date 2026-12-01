@@ -55,6 +55,9 @@ val Red = Color(0xFFFF6B6B)
 /** Texto sobre fondo de peligro. */
 val DangerText = Color(0xFFFFD7D7)
 
+/** Borde del punto de radio sin elegir (blanco 35 %, C-18). */
+val RadioUnselectedBorder = White.copy(alpha = 0.35f)
+
 /**
  * Lavanda y rosa: eliminados del tema en Fase 2 (referencia v32).
  * Se conservan como constantes deprecadas porque CrystalButton,
@@ -136,6 +139,9 @@ val LavenderBorderAlpha = 0.50f
 val AmberGlassAlpha = 0.14f
 val AmberBorderAlpha = 0.45f
 
+/** Alfa del velo negro de las hojas (72 %, Dialogs.kt). */
+val ScrimAlpha = 0.72f
+
 /** Pista del interruptor apagado (gris iOS) y del anillo de salud. */
 val SwitchOff = Color(0xFF3A3A3C)
 val RingTrackAlpha = 0.08f
@@ -173,3 +179,6 @@ val SheetBorder = Color(0xFF293A32)
 
 /** Texto secundario dentro de las hojas (gris claro verdoso). */
 val SheetSecondaryText = Color(0xFFA7B2AB)
+
+/** Fondo de los campos de Conexión: `rgba(178,188,203,.07)` (vista viva, CSS :770-777). */
+val ConnectionFieldBackground = Color(0x12B2BCCB)

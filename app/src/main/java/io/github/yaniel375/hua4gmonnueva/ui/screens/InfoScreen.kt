@@ -23,12 +23,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
 import io.github.yaniel375.hua4gmonnueva.data.DeviceInfo
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
+import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.KvRow
 import io.github.yaniel375.hua4gmonnueva.ui.components.Pill
@@ -44,6 +47,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontCaption
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSubtitle
@@ -51,8 +55,12 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.InfoTileGap
+import io.github.yaniel375.hua4gmonnueva.ui.theme.InfoTileRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 
 /**
@@ -134,6 +142,7 @@ fun InfoScreen(
 ) {
     val snap by viewModel.snapshot.collectAsState()
     val infoMap by viewModel.deviceInfo.collectAsState()
+    val status by viewModel.status.collectAsState()
     val device = infoMap?.let { DeviceInfo.fromMap(it) }
 
     val techLabel = snap?.let { techPillLabel(it.rat) } ?: "—"
@@ -172,82 +181,126 @@ fun InfoScreen(
             }
         }
     ) {
-        // Estación (compacta, tanda 2, vista §11).
-        CrystalCard(
-            modifier = Modifier.fillMaxWidth().staggeredEnter(0),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CardHeader(
-                    icon = AppIcons.CellTower,
-                    title = "Estación",
-                    tileSize = 32.dp,
-                    iconSize = 17.dp,
-                    titleSize = 14.sp
-                )
-                InfoRows(
-                    listOf(
-                        Triple("Operador", fmtVal(snap?.operator), false),
-                        Triple("PLMN", fmtVal(snap?.plmn), true),
-                        Triple("eNb : CID", enbCid, true),
-                        Triple("CI", fmtVal(snap?.cellId), true),
-                        Triple("TAC", fmtVal(snap?.tac), true),
-                        Triple("PCI", fmtVal(snap?.pci), true),
-                        Triple("EARFCN", fmtVal(snap?.earfcn), true)
+        // M-A6: sin snapshot todavía no hay nada que mostrar. Antes
+        // las 19 filas salían en «—» sin explicar si estaba
+        // cargando o había fallado: ahora se ve «Leyendo…» mientras
+        // llega el primer dato, y el error real si la sesión murió
+        // antes del primer dato. Sin botón de reintento: no hay
+        // recarga manual y el sondeo reabre la sesión solo.
+        if (snap == null) {
+            val fatal = (status as? ConnectionStatus.Fatal)?.error
+            CrystalCard(
+                compact = true,
+                modifier = Modifier.fillMaxWidth().staggeredEnter(0)
+            ) {
+                if (fatal != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                        Text(
+                            text = "Error: ${humanizeError(fatal)}",
+                            color = Red,
+                            fontFamily = Inter,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = FontBody,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "La sesión se cerró: vuelve a conectar para ver la información.",
+                            color = SecondaryText,
+                            fontFamily = Inter,
+                            fontSize = FontBody
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "Leyendo la información…",
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontBody,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                )
+                }
             }
         }
-        // SIM y dispositivo (compacta, tanda 2, vista §11).
-        CrystalCard(
-            modifier = Modifier.fillMaxWidth().staggeredEnter(1),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CardHeader(
-                    icon = AppIcons.SimCard,
-                    title = "SIM y dispositivo",
-                    tileSize = 32.dp,
-                    iconSize = 17.dp,
-                    titleSize = 14.sp
-                )
-                InfoRows(
-                    listOf(
-                        Triple("IMSI", fmtVal(device?.imsi), true),
-                        Triple("Número", fmtVal(device?.msisdn), true),
-                        Triple("Roaming", "—", false),
-                        Triple("Modulación DL", dlModulation, false),
-                        Triple("MIMO", mimo, false),
-                        Triple("Estado RRC", rrcLabel(snap?.rrc), false)
+        if (snap != null) {
+            // Estación (compacta, tanda 2, vista §11).
+            CrystalCard(
+                modifier = Modifier.fillMaxWidth().staggeredEnter(0),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CardHeader(
+                        icon = AppIcons.CellTower,
+                        title = "Estación",
+                        tileSize = 32.dp,
+                        iconSize = 17.dp,
+                        titleSize = FontBody
                     )
-                )
+                    InfoRows(
+                        listOf(
+                            Triple("Operador", fmtVal(snap?.operator), false),
+                            Triple("PLMN", fmtVal(snap?.plmn), true),
+                            Triple("eNb : CID", enbCid, true),
+                            Triple("CI", fmtVal(snap?.cellId), true),
+                            Triple("TAC", fmtVal(snap?.tac), true),
+                            Triple("PCI", fmtVal(snap?.pci), true),
+                            Triple("EARFCN", fmtVal(snap?.earfcn), true)
+                        )
+                    )
+                }
             }
-        }
-        // Dispositivo (Fase 1 WebUI, «lo barato»): los datos ya se
-        // leían en `deviceInfo` y solo faltaba mostrarlos. Sin
-        // duplicar IMSI ni número (ya están en «SIM y dispositivo»).
-        CrystalCard(
-            modifier = Modifier.fillMaxWidth().staggeredEnter(2),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CardHeader(
-                    icon = AppIcons.Router,
-                    title = "Dispositivo",
-                    tileSize = 32.dp,
-                    iconSize = 17.dp,
-                    titleSize = 14.sp
-                )
-                InfoRows(
-                    listOf(
-                        Triple("Modelo", fmtVal(device?.deviceName), false),
-                        Triple("Número de serie", fmtVal(device?.serialNumber), true),
-                        Triple("IMEI", fmtVal(device?.imei), true),
-                        Triple("Versión de software", fmtVal(device?.softwareVersion), false),
-                        Triple("Versión de hardware", fmtVal(device?.hardwareVersion), false),
-                        Triple("Familia", fmtVal(device?.productFamily), false)
+            // SIM y dispositivo (compacta, tanda 2, vista §11).
+            CrystalCard(
+                modifier = Modifier.fillMaxWidth().staggeredEnter(1),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CardHeader(
+                        icon = AppIcons.SimCard,
+                        title = "SIM y dispositivo",
+                        tileSize = 32.dp,
+                        iconSize = 17.dp,
+                        titleSize = FontBody
                     )
-                )
+                    InfoRows(
+                        listOf(
+                            Triple("IMSI", fmtVal(device?.imsi), true),
+                            Triple("Número", fmtVal(device?.msisdn), true),
+                            Triple("Roaming", "—", false),
+                            Triple("Modulación DL", dlModulation, false),
+                            Triple("MIMO", mimo, false),
+                            Triple("Estado RRC", rrcLabel(snap?.rrc), false)
+                        )
+                    )
+                }
+            }
+            // Dispositivo (Fase 1 WebUI, «lo barato»): los datos ya se
+            // leían en `deviceInfo` y solo faltaba mostrarlos. Sin
+            // duplicar IMSI ni número (ya están en «SIM y dispositivo»).
+            CrystalCard(
+                modifier = Modifier.fillMaxWidth().staggeredEnter(2),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CardHeader(
+                        icon = AppIcons.Router,
+                        title = "Dispositivo",
+                        tileSize = 32.dp,
+                        iconSize = 17.dp,
+                        titleSize = FontBody
+                    )
+                    InfoRows(
+                        listOf(
+                            Triple("Modelo", fmtVal(device?.deviceName), false),
+                            Triple("Número de serie", fmtVal(device?.serialNumber), true),
+                            Triple("IMEI", fmtVal(device?.imei), true),
+                            Triple("Versión de software", fmtVal(device?.softwareVersion), false),
+                            Triple("Versión de hardware", fmtVal(device?.hardwareVersion), false),
+                            Triple("Familia", fmtVal(device?.productFamily), false)
+                        )
+                    )
+                }
             }
         }
     }
@@ -277,9 +330,9 @@ private fun CardHeader(
         Box(
             modifier = Modifier
                 .size(tileSize)
-                .clip(RoundedCornerShape(11.dp))
-                .glassSurface(RoundedCornerShape(11.dp))
-                .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
+                .clip(RoundedCornerShape(InfoTileRadius))
+                .glassSurface(RoundedCornerShape(InfoTileRadius))
+                .border(BorderWidth, GlassBorder, RoundedCornerShape(InfoTileRadius)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -295,7 +348,9 @@ private fun CardHeader(
             fontFamily = Inter,
             fontWeight = FontWeight.Bold,
             fontSize = titleSize,
-            modifier = Modifier.padding(start = 10.dp)
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = InfoTileGap)
         )
     }
 }
@@ -320,7 +375,7 @@ private fun InfoRows(rows: List<Triple<String, String, Boolean>>) {
                 value = value,
                 mono = mono,
                 keySize = FontSubtitle,
-                valueSize = if (mono) 12.5.sp else FontHeaderSubtitle,
+                valueSize = if (mono) FontCaption else FontHeaderSubtitle,
                 height = null,
                 modifier = Modifier.padding(vertical = 6.dp)
             )

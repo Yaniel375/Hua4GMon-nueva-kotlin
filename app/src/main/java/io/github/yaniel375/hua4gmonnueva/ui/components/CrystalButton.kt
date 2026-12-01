@@ -23,10 +23,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BackButtonWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
@@ -35,6 +35,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontButton
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
@@ -82,7 +83,7 @@ fun CrystalButton(
     height: Dp = ButtonHeight,
     enabled: Boolean = true,
     icon: ImageVector? = null,
-    fontSize: TextUnit = 14.5.sp,
+    fontSize: TextUnit = FontButton,
     iconSize: Dp = 18.dp,
     modifier: Modifier = Modifier
 ) {
@@ -181,7 +182,8 @@ fun CrystalButton(
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = fontSize,
-                maxLines = 2
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

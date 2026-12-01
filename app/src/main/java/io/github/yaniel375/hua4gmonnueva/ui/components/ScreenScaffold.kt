@@ -1,6 +1,5 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
@@ -88,9 +86,10 @@ fun StatusText(
 }
 
 /**
- * Estructura común de las 8 pantallas: fondo negro, halo con
- * desenfoque real arriba, cabecera fija arriba y contenido con
- * scroll vertical debajo.
+ * Estructura común de las 8 pantallas: fondo transparente (deja
+ * pasar la imagen global de MainActivity), halo con desenfoque
+ * real arriba, cabecera fija arriba y contenido con scroll
+ * vertical debajo.
  *
  * La cabecera queda FUERA del área con scroll: en las pantallas
  * largas ya no se desplaza al hacer scroll (contrapartida
@@ -143,7 +142,6 @@ fun ScreenScaffold(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Black)
     ) {
         if (glowColor != null) {
             BlurGlow(

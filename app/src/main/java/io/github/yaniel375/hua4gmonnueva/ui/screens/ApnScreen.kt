@@ -55,6 +55,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FieldShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
@@ -397,13 +398,41 @@ private fun ApnProfileCard(
 ) {
     CrystalCard(
         compact = true,
+        // E-APN-01 (misma familia que B-00, medida en captura real):
+        // `pressEffect` recorta por defecto con `PillShape`
+        // (`CircleShape`); aplicado a toda la tarjeta, el recorte
+        // resolvía un estadio de radio = alto/2 (~59 dp en la
+        // tarjeta con acciones) que mordía el contenido cerca de
+        // las esquinas: el nombre («internet» → «.nternet», ~9 dp
+        // en la parte alta de la «i»), la esquina superior derecha
+        // de la pastilla «Predeterminado» y la «E» de «Editar»
+        // abajo a la izquierda. La tarjeta CUBACEL, más baja
+        // (~98 dp, radio ~49 dp), quedaba justo fuera de la
+        // mordida y por eso se veía intacta. Se pasa la forma
+        // propia de la tarjeta compacta (`FieldShape`, 16 dp, la
+        // misma que `CrystalCard` usa en `glassSurface`), como ya
+        // hacen el hero de Inicio y las filas de Menú con su forma;
+        // el `clip` de `pressEffect` no se toca (otros llamadores
+        // dependen de él). La tarjeta vuelve a ser el rectángulo
+        // de 16 dp del sistema, no una píldora.
         modifier = modifier.pressEffect(
             enabled = !busy && !profile.isDefault,
+            shape = FieldShape,
             onClick = onSetDefault
         )
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        // `fillMaxWidth`: la fila del nombre ocupa todo el
+        // interior (347 dp) en cualquier densidad y la pastilla
+        // queda anclada a la derecha con su margen, sin depender
+        // de que el `weight(1f)` del nombre estire la fila.
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(SpaceXS)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(SpaceXS)
+            ) {
                 Text(
                     text = profile.name,
                     color = White,

@@ -15,7 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -31,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -65,7 +67,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.QuickSetupScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SmsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.WifiScreen
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Hua4GMonTheme
@@ -329,17 +330,29 @@ fun Hua4GMonApp(activity: MainActivity) {
         LocalToastHost provides toastHostState,
         LocalEnterKey provides enterKey
     ) {
+    // Fondo global de la app (2026-12-01): la imagen
+    // `R.drawable.app_background` se carga UNA sola vez aquí, detrás
+    // del NavHost, y cubre toda la ventana (ContentScale.Crop); las
+    // pantallas son transparentes y la heredan sin duplicar código.
+    // `painterResource` recuerda el painter internamente, así que no
+    // se recarga por pantalla ni al navegar. El `statusBarsPadding`
+    // pasó del Box al NavHost: si quedara en el Box, la imagen no
+    // cubriría la zona de la barra de estado.
+    val backgroundPainter = painterResource(R.drawable.app_background)
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Black)
-            .statusBarsPadding()
+        modifier = Modifier.fillMaxSize()
     ) {
+        Image(
+            painter = backgroundPainter,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
         if (viewModel != null) {
             NavHost(
                 navController = navController,
                 startDestination = startDestination.route,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().statusBarsPadding(),
                 // Cambio de pantalla de la vista viva: solo fundido
                 // de opacidad en .28s al entrar; al salir,
                 // instantáneo (display:none). Con movimiento

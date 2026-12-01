@@ -246,7 +246,7 @@ fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Hua4GMon",
+                        text = "Huawmod4G",
                         color = White,
                         fontFamily = Inter,
                         fontWeight = FontWeight.Bold,

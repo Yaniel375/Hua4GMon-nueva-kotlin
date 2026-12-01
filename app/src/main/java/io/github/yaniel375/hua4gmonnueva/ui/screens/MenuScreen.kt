@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,13 +37,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -52,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.AppVersion
 import io.github.yaniel375.hua4gmonnueva.data.Observation
-import io.github.yaniel375.hua4gmonnueva.data.RouterApiException
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
@@ -60,8 +56,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalSheet
-import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
-import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.LocalToastHost
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
@@ -118,8 +112,7 @@ import kotlinx.coroutines.launch
  * operador: lista, predeterminado, añadir, editar y eliminar;
  * Configuración rápida, asistente en 3 pasos: Wi-Fi,
  * contraseña y resumen, con la guía rápida del módem) y
- * SEGURIDAD Y CONEXIÓN (Contraseña del router, hoja con tres campos y
- * validación; Wi-Fi, pantalla con el nombre, la clave y los
+ * SEGURIDAD Y CONEXIÓN (Wi-Fi, pantalla con el nombre, la clave y los
  * ajustes de la red inalámbrica; Filtro MAC, pantalla con el modo
  * y la lista de equipos permitidos/bloqueados; Estado de conexión:
  * modelo Huawei E8372h-153, estado y host; Desconectar, fila roja
@@ -155,7 +148,6 @@ fun MenuScreen(
     host: String,
     onDemoChange: (Boolean) -> Unit,
     onDisconnect: () -> Unit,
-    onPasswordChanged: (String, Boolean) -> Unit,
     onNavigateToWifi: () -> Unit,
     onNavigateToMacFilter: () -> Unit,
     onNavigateToApn: () -> Unit,
@@ -164,7 +156,6 @@ fun MenuScreen(
 ) {
     var showScanner by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
-    var showPassword by remember { mutableStateOf(false) }
     var showRestore by remember { mutableStateOf(false) }
     var restoreBusy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -285,14 +276,6 @@ fun MenuScreen(
         }
         MenuGroup(title = "Seguridad y conexión", index = 3) {
             MenuRow(
-                icon = ViewIcons.Key,
-                title = "Contraseña del router",
-                sub = "Cambiar la contraseña de administración",
-                chevron = true,
-                onClick = { showPassword = true }
-            )
-            MenuDivider()
-            MenuRow(
                 icon = AppIcons.Wifi,
                 title = "Wi-Fi",
                 sub = "Nombre, clave y ajustes de la red inalámbrica",
@@ -339,13 +322,6 @@ fun MenuScreen(
     if (showTheme) {
         ThemeSheet(onDismiss = { showTheme = false })
     }
-    if (showPassword) {
-        PasswordSheet(
-            viewModel = viewModel,
-            onPasswordChanged = onPasswordChanged,
-            onDismiss = { showPassword = false }
-        )
-    }
     if (showRestore) {
         ConfirmDialog(
             title = "Restaurar valores de fábrica",
@@ -362,196 +338,6 @@ fun MenuScreen(
             onDismiss = { showRestore = false }
         )
     }
-}
-
-/**
- * Hoja «Contraseña del router» (vista viva §13, 2026-11-30):
- * tres campos (actual, nueva, repetir) con Mostrar/Ocultar,
- * validación local con error en rojo y foco al campo que falla, y
- * botón «Cambiar» con estado ocupado. Al pulsar se llama al
- * endpoint real `user/password` (Huawei cierra la sesión tras el
- * cambio: `changeRouterPassword` intenta reconectar sola y avisa
- * si lo logró; si no, la app vuelve a Conexión con la nueva
- * contraseña prellenada).
- */
-@Composable
-private fun PasswordSheet(
-    viewModel: RouterViewModel,
-    onPasswordChanged: (String, Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    val toastHost = LocalToastHost.current
-    var current by remember { mutableStateOf("") }
-    var newPass by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
-    var showCurrent by remember { mutableStateOf(false) }
-    var showNew by remember { mutableStateOf(false) }
-    var showConfirm by remember { mutableStateOf(false) }
-    var errorText by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val currentFocus = remember { FocusRequester() }
-    val newFocus = remember { FocusRequester() }
-    val confirmFocus = remember { FocusRequester() }
-
-    fun submit() {
-        // Orden de la vista (JS :2601-2611): actual vacía → nueva
-        // vacía → <8 caracteres → distinta de la actual →
-        // confirmación distinta. Sin caso propio para confirmación
-        // vacía: cae en «La confirmación no coincide…» (M-M6).
-        val error: Pair<String, FocusRequester>? = when {
-            current.isBlank() ->
-                "Escribe la contraseña actual." to currentFocus
-            newPass.isBlank() ->
-                "Escribe la contraseña nueva." to newFocus
-            newPass.length < 8 ->
-                "La contraseña nueva debe tener al menos 8 caracteres." to newFocus
-            newPass == current ->
-                "La contraseña nueva debe ser distinta de la actual." to newFocus
-            confirm != newPass ->
-                "La confirmación no coincide con la contraseña nueva." to confirmFocus
-            else -> null
-        }
-        if (error != null) {
-            errorText = error.first
-            error.second.requestFocus()
-            return
-        }
-        busy = true
-        scope.launch {
-            val result = runCatching { viewModel.changeRouterPassword(current, newPass) }
-            busy = false
-            result
-                .onSuccess { reconnected ->
-                    toastHost.show("Contraseña del router cambiada")
-                    onPasswordChanged(newPass, reconnected)
-                    onDismiss()
-                }
-                .onFailure { exc ->
-                    val api = exc as? RouterApiException
-                    errorText = when (api?.code) {
-                        108002 -> "Contraseña actual incorrecta."
-                        108007 -> "Demasiados intentos: espera e inténtalo de nuevo."
-                        else -> humanizeError(exc)
-                    }
-                    if (api?.code == 108002) currentFocus.requestFocus()
-                }
-        }
-    }
-
-    CrystalSheet(onDismiss = onDismiss) {
-        SheetCard {
-            SheetTitle("Contraseña del router")
-            Spacer(Modifier.height(SpaceXS))
-            SheetMessage(
-                "Es la contraseña de administración con la que inicias sesión. " +
-                    "Al cambiarla, la próxima vez que entres tendrás que usar la nueva."
-            )
-            Spacer(Modifier.height(12.dp))
-            PasswordField(
-                label = "Contraseña actual",
-                value = current,
-                onValueChange = { current = it; errorText = null },
-                visible = showCurrent,
-                onToggleVisible = { showCurrent = !showCurrent },
-                focusRequester = currentFocus,
-                icon = ViewIcons.Lock
-            )
-            Spacer(Modifier.height(SpaceXS))
-            PasswordField(
-                label = "Contraseña nueva",
-                value = newPass,
-                onValueChange = { newPass = it; errorText = null },
-                visible = showNew,
-                onToggleVisible = { showNew = !showNew },
-                focusRequester = newFocus,
-                // La vista pone llave en «Contraseña nueva» y candado
-                // en actual y repetir (M-M7).
-                icon = ViewIcons.Key
-            )
-            Spacer(Modifier.height(SpaceXS))
-            PasswordField(
-                label = "Repetir la contraseña nueva",
-                value = confirm,
-                onValueChange = { confirm = it; errorText = null },
-                visible = showConfirm,
-                onToggleVisible = { showConfirm = !showConfirm },
-                focusRequester = confirmFocus,
-                icon = ViewIcons.Lock
-            )
-            if (errorText != null) {
-                Text(
-                    text = errorText!!,
-                    color = Red,
-                    fontFamily = Inter,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = FontBody,
-                    modifier = Modifier.padding(top = SpaceXS)
-                )
-            }
-            Spacer(Modifier.height(SpaceXS))
-            // Fila «Cancelar» (cristal) + «Cambiar» (acento) de la
-            // vista (`.btn-row`, hueco 8 px); «Cancelar» cierra sin
-            // cambiar nada (M-M5).
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(SpaceXS),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                CrystalButton(
-                    text = "Cancelar",
-                    onClick = onDismiss,
-                    style = ButtonStyle.Secondary,
-                    enabled = !busy,
-                    height = ButtonHeight,
-                    modifier = Modifier.weight(1f)
-                )
-                CrystalButton(
-                    text = if (busy) "Cambiando…" else "Cambiar",
-                    onClick = ::submit,
-                    style = ButtonStyle.Primary,
-                    enabled = !busy,
-                    height = ButtonHeight,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-/** Un campo de contraseña de la hoja, con Mostrar/Ocultar como en Conexión. */
-@Composable
-private fun PasswordField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    visible: Boolean,
-    onToggleVisible: () -> Unit,
-    focusRequester: FocusRequester,
-    icon: ImageVector
-) {
-    FieldLabel(label)
-    CrystalTextField(
-        value = value,
-        onValueChange = onValueChange,
-        hint = label,
-        password = !visible,
-        keyboardType = KeyboardType.Password,
-        leadingIcon = icon,
-        focusRequester = focusRequester,
-        trailingIcon = {
-            Text(
-                text = if (visible) "Ocultar" else "Mostrar",
-                color = SecondaryText,
-                fontFamily = Inter,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = FontBody,
-                modifier = Modifier
-                    .clickable { onToggleVisible() }
-                    .padding(horizontal = SpaceXS, vertical = SpaceXS)
-            )
-        },
-        modifier = Modifier.fillMaxWidth()
-    )
 }
 
 /** Altura de las filas compactas del Menú rediseñado (antes 84 dp). */

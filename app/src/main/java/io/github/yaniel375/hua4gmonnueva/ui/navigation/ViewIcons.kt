@@ -400,7 +400,7 @@ object ViewIcons {
         }.build()
     }
 
-    /** Llave de la fila «Contraseña del router» del Menú (trazo 1,8). */
+    /** Llave del campo de clave Wi-Fi (trazo 1,8). */
     val Key: ImageVector by lazy {
         ImageVector.Builder(
             name = "Key", defaultWidth = 24.dp, defaultHeight = 24.dp,

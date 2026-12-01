@@ -395,12 +395,6 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onDisconnect = {
                             doDisconnect("Sesión cerrada · inicia sesión de nuevo")
                         },
-                        onPasswordChanged = { newPassword, reconnected ->
-                            activity.updateStoredPassword(newPassword)
-                            if (!reconnected) {
-                                doDisconnect("Contraseña cambiada · inicia sesión de nuevo")
-                            }
-                        },
                         onNavigateToWifi = {
                             navController.navigate(NavDestination.Wifi.route)
                         },

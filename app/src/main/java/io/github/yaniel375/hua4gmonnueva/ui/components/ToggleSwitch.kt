@@ -75,7 +75,8 @@ fun ToggleSwitch(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     small: Boolean = false,
-    tiny: Boolean = false
+    tiny: Boolean = false,
+    enabled: Boolean = true
 ) {
     val reduced = LocalReducedMotion.current
     val width = when {
@@ -133,6 +134,7 @@ fun ToggleSwitch(
             .background(trackColor, PillShape)
             .border(BorderWidth, trackBorderColor, PillShape)
             .clickable(
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null
             ) { onToggle() },

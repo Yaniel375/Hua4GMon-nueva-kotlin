@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.WifiAuthMode
@@ -62,7 +63,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
@@ -121,6 +121,7 @@ fun WifiScreen(
     var showWifiOff by remember { mutableStateOf(false) }
     var showSaveBasic by remember { mutableStateOf(false) }
     var showSaveSecurity by remember { mutableStateOf(false) }
+    var showDiscard by remember { mutableStateOf(false) }
 
     fun toast(text: String) {
         toastHost.show(text)
@@ -182,7 +183,7 @@ fun WifiScreen(
                 if (result != null) {
                     applyLoaded(result)
                     statusText = "$what actualizada."
-                    statusColor = Mint
+                    statusColor = Emerald
                     toast("$what actualizada")
                 } else {
                     statusText = unconfirmedText
@@ -254,8 +255,8 @@ fun WifiScreen(
 
     fun saveBasic() {
         val error = when {
-            ssid.isBlank() -> "Escribe el nombre de la red Wi-Fi."
-            ssid.length > 32 -> "El nombre de la red no puede tener más de 32 caracteres."
+            ssid.trim().isBlank() -> "Escribe el nombre de la red Wi-Fi."
+            ssid.trim().length > 32 -> "El nombre de la red no puede tener más de 32 caracteres."
             else -> null
         }
         if (error != null) {
@@ -268,8 +269,10 @@ fun WifiScreen(
 
     fun saveSecurity() {
         val currentAuth = auth
+        val currentWpa = wpa
         val error = when {
             currentAuth == null -> "El modo actual no se puede cambiar desde aquí."
+            currentWpa == null -> "El cifrado actual no se puede cambiar desde aquí."
             currentAuth.needsKey && psk.length < 8 ->
                 "La clave Wi-Fi debe tener al menos 8 caracteres."
             else -> null
@@ -310,7 +313,9 @@ fun WifiScreen(
                 color = statusColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = FontHeaderSubtitle
+                fontSize = FontHeaderSubtitle,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
             )
         }
     ) {
@@ -360,6 +365,7 @@ fun WifiScreen(
                         title = "Wi-Fi",
                         sub = "La red inalámbrica del router",
                         active = wifiOn,
+                        enabled = !busy,
                         onToggle = {
                             if (wifiOn) showWifiOff = true else applyWifiEnabled(true)
                         }
@@ -376,6 +382,7 @@ fun WifiScreen(
                         title = "Ocultar SSID",
                         sub = "La red no aparece en la lista de Wi-Fi",
                         active = hide,
+                        enabled = !busy,
                         onToggle = { if (!busy) { hide = !hide; formError = null } }
                     )
                     Text(
@@ -434,6 +441,7 @@ fun WifiScreen(
                             hint = "Clave de la red Wi-Fi",
                             password = !showPsk,
                             keyboardType = KeyboardType.Password,
+                            enabled = auth != WifiAuthMode.OPEN,
                             leadingIcon = ViewIcons.Key,
                             trailingIcon = {
                                 Text(
@@ -492,6 +500,7 @@ fun WifiScreen(
                                 title = "Red de invitados",
                                 sub = "Una segunda red Wi-Fi para visitas",
                                 active = guestOn,
+                                enabled = !busy,
                                 onToggle = { applyGuestEnabled(!guestOn) }
                             )
                         }
@@ -510,7 +519,9 @@ fun WifiScreen(
             }
             CrystalButton(
                 text = "Actualizar",
-                onClick = ::load,
+                onClick = {
+                    if (basicChanged || securityChanged) showDiscard = true else load()
+                },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().staggeredEnter(3)
             )
@@ -555,7 +566,7 @@ fun WifiScreen(
                     what = "Nombre de la red",
                     unconfirmedText = "Cambio enviado. Reconéctate a la Wi-Fi nueva " +
                         "para confirmarlo.",
-                    call = { viewModel.setWifiBasic(ssid, hide) }
+                    call = { viewModel.setWifiBasic(ssid.trim(), hide) }
                 )
             },
             onDismiss = { showSaveBasic = false }
@@ -592,6 +603,18 @@ fun WifiScreen(
             onDismiss = { showSaveSecurity = false }
         )
     }
+    if (showDiscard) {
+        ConfirmDialog(
+            title = "Descartar cambios",
+            message = "Tienes cambios sin guardar: se perderán.",
+            confirmText = "Descartar cambios",
+            onConfirm = {
+                showDiscard = false
+                load()
+            },
+            onDismiss = { showDiscard = false }
+        )
+    }
 }
 
 /** Fila con título, subtítulo e interruptor (como las filas de ajustes). */
@@ -601,6 +624,7 @@ private fun WifiToggleRow(
     sub: String,
     active: Boolean,
     onToggle: () -> Unit,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -623,7 +647,7 @@ private fun WifiToggleRow(
                 fontSize = FontHeaderSubtitle
             )
         }
-        ToggleSwitch(active = active, onToggle = onToggle)
+        ToggleSwitch(active = active, onToggle = onToggle, enabled = enabled)
     }
 }
 

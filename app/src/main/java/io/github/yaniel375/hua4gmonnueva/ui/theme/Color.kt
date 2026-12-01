@@ -28,6 +28,9 @@ val PillDarkText = Color(0xFF06281A)
 /** Texto claro sobre tinte esmeralda (botones `.btn.lav` de la vista). */
 val MintText = Color(0xFFC9FFE7)
 
+/** Texto del chip positivo (`.chip.pos` de la vista: #B9FFDD). */
+val ChipPositiveText = Color(0xFFB9FFDD)
+
 @Deprecated("Usar EmeraldDark", ReplaceWith("EmeraldDark"))
 val MintDark = EmeraldDark
 

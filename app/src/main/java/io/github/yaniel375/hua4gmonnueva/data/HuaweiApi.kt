@@ -148,7 +148,9 @@ class SmsApi(private val session: HuaweiSession) {
      * huawei-lte-api 2.0.1 `send_sms`: Index -1 (nuevo), Phones con el
      * destinatario, Content, Length (puntos de código) y Reserved
      * (modo de texto: 1 = 7 bits, 0 = UCS2) y Date en UTC. Sin Sca:
-     * el módem usa el centro de mensajes guardado. La respuesta es
+     * el módem usa el centro de mensajes guardado. La librería envía
+     * siempre `<Sca/>` vacío (Sms.py:169-205, `sca` por defecto None);
+     * la app omite el elemento por completo. La respuesta es
      * «OK» o una excepción del núcleo.
      */
     suspend fun sendSms(phone: String, message: String): String =
@@ -191,8 +193,13 @@ class WlanApi(private val session: HuaweiSession) {
 
     /**
      * POST wlan/basic-settings {WifiSsid, WifiHide: 0|1, WifiRestart: 0|1}
-     * (misma carga que api/WLan.py `set_basic_settings`; WifiRestart = 1
-     * aplica el cambio reiniciando la Wi-Fi, como hace la WebUI).
+     * (WifiRestart = 1 aplica el cambio reiniciando la Wi-Fi, como
+     * hace la WebUI). Divergencia con api/WLan.py `set_basic_settings`
+     * (WLan.py:77-88): la librería pasa el bool de WifiHide tal cual
+     * y xmltodict lo serializa como "true"/"false"; la app envía 0/1,
+     * coherente con la WebUI documentada y con la lectura
+     * (WifiHide == "1"). Solo la prueba en vivo decide cuál acepta
+     * el E8372h-153.
      */
     suspend fun setBasicSettings(ssid: String, hide: Boolean, restart: Boolean = true): String =
         session.post(
@@ -262,8 +269,11 @@ class WlanApi(private val session: HuaweiSession) {
      * POST wlan/wlan-guide-settings (misma carga que api/WLan.py
      * `set_wlan_guide_settings`: Ssids/Ssid[0] tal como se leyó,
      * rebootInfo/isReboot: 0 y accountInfo con las contraseñas en
-     * texto plano dentro del cuerpo CIFRADO; refresh CSRF como el
-     * `reload()` de la librería antes del POST).
+     * texto plano dentro del cuerpo CIFRADO; `refreshCsrf` limpia
+     * los tokens DESPUÉS de la respuesta, no es el `reload()` de la
+     * librería, que recarga la sesión ANTES del POST (WLan.py:306-
+     * 329). Un token caducado se cubre con el reintento 125002 de
+     * `postInternal`, que recarga y reintenta una vez).
      */
     suspend fun setGuideSettings(data: Map<String, Any?>): String =
         session.post(

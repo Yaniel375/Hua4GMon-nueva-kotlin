@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +66,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetMessage
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ToggleSwitch
-import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.fmtNum
@@ -74,6 +75,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ChipPositiveText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
@@ -85,12 +87,15 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassTop
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadarPulseMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetSurfaceSecondary
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
@@ -121,7 +126,7 @@ import kotlinx.coroutines.launch
  * fábrica, fila roja con confirmación explícita: borra toda la
  * configuración del router y desconecta la app).
  *
- * Pie «Hua4GMon · v1.5.0» (12,5 sp, blanco 45 %, centrado) anclado
+ * Pie «Hua4GMon · v1.5.0» (12,5 sp, blanco 60 %, centrado) anclado
  * abajo con el slot `footer` del scaffold (`.app-footer` de la
  * vista: `margin-top: auto; padding-top: 30px`).
  *
@@ -207,7 +212,7 @@ fun MenuScreen(
         footer = {
             Text(
                 text = "Hua4GMon · v$AppVersion",
-                color = White.copy(alpha = 0.45f),
+                color = White.copy(alpha = 0.60f),
                 fontFamily = Inter,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Medium,
@@ -380,7 +385,7 @@ private fun MenuDivider() {
         modifier = Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(Color.White.copy(alpha = 0.06f))
+            .background(Color.White.copy(alpha = GridLineAlpha))
     )
 }
 
@@ -523,7 +528,7 @@ private fun ViewChip(
     ) {
         Text(
             text = text,
-            color = if (positive) Color(0xFFB9FFDD) else White,
+            color = if (positive) ChipPositiveText else White,
             fontFamily = Inter,
             fontWeight = FontWeight.Medium,
             fontSize = fontSize,
@@ -580,7 +585,11 @@ private fun ScannerSheet(
             }
             if (cells.isNotEmpty()) {
                 Spacer(Modifier.height(SpaceS))
-                Column {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .heightIn(max = 320.dp)
+                ) {
                     for ((index, row) in cells.withIndex()) {
                         if (index > 0) {
                             Box(
@@ -744,12 +753,13 @@ private fun ThemeSheet(onDismiss: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    // Misma píldora de cristal que las filas del Menú
+                    // Misma píldora que las filas del Menú
                     // (vista viva `.radio-row`, radio de píldora,
-                    // relleno 12×14 dp) — auditoría M-I1.
+                    // relleno 12×14 dp) — auditoría M-I1. Fondo
+                    // opaco de hoja, no cristal (D-04).
                     .shadow(14.dp, PillShape)
-                    .glassSurface(PillShape)
-                    .border(BorderWidth, GlassBorder, PillShape)
+                    .background(SheetSurfaceSecondary, PillShape)
+                    .border(BorderWidth, SheetBorder, PillShape)
                     .padding(horizontal = 14.dp, vertical = 12.dp)
                     // Presión de la vista (`.radio-row:active`):
                     // escala .98 + brillo 1.22, que en `pressEffect`

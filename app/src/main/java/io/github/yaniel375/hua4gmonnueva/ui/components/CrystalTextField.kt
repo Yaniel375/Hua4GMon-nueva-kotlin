@@ -71,6 +71,7 @@ fun CrystalTextField(
     // crece con el texto (mínimo `height`, hasta 5 líneas) en vez de
     // una sola línea; la vista usa un área de 3 filas para la respuesta.
     multiLine: Boolean = false,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -91,6 +92,7 @@ fun CrystalTextField(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
+            enabled = enabled,
             modifier = Modifier
                 .fillMaxWidth()
                 .then(

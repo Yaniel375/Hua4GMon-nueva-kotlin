@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.MacFilterSettings
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
@@ -36,6 +37,7 @@ import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.data.normalizeMac
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.CircleBackButton
+import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalTextField
@@ -58,7 +60,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
@@ -110,6 +111,8 @@ fun MacFilterScreen(
     var newName by remember { mutableStateOf("") }
 
     var formError by remember { mutableStateOf<String?>(null) }
+    var showEmptyWhitelist by remember { mutableStateOf(false) }
+    var showDiscard by remember { mutableStateOf(false) }
 
     fun toast(text: String) {
         toastHost.show(text)
@@ -170,7 +173,20 @@ fun MacFilterScreen(
         newName = ""
     }
 
+    /**
+     * Guardar: con lista blanca vacía ningún equipo podría
+     * conectarse a la Wi-Fi (incluido este teléfono), así que se
+     * pide confirmación explícita antes de aplicar.
+     */
     fun save() {
+        if (status == "1" && entries.isEmpty()) {
+            showEmptyWhitelist = true
+            return
+        }
+        doSave()
+    }
+
+    fun doSave() {
         if (busy) return
         busy = true
         formError = null
@@ -183,7 +199,7 @@ fun MacFilterScreen(
                 if (result != null) {
                     applyLoaded(result)
                     statusText = "Filtro MAC actualizado."
-                    statusColor = Mint
+                    statusColor = Emerald
                     toast("Filtro MAC actualizado")
                 } else {
                     statusText = "Cambio enviado, sin confirmar: pulsa «Actualizar» " +
@@ -228,7 +244,9 @@ fun MacFilterScreen(
                 color = statusColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = FontHeaderSubtitle
+                fontSize = FontHeaderSubtitle,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
             )
         }
     ) {
@@ -350,7 +368,9 @@ fun MacFilterScreen(
                                             text = name,
                                             color = SecondaryText,
                                             fontFamily = Inter,
-                                            fontSize = FontHeaderSubtitle
+                                            fontSize = FontHeaderSubtitle,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -415,11 +435,39 @@ fun MacFilterScreen(
             )
             CrystalButton(
                 text = "Actualizar",
-                onClick = ::load,
+                onClick = { if (changed) showDiscard = true else load() },
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().staggeredEnter(3)
             )
         }
+    }
+    if (showEmptyWhitelist) {
+        ConfirmDialog(
+            title = "Lista blanca vacía",
+            message = "Con la lista blanca vacía ningún equipo podrá " +
+                "conectarse a la Wi-Fi, incluido este teléfono. Para " +
+                "recuperar el acceso haría falta conectar el módem " +
+                "por USB a un ordenador o restaurarlo.",
+            confirmText = "Guardar igualmente",
+            confirmDanger = true,
+            onConfirm = {
+                showEmptyWhitelist = false
+                doSave()
+            },
+            onDismiss = { showEmptyWhitelist = false }
+        )
+    }
+    if (showDiscard) {
+        ConfirmDialog(
+            title = "Descartar cambios",
+            message = "Tienes cambios sin guardar: se perderán.",
+            confirmText = "Descartar cambios",
+            onConfirm = {
+                showDiscard = false
+                load()
+            },
+            onDismiss = { showDiscard = false }
+        )
     }
 }
 

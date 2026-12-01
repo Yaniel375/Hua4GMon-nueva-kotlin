@@ -577,7 +577,14 @@ object RouterRepositoryProvider {
         val modem = DemoModem()
         return RouterSession(
             ip = "192.168.8.1",
-            password = "",
+            // La contraseña de la sesión TIENE que ser la del
+            // simulador («admin», DemoModem.password): al saltar
+            // el paso de la contraseña, applyGuideSettings envía
+            // la contraseña de la sesión como currentpassword y
+            // el simulador la rechaza con 108002 si no coincide
+            // (antes era "" y la Configuración rápida en DEMO
+            // fallaba siempre al saltar ese paso).
+            password = "admin",
             factory = demoClientFactory(modem)
         )
     }

@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.RouterApiException
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
@@ -50,8 +51,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
@@ -176,6 +175,7 @@ fun QuickSetupScreen(
 
     fun validateWifi(): String? = when {
         ssid.isBlank() -> "Escribe el nombre de la red Wi-Fi."
+        ssid.trim().length > 32 -> "El nombre de la red no puede tener más de 32 caracteres."
         psk.isNotEmpty() && psk.length < 8 ->
             "La clave Wi-Fi debe tener al menos 8 caracteres."
         loadedPsk.isNotEmpty() && psk.isEmpty() ->
@@ -222,7 +222,7 @@ fun QuickSetupScreen(
                 applied = true
                 if (result.wifi != null) {
                     statusText = "Configuración rápida aplicada."
-                    statusColor = Mint
+                    statusColor = Emerald
                     toast("Configuración rápida aplicada")
                 } else {
                     statusText = "Cambio enviado, sin confirmar: " +
@@ -248,9 +248,20 @@ fun QuickSetupScreen(
 
     LaunchedEffect(Unit) { load() }
 
-    BackHandler {
-        if (!applied && step > 0) step-- else onBack()
+    BackHandler(enabled = !confirmApply) {
+        if (!applied && step > 0) {
+            stepError = null
+            step--
+        } else onBack()
     }
+
+    // «Aplicar» solo si algo cambió frente a lo leído: aplicar sin
+    // cambios reiniciaría la Wi-Fi (y desconectaría el teléfono)
+    // sin necesidad.
+    val hasChanges = ssid.trim() != loadedSsid || psk != loadedPsk ||
+        hide != loadedHide ||
+        (loadedAutoUpdate != null && autoUpdate != loadedAutoUpdate) ||
+        !skippedPassword
 
     val stepTitles = listOf("Wi-Fi", "Contraseña del router", "Resumen")
 
@@ -261,7 +272,12 @@ fun QuickSetupScreen(
         glowAlpha = 0.07f,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleBackButton(onClick = onBack)
+                CircleBackButton(onClick = {
+                    if (!applied && step > 0) {
+                        stepError = null
+                        step--
+                    } else onBack()
+                })
                 ScreenTitle(
                     text = "Configuración rápida",
                     modifier = Modifier.padding(start = SpaceCardGap)
@@ -280,7 +296,9 @@ fun QuickSetupScreen(
                 color = statusColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = FontHeaderSubtitle
+                fontSize = FontHeaderSubtitle,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
             )
         }
     ) {
@@ -329,7 +347,7 @@ fun QuickSetupScreen(
                     if (wifi != null) {
                         Text(
                             text = "«${wifi.ssid}» confirmado.",
-                            color = Mint,
+                            color = Emerald,
                             fontFamily = Inter,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = FontBody
@@ -421,7 +439,6 @@ fun QuickSetupScreen(
                                     .padding(horizontal = SpaceXS, vertical = SpaceXS)
                             )
                         },
-                        fontFamily = JetBrainsMono,
                         modifier = Modifier.fillMaxWidth().staggeredEnter(3)
                     )
                     CrystalCard(
@@ -564,7 +581,7 @@ fun QuickSetupScreen(
                     }
                     CrystalButton(
                         text = "Saltar este paso",
-                        onClick = { skippedPassword = true; step = 2 },
+                        onClick = { stepError = null; skippedPassword = true; step = 2 },
                         enabled = !busy,
                         height = ButtonHeight,
                         modifier = Modifier.fillMaxWidth().staggeredEnter(5)
@@ -575,7 +592,7 @@ fun QuickSetupScreen(
                     ) {
                         CrystalButton(
                             text = "Atrás",
-                            onClick = { step = 0 },
+                            onClick = { stepError = null; step = 0 },
                             enabled = !busy,
                             height = ButtonHeight,
                             modifier = Modifier.weight(1f)
@@ -662,7 +679,7 @@ fun QuickSetupScreen(
                     ) {
                         CrystalButton(
                             text = "Atrás",
-                            onClick = { step = 1 },
+                            onClick = { stepError = null; step = 1 },
                             enabled = !busy,
                             height = ButtonHeight,
                             modifier = Modifier.weight(1f)
@@ -671,7 +688,7 @@ fun QuickSetupScreen(
                             text = if (busy) "Aplicando…" else "Aplicar",
                             onClick = { confirmApply = true },
                             style = ButtonStyle.Primary,
-                            enabled = !busy,
+                            enabled = !busy && hasChanges,
                             height = ButtonHeight,
                             modifier = Modifier.weight(1f)
                         )
@@ -756,7 +773,10 @@ private fun QuickSummaryRow(
             fontFamily = Inter,
             fontWeight = FontWeight.SemiBold,
             fontSize = FontBody,
-            textAlign = TextAlign.End
+            textAlign = TextAlign.End,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
     }
 }

@@ -133,6 +133,10 @@ fun SmsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<ThreadItem?>(null) }
     var showDelete by remember { mutableStateOf(false) }
+    // Ítem a borrar: al pulsar «Eliminar» en el detalle, el detalle
+    // se cierra primero y la confirmación se abre sobre este ítem,
+    // para no apilar dos velos (D-01).
+    var deleteTarget by remember { mutableStateOf<ThreadItem?>(null) }
     // Modo selección (tanda 2): círculos de marca en cada fila.
     var selecting by remember { mutableStateOf(false) }
     var selectedIndexes by remember { mutableStateOf<Set<Int>>(emptySet()) }
@@ -578,7 +582,11 @@ fun SmsScreen(
                 ) {
                     CrystalButton(
                         text = "Eliminar",
-                        onClick = { showDelete = true },
+                        onClick = {
+                            deleteTarget = current
+                            selected = null
+                            showDelete = true
+                        },
                         style = ButtonStyle.Danger,
                         icon = AppIcons.Delete,
                         modifier = Modifier.weight(1f)
@@ -595,7 +603,8 @@ fun SmsScreen(
     }
 
 
-    if (showDelete && current != null) {
+    val deleteItem = deleteTarget
+    if (showDelete && deleteItem != null) {
         ConfirmDialog(
             title = "Eliminar mensaje",
             message = "Se eliminará el mensaje de ${(threadPhone ?: "").ifEmpty { "Sin remitente" }}.",
@@ -603,29 +612,29 @@ fun SmsScreen(
             confirmDanger = true,
             onConfirm = {
                 showDelete = false
-                val target = current
+                deleteTarget = null
                 selected = null
                 scope.launch {
                     val phone = threadPhone
-                    val idx = target.index
+                    val idx = deleteItem.index
                     runCatching {
                         if (idx != null) {
                             viewModel.deleteSms(idx)
-                            smsStore.removeByModemIndex(idx, target.outgoing)
+                            smsStore.removeByModemIndex(idx, deleteItem.outgoing)
                         } else if (phone != null) {
-                            smsStore.removeLocalSent(phone, target.date, target.content)
+                            smsStore.removeLocalSent(phone, deleteItem.date, deleteItem.content)
                         }
                     }.onSuccess {
                         storedHistory = storedHistory.filterNot {
-                            it.date == target.date && it.content == target.content &&
-                                it.outgoing == target.outgoing
+                            it.date == deleteItem.date && it.content == deleteItem.content &&
+                                it.outgoing == deleteItem.outgoing
                         }
                         toastHost.show("Mensaje eliminado")
                         load()
                     }.onFailure { e -> toastHost.show(humanizeError(e)) }
                 }
             },
-            onDismiss = { showDelete = false }
+            onDismiss = { showDelete = false; deleteTarget = null }
         )
     }
 

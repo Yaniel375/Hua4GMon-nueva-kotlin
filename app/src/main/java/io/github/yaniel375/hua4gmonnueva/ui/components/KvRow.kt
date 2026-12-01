@@ -51,7 +51,8 @@ fun KvRow(
             modifier = Modifier.alignByBaseline(),
             color = SecondaryText,
             fontFamily = Inter,
-            fontSize = keySize
+            fontSize = keySize,
+            maxLines = 1
         )
         Text(
             text = value,

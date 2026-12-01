@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,8 +81,10 @@ import kotlinx.coroutines.launch
  * Animación de entrada (Etapa 3, vista viva): el «pop» es entrada
  * desde 24 px abajo + escala .98→1 en .34s con la curva del token,
  * más fundido de opacidad en .28s; el velo funde en .28s. Aplica a
- * las 6 hojas (Tema, Escáner, Reinicio, Confirmación genérica,
- * Listas blancas, Ayuda). Al cerrar no hay animación de salida: la
+ * todas las hojas de la app (Tema, Escáner, APN, detalle de SMS y
+ * los ConfirmDialog/InfoDialog genéricos: Wi-Fi, APN, Quick Setup,
+ * Menú — Restaurar —, Red y SMS; la ayuda de Conexión usa
+ * InfoDialog). Al cerrar no hay animación de salida: la
  * vista oculta la hoja al instante (display:none).
  *
  * Es un Dialog propio y no ModalBottomSheet: el de Material 3
@@ -288,39 +291,16 @@ fun SheetTitle(text: String) {
 /** Mensaje de hoja, con scroll si es largo (14 sp, gris claro). */
 @Composable
 fun SheetMessage(text: String) {
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column(
+        Modifier
+            .verticalScroll(rememberScrollState())
+            .heightIn(max = 320.dp)
+    ) {
         Text(
             text = text,
             color = SheetSecondaryText,
             fontFamily = Inter,
             fontSize = FontBody
-        )
-    }
-}
-
-/** Botones del popup en fila (Confirmar / Atrás), para diálogos propios. */
-@Composable
-fun DialogButtons(
-    confirmText: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(SpaceXS)
-    ) {
-        CrystalButton(
-            text = "Atrás",
-            onClick = onDismiss,
-            height = ButtonHeight,
-            modifier = Modifier.weight(1f)
-        )
-        CrystalButton(
-            text = confirmText,
-            onClick = onConfirm,
-            style = ButtonStyle.Primary,
-            height = ButtonHeight,
-            modifier = Modifier.weight(1f)
         )
     }
 }

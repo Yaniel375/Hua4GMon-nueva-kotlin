@@ -41,9 +41,12 @@ import io.github.yaniel375.hua4gmonnueva.ui.fmtVal
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.ratLabelEs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
@@ -164,7 +167,7 @@ fun InfoScreen(
                     accent = PillAccent.Mint,
                     solid = true,
                     height = 40.dp,
-                    fontSize = 14.sp
+                    fontSize = FontBody
                 )
             }
         }
@@ -308,7 +311,7 @@ private fun InfoRows(rows: List<Triple<String, String, Boolean>>) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(1.dp)
+                        .height(DividerHeight)
                         .background(Color.White.copy(alpha = 0.07f))
                 )
             }
@@ -316,8 +319,8 @@ private fun InfoRows(rows: List<Triple<String, String, Boolean>>) {
                 label = label,
                 value = value,
                 mono = mono,
-                keySize = 13.sp,
-                valueSize = if (mono) 12.5.sp else 13.5.sp,
+                keySize = FontSubtitle,
+                valueSize = if (mono) 12.5.sp else FontHeaderSubtitle,
                 height = null,
                 modifier = Modifier.padding(vertical = 6.dp)
             )

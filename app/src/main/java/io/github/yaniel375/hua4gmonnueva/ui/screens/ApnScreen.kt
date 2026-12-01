@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -32,8 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.ApnAuthMode
 import io.github.yaniel375.hua4gmonnueva.data.ApnIpType
 import io.github.yaniel375.hua4gmonnueva.data.ApnProfile
@@ -55,7 +56,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.SectionHeader
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.SheetTitle
-import io.github.yaniel375.hua4gmonnueva.ui.components.glassSurface
 import io.github.yaniel375.hua4gmonnueva.ui.components.pressEffect
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
@@ -64,14 +64,15 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
-import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetBorder
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetSurfaceSecondary
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
@@ -164,7 +165,7 @@ fun ApnScreen(
                 applyLoaded(result)
                 if (result != null) {
                     statusText = "«${profile.name}» es ahora el perfil predeterminado."
-                    statusColor = Mint
+                    statusColor = Emerald
                     toast("Perfil predeterminado actualizado")
                 }
             } catch (e: Exception) {
@@ -196,7 +197,7 @@ fun ApnScreen(
                 applyLoaded(result)
                 if (result != null) {
                     statusText = "Perfil «${profile.name}» eliminado."
-                    statusColor = Mint
+                    statusColor = Emerald
                     toast("Perfil eliminado")
                 }
             } catch (e: Exception) {
@@ -236,7 +237,9 @@ fun ApnScreen(
                 color = statusColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = FontHeaderSubtitle
+                fontSize = FontHeaderSubtitle,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
             )
         }
     ) {
@@ -347,7 +350,7 @@ fun ApnScreen(
                 applyLoaded(next)
                 if (next != null) {
                     statusText = if (wasEditing) "Perfil actualizado." else "Perfil añadido."
-                    statusColor = Mint
+                    statusColor = Emerald
                     toast(if (wasEditing) "Perfil actualizado" else "Perfil añadido")
                 }
                 showSheet = false
@@ -410,6 +413,8 @@ private fun ApnProfileCard(
                     fontFamily = Inter,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = FontBody,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 if (profile.isDefault) {
@@ -418,7 +423,7 @@ private fun ApnProfileCard(
                         accent = PillAccent.Mint,
                         solid = true,
                         height = 26.dp,
-                        fontSize = 12.sp
+                        fontSize = FontLabel
                     )
                 }
             }
@@ -427,7 +432,9 @@ private fun ApnProfileCard(
                 color = SecondaryText,
                 fontFamily = JetBrainsMono,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = FontBody
+                fontSize = FontBody,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = buildString {
@@ -438,7 +445,8 @@ private fun ApnProfileCard(
                 },
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontHeaderSubtitle
+                fontSize = FontHeaderSubtitle,
+                maxLines = 2
             )
             if (!profile.readOnly) {
                 Row(
@@ -544,100 +552,104 @@ private fun ApnProfileSheet(
         }
     }
 
-    CrystalSheet(onDismiss = onDismiss) {
+    CrystalSheet(onDismiss = { if (!busy) onDismiss() }) {
         SheetCard {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(SpaceXS)
-            ) {
-                SheetTitle(if (initial == null) "Añadir perfil" else "Editar perfil")
-                FieldLabel("Nombre")
-                CrystalTextField(
-                    value = name,
-                    onValueChange = { name = it; formError = null },
-                    hint = "Nombre del perfil",
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FieldLabel("APN")
-                CrystalTextField(
-                    value = apn,
-                    onValueChange = { apn = it; formError = null },
-                    hint = "APN del operador",
-                    fontFamily = JetBrainsMono,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FieldLabel("Usuario")
-                CrystalTextField(
-                    value = username,
-                    onValueChange = { username = it; formError = null },
-                    hint = "Usuario (opcional)",
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FieldLabel("Contraseña")
-                CrystalTextField(
-                    value = password,
-                    onValueChange = { password = it; formError = null },
-                    hint = "Contraseña (opcional)",
-                    password = !showPassword,
-                    keyboardType = KeyboardType.Password,
-                    trailingIcon = {
+            Column(modifier = Modifier.fillMaxHeight(0.9f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(SpaceXS)
+                ) {
+                    SheetTitle(if (initial == null) "Añadir perfil" else "Editar perfil")
+                    FieldLabel("Nombre")
+                    CrystalTextField(
+                        value = name,
+                        onValueChange = { name = it; formError = null },
+                        hint = "Nombre del perfil",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FieldLabel("APN")
+                    CrystalTextField(
+                        value = apn,
+                        onValueChange = { apn = it; formError = null },
+                        hint = "APN del operador",
+                        fontFamily = JetBrainsMono,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FieldLabel("Usuario")
+                    CrystalTextField(
+                        value = username,
+                        onValueChange = { username = it; formError = null },
+                        hint = "Usuario (opcional)",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FieldLabel("Contraseña")
+                    CrystalTextField(
+                        value = password,
+                        onValueChange = { password = it; formError = null },
+                        hint = "Contraseña (opcional)",
+                        password = !showPassword,
+                        keyboardType = KeyboardType.Password,
+                        trailingIcon = {
+                            Text(
+                                text = if (showPassword) "Ocultar" else "Mostrar",
+                                color = SecondaryText,
+                                fontFamily = Inter,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = FontBody,
+                                modifier = Modifier
+                                    .clickable { showPassword = !showPassword }
+                                    .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FieldLabel("Número de marcación")
+                    CrystalTextField(
+                        value = dialupNumber,
+                        onValueChange = { dialupNumber = it; formError = null },
+                        hint = "*99#",
+                        fontFamily = JetBrainsMono,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FieldLabel("Autenticación")
+                    ApnAuthMode.entries.forEach { mode ->
+                        ApnRadioRow(
+                            label = mode.labelEs,
+                            sub = when (mode) {
+                                ApnAuthMode.AUTO -> "El módem negocia con la red"
+                                ApnAuthMode.PAP -> "Contraseña sin cifrar"
+                                ApnAuthMode.CHAP -> "Contraseña con desafío cifrado"
+                            },
+                            selected = selectedAuth == mode,
+                            enabled = !busy,
+                            onClick = { selectedAuth = mode; formError = null }
+                        )
+                    }
+                    FieldLabel("Tipo de IP")
+                    ApnIpType.entries.forEach { type ->
+                        ApnRadioRow(
+                            label = type.labelEs,
+                            sub = when (type) {
+                                ApnIpType.IPV4 -> "Solo direcciones IPv4"
+                                ApnIpType.IPV6 -> "Solo direcciones IPv6"
+                                ApnIpType.IPV4_IPV6 -> "IPv4 e IPv6 a la vez"
+                            },
+                            selected = selectedIpType == type,
+                            enabled = !busy,
+                            onClick = { selectedIpType = type; formError = null }
+                        )
+                    }
+                    if (formError != null) {
                         Text(
-                            text = if (showPassword) "Ocultar" else "Mostrar",
-                            color = SecondaryText,
+                            text = formError!!,
+                            color = Red,
                             fontFamily = Inter,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = FontBody,
-                            modifier = Modifier
-                                .clickable { showPassword = !showPassword }
-                                .padding(horizontal = SpaceXS, vertical = SpaceXS)
+                            fontSize = FontBody
                         )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FieldLabel("Número de marcación")
-                CrystalTextField(
-                    value = dialupNumber,
-                    onValueChange = { dialupNumber = it; formError = null },
-                    hint = "*99#",
-                    fontFamily = JetBrainsMono,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                FieldLabel("Autenticación")
-                ApnAuthMode.entries.forEach { mode ->
-                    ApnRadioRow(
-                        label = mode.labelEs,
-                        sub = when (mode) {
-                            ApnAuthMode.AUTO -> "El módem negocia con la red"
-                            ApnAuthMode.PAP -> "Contraseña sin cifrar"
-                            ApnAuthMode.CHAP -> "Contraseña con desafío cifrado"
-                        },
-                        selected = selectedAuth == mode,
-                        enabled = !busy,
-                        onClick = { selectedAuth = mode; formError = null }
-                    )
-                }
-                FieldLabel("Tipo de IP")
-                ApnIpType.entries.forEach { type ->
-                    ApnRadioRow(
-                        label = type.labelEs,
-                        sub = when (type) {
-                            ApnIpType.IPV4 -> "Solo direcciones IPv4"
-                            ApnIpType.IPV6 -> "Solo direcciones IPv6"
-                            ApnIpType.IPV4_IPV6 -> "IPv4 e IPv6 a la vez"
-                        },
-                        selected = selectedIpType == type,
-                        enabled = !busy,
-                        onClick = { selectedIpType = type; formError = null }
-                    )
-                }
-                if (formError != null) {
-                    Text(
-                        text = formError!!,
-                        color = Red,
-                        fontFamily = Inter,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = FontBody
-                    )
+                    }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(SpaceXS),
@@ -687,8 +699,8 @@ private fun ApnRadioRow(
             .fillMaxWidth()
             .heightIn(min = ButtonHeight + 4.dp)
             .shadow(14.dp, PillShape)
-            .glassSurface(PillShape)
-            .border(BorderWidth, GlassBorder, PillShape)
+            .background(SheetSurfaceSecondary, PillShape)
+            .border(BorderWidth, SheetBorder, PillShape)
             .padding(horizontal = 14.dp, vertical = 12.dp)
             .pressEffect(
                 scale = 0.98f,

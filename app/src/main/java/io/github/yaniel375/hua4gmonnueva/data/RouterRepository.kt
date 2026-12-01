@@ -370,6 +370,18 @@ class RouterRepository(
     suspend fun changeRouterPassword(current: String, new: String): Boolean =
         dataSource.changeRouterPassword(current, new)
 
+    /** PIN de la SIM (`pin/status` + `pin/operate`). */
+    suspend fun pinStatus(): PinStatus = dataSource.pinStatus()
+
+    suspend fun pinSavePinEnabled(): Boolean? = dataSource.pinSavePinEnabled()
+
+    suspend fun pinOperate(
+        type: PinOperateType,
+        currentPin: String? = null,
+        newPin: String? = null,
+        pukCode: String? = null
+    ): PinStatus? = dataSource.pinOperate(type, currentPin, newPin, pukCode)
+
     /** Interruptor real de datos móviles del router (botón Cobertura). */
     suspend fun setMobileData(enabled: Boolean): Boolean =
         dataSource.setMobileData(enabled)
@@ -544,6 +556,18 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun changeRouterPassword(current: String, new: String): Boolean =
         repository.changeRouterPassword(current, new)
+
+    /** PIN de la SIM (`pin/status` + `pin/operate`). */
+    suspend fun pinStatus(): PinStatus = repository.pinStatus()
+
+    suspend fun pinSavePinEnabled(): Boolean? = repository.pinSavePinEnabled()
+
+    suspend fun pinOperate(
+        type: PinOperateType,
+        currentPin: String? = null,
+        newPin: String? = null,
+        pukCode: String? = null
+    ): PinStatus? = repository.pinOperate(type, currentPin, newPin, pukCode)
 
     /** Interruptor real de datos móviles del router (botón Cobertura). */
     suspend fun setMobileData(enabled: Boolean): Boolean =

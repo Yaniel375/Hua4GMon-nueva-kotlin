@@ -81,6 +81,17 @@ interface RouterClient {
     suspend fun updateApnProfile(profile: ApnProfile)
     /** POST user/password: cambia la contraseña de administración. */
     suspend fun changeRouterPassword(current: String, new: String): Boolean
+    /** GET pin/status (estado del PIN de la SIM). */
+    suspend fun pinStatus(): Map<String, Any?>
+    /** GET pin/save-pin (autovalidación, solo lectura). */
+    suspend fun pinSavePin(): Map<String, Any?>
+    /** POST pin/operate (cifrado): verificar/activar/desactivar/cambiar/PUK. */
+    suspend fun pinOperate(
+        type: PinOperateType,
+        currentPin: String? = null,
+        newPin: String? = null,
+        pukCode: String? = null
+    )
     suspend fun getEndpoint(endpoint: String): Map<String, Any?>
     suspend fun close()
 }
@@ -95,6 +106,7 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     private val wlan = WlanApi(session)
     private val onlineUpdate = OnlineUpdateApi(session)
     private val user = UserApi(session)
+    private val pin = PinApi(session)
 
     override suspend fun deviceInformation(): Map<String, Any?> = device.information()
     override suspend fun deviceSignal(): Map<String, Any?> = device.signal()
@@ -222,6 +234,19 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
 
     override suspend fun changeRouterPassword(current: String, new: String): Boolean =
         user.changePassword(current, new)
+
+    override suspend fun pinStatus(): Map<String, Any?> = pin.status()
+
+    override suspend fun pinSavePin(): Map<String, Any?> = pin.savePin()
+
+    override suspend fun pinOperate(
+        type: PinOperateType,
+        currentPin: String?,
+        newPin: String?,
+        pukCode: String?
+    ) {
+        pin.operate(type, currentPin, newPin, pukCode)
+    }
 
     override suspend fun getEndpoint(endpoint: String): Map<String, Any?> =
         session.getShortTimeout(endpoint)
@@ -427,6 +452,24 @@ interface RouterDataSource {
      * sesión al cambiarla). Devuelve false si la reentrada falla.
      */
     suspend fun changeRouterPassword(current: String, new: String): Boolean
+    /**
+     * PIN de la SIM (`pin/status` + `pin/operate`, cifrado). La
+     * operación devuelve el estado releído o null si el POST pasó
+     * pero la relectura no llegó (null NO es un error, es «enviado
+     * sin confirmar»; la pantalla lo dice así y no finge éxito).
+     * NUNCA se reintenta un PIN fallido: cada intento gasta un
+     * intento en la SIM (3 el PIN, 10 el PUK; agotar el PUK la
+     * bloquea para siempre).
+     */
+    suspend fun pinStatus(): PinStatus
+    /** Autovalidación del PIN (`pin/save-pin`, solo lectura): null si no se pudo leer. */
+    suspend fun pinSavePinEnabled(): Boolean?
+    suspend fun pinOperate(
+        type: PinOperateType,
+        currentPin: String? = null,
+        newPin: String? = null,
+        pukCode: String? = null
+    ): PinStatus?
 }
 
 class RouterSession(
@@ -1163,6 +1206,42 @@ class RouterSession(
             password = new
         }
         return runCatching { open() }.isSuccess
+    }
+
+    // ---- PIN de la SIM ----
+
+    override suspend fun pinStatus(): PinStatus = mutex.withLock {
+        parsePinStatus(requireClient().pinStatus())
+    }
+
+    /**
+     * Autovalidación: solo lectura; si el firmware no trae el
+     * endpoint o la respuesta no trae un campo reconocible, null
+     * (la pantalla esconde el estado en vez de inventarlo).
+     */
+    override suspend fun pinSavePinEnabled(): Boolean? = mutex.withLock {
+        runCatching { parseSavePinEnabled(requireClient().pinSavePin()) }.getOrNull()
+    }
+
+    /**
+     * Una sola llamada al POST (un intento = un intento gastado en
+     * la SIM) y relectura del estado hasta 3 veces (500 ms entre
+     * lecturas): la relectura es un GET, así que reintentarla no
+     * gasta intentos. Si no llega, null («enviado sin confirmar»).
+     */
+    override suspend fun pinOperate(
+        type: PinOperateType,
+        currentPin: String?,
+        newPin: String?,
+        pukCode: String?
+    ): PinStatus? = mutex.withLock {
+        val c = requireClient()
+        c.pinOperate(type, currentPin, newPin, pukCode)
+        repeat(3) {
+            runCatching { parsePinStatus(c.pinStatus()) }.onSuccess { return it }
+            delay(500)
+        }
+        null
     }
 
     /**

@@ -5,10 +5,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 /**
  * Destinos de la app. Las 5 pestañas de la barra inferior son las
  * 5 primeras (Inicio, Señal, Información, Red, Menú); Bandas,
- * Mensajes SMS, Wi-Fi, Filtro MAC, APN y Configuración rápida son
- * subpantallas (de Inicio las dos primeras, del Menú las cuatro
- * últimas) y Conexión es la pantalla de entrada, igual que en la
- * app Python.
+ * Mensajes SMS, Wi-Fi, Filtro MAC, APN, Configuración rápida y PIN
+ * de la SIM son subpantallas (de Inicio las dos primeras, del Menú
+ * las cinco últimas) y Conexión es la pantalla de entrada, igual
+ * que en la app Python.
  */
 enum class NavDestination(
     val route: String,
@@ -27,6 +27,7 @@ enum class NavDestination(
     MacFilter("filtro-mac", "Filtro MAC", AppIcons.ShieldCheck, false),
     Apn("apn", "APN", AppIcons.SimCard, false),
     QuickSetup("configuracion-rapida", "Configuración rápida", AppIcons.Bolt, false),
+    Pin("pin", "PIN de la SIM", AppIcons.Lock, false),
     Connection("conexion", "Conexión", AppIcons.Wifi, false);
 
     companion object {

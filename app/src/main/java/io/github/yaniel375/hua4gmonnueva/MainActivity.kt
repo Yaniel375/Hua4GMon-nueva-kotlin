@@ -62,6 +62,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.HomeScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.InfoScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.MacFilterScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.MenuScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.PinScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.NetworkScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.QuickSetupScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
@@ -421,6 +422,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onNavigateToQuickSetup = {
                             navController.navigate(NavDestination.QuickSetup.route) { launchSingleTop = true }
                         },
+                        onNavigateToPin = {
+                            navController.navigate(NavDestination.Pin.route) { launchSingleTop = true }
+                        },
                         onRestored = {
                             doDisconnect(
                                 "El router se está restaurando · " +
@@ -461,6 +465,13 @@ fun Hua4GMonApp(activity: MainActivity) {
                                 doDisconnect("Contraseña cambiada · inicia sesión de nuevo")
                             }
                         }
+                    )
+                }
+                composable(NavDestination.Pin.route) {
+                    PinScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() }
                     )
                 }
                 composable(NavDestination.Bands.route) {

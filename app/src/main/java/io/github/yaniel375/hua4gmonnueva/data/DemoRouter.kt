@@ -74,6 +74,18 @@ class DemoModem(
     var dataOn: Boolean = true
     /** Contraseña de administración del módem simulado («admin» de fábrica). */
     var password: String = "admin"
+    /**
+     * PIN de la SIM del simulador: verificación desactivada de
+     * fábrica, PIN «1234» y PUK «12345678» (valores fijos del
+     * simulador, como la contraseña «admin»). La pantalla DEMO los
+     * muestra para poder probar las operaciones.
+     */
+    var pinEnabled: Boolean = false
+    var pinRequired: Boolean = false
+    var pukRequired: Boolean = false
+    var remainTimes: Int = 3
+    var demoPin: String = "1234"
+    var demoPuk: String = "12345678"
     /** Ajustes Wi-Fi del simulador (como los de la WebUI del E8372). */
     var wifiSsid: String = "HUAWEI-E8372"
     var wifiHide: Boolean = false
@@ -488,6 +500,94 @@ class DemoModem(
         autoUpdate = enabled
     }
 
+    /** GET pin/status del simulador. */
+    fun pinStatus(): Map<String, Any?> = mapOf(
+        "SimState" to "1",
+        "PinState" to if (pinRequired) "1" else "0",
+        "PukState" to if (pukRequired) "1" else "0",
+        "SimLockEnable" to if (pinEnabled) "1" else "0",
+        "RemainTimes" to remainTimes.toString()
+    )
+
+    /** GET pin/save-pin del simulador (autovalidación desactivada). */
+    fun pinSavePin(): Map<String, Any?> = mapOf("SavePin" to "0")
+
+    /** Un intento fallido gasta un intento; agotar el PIN pide el PUK. */
+    private fun consumePinAttempt() {
+        remainTimes -= 1
+        if (remainTimes <= 0) {
+            pukRequired = true
+            pinRequired = false
+            remainTimes = 10
+        }
+    }
+
+    /**
+     * POST pin/operate del simulador: misma máquina de estados que
+     * la SIM real (3 intentos del PIN, 10 del PUK; agotar el PUK
+     * la bloquea para siempre). Un PIN/PUK incorrecto lanza una
+     * excepción con el mensaje en español, como el error del router.
+     */
+    fun pinOperate(
+        type: PinOperateType,
+        currentPin: String?,
+        newPin: String?,
+        pukCode: String?
+    ) {
+        checkOnline()
+        when (type) {
+            PinOperateType.Verify -> {
+                if (!pinRequired) return
+                if (currentPin != demoPin) {
+                    consumePinAttempt()
+                    throw Exception("PIN incorrecto.")
+                }
+                pinRequired = false
+                remainTimes = 3
+            }
+            PinOperateType.Enable -> {
+                if (currentPin != demoPin) {
+                    consumePinAttempt()
+                    throw Exception("PIN incorrecto.")
+                }
+                pinEnabled = true
+                pinRequired = true
+            }
+            PinOperateType.Disable -> {
+                if (currentPin != demoPin) {
+                    consumePinAttempt()
+                    throw Exception("PIN incorrecto.")
+                }
+                pinEnabled = false
+                pinRequired = false
+            }
+            PinOperateType.Change -> {
+                if (currentPin != demoPin) {
+                    consumePinAttempt()
+                    throw Exception("PIN actual incorrecto.")
+                }
+                demoPin = newPin ?: demoPin
+            }
+            PinOperateType.Puk -> {
+                if (!pukRequired) return
+                if (remainTimes <= 0) {
+                    throw Exception("La SIM está bloqueada permanentemente: pide una SIM nueva.")
+                }
+                if (pukCode != demoPuk) {
+                    remainTimes -= 1
+                    if (remainTimes <= 0) {
+                        throw Exception("PUK incorrecto. La SIM está bloqueada permanentemente: pide una SIM nueva.")
+                    }
+                    throw Exception("PUK incorrecto.")
+                }
+                pukRequired = false
+                pinRequired = false
+                remainTimes = 3
+                demoPin = newPin ?: demoPin
+            }
+        }
+    }
+
     fun setNetMode(lteband: Any?, networkband: Any?, networkmode: Any?) {
         lteMask = lteband.toString().toLong(16)
         networkBand = networkband.toString()
@@ -723,6 +823,19 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
         }
         modem.password = new
         return true
+    }
+
+    override suspend fun pinStatus(): Map<String, Any?> = check().pinStatus()
+
+    override suspend fun pinSavePin(): Map<String, Any?> = check().pinSavePin()
+
+    override suspend fun pinOperate(
+        type: PinOperateType,
+        currentPin: String?,
+        newPin: String?,
+        pukCode: String?
+    ) {
+        check().pinOperate(type, currentPin, newPin, pukCode)
     }
 
     override suspend fun getEndpoint(endpoint: String): Map<String, Any?> {

@@ -172,6 +172,7 @@ fun MenuScreen(
     onNavigateToMacFilter: () -> Unit,
     onNavigateToApn: () -> Unit,
     onNavigateToQuickSetup: () -> Unit,
+    onNavigateToPin: () -> Unit,
     onRestored: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
@@ -305,6 +306,14 @@ fun MenuScreen(
                 sub = "Quién puede conectarse a la Wi-Fi",
                 chevron = true,
                 onClick = onNavigateToMacFilter
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Lock,
+                title = "PIN de la SIM",
+                sub = "Verificación, cambio y desbloqueo con PUK",
+                chevron = true,
+                onClick = onNavigateToPin
             )
             MenuDivider()
             MenuRow(

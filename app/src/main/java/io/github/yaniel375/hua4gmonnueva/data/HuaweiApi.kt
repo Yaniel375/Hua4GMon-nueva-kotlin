@@ -393,3 +393,40 @@ class UserApi(private val session: HuaweiSession) {
     suspend fun changePassword(currentPassword: String, newPassword: String): Boolean =
         session.changePassword(currentPassword, newPassword)
 }
+
+/**
+ * PIN de la SIM (huawei-lte-api 2.0.1, api/Pin.py). El POST de
+ * `pin/operate` va CIFRADO (la librería usa `is_encrypted=True`).
+ * La autovalidación solo tiene GET (`pin/save-pin`): la librería
+ * no trae la escritura y no se encontró el POST en ninguna fuente.
+ */
+class PinApi(private val session: HuaweiSession) {
+    /** GET pin/status (SimState, PinState, PukState, SimLockEnable, RemainTimes). */
+    suspend fun status(): Map<String, Any?> = session.get("pin/status")
+
+    /** GET pin/save-pin (solo lectura del estado de autovalidación). */
+    suspend fun savePin(): Map<String, Any?> = session.get("pin/save-pin")
+
+    /**
+     * POST pin/operate {OperateType, CurrentPin, NewPin, PukCode}
+     * (cifrado). OperateType: 0 verificar, 1 activar, 2 desactivar,
+     * 3 cambiar PIN, 4 usar PUK. Los campos que no aplican van a
+     * null y se serializan como elementos vacíos, igual que la
+     * librería pasa None (xmltodict.unparse).
+     */
+    suspend fun operate(
+        type: PinOperateType,
+        currentPin: String? = null,
+        newPin: String? = null,
+        pukCode: String? = null
+    ): String = session.post(
+        "pin/operate",
+        linkedMapOf<String, Any?>(
+            "OperateType" to type.apiValue,
+            "CurrentPin" to currentPin,
+            "NewPin" to newPin,
+            "PukCode" to pukCode
+        ),
+        encrypted = true
+    )
+}

@@ -224,6 +224,38 @@ fun InfoScreen(
             }
         }
         if (snap != null) {
+            // D-360-06 (ampliación de M-A6): si la sesión murió
+            // DESPUÉS del primer dato, el snapshot conserva el
+            // último valor y las tarjetas seguirían mostrando datos
+            // obsoletos sin avisar (el estado Fatal se conserva
+            // hasta la próxima conexión; `MainActivity` no navega
+            // sola a Conexión). Se muestra el error real encima de
+            // las tarjetas, con el mismo texto que el caso sin dato.
+            val fatal = (status as? ConnectionStatus.Fatal)?.error
+            if (fatal != null) {
+                CrystalCard(
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth().staggeredEnter(0)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                        Text(
+                            text = "Error: ${humanizeError(fatal)}",
+                            color = Red,
+                            fontFamily = Inter,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = FontBody,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "La sesión se cerró: los datos de abajo pueden estar desactualizados. Vuelve a conectar para actualizarlos.",
+                            color = SecondaryText,
+                            fontFamily = Inter,
+                            fontSize = FontBody
+                        )
+                    }
+                }
+            }
             // Estación (compacta, tanda 2, vista §11).
             CrystalCard(
                 modifier = Modifier.fillMaxWidth().staggeredEnter(0),

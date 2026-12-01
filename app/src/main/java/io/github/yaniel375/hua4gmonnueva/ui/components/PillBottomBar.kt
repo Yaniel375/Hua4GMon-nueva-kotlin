@@ -26,6 +26,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarSurface
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CardElevation
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
@@ -115,7 +116,9 @@ fun PillBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .height(BottomBarHeight)
-            .shadow(14.dp, PillShape)
+            // F-05 (360-F): sombra con el token CardElevation (14 dp),
+            // como SheetCard; mismo valor, sin cambio visual.
+            .shadow(CardElevation, PillShape)
             .background(BarSurface, PillShape)
             .border(BorderWidth, GlassBorder, PillShape)
             .padding(horizontal = SpaceXS),

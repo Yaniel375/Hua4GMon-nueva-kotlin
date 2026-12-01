@@ -65,16 +65,20 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ColorMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CountMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseOutCubic
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontCaption
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChipSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.HealthGaugeSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
@@ -92,6 +96,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceM
+import io.github.yaniel375.hua4gmonnueva.ui.theme.TertiaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import kotlin.math.roundToInt
@@ -217,7 +222,7 @@ fun SignalScreen(
                     accent = PillAccent.Mint,
                     solid = true,
                     height = 40.dp,
-                    fontSize = 14.sp
+                    fontSize = FontBody
                 )
             }
         }
@@ -325,8 +330,8 @@ fun SignalScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(1.dp)
-                                        .background(Color.White.copy(alpha = 0.06f))
+                                        .height(DividerHeight)
+                                        .background(Color.White.copy(alpha = GridLineAlpha))
                                 )
                             }
                             // Vista viva (build c3e6d443): una sola línea en
@@ -350,28 +355,28 @@ fun SignalScreen(
                                     color = if (index == 0) Emerald else White,
                                     fontFamily = JetBrainsMono,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.5.sp,
+                                    fontSize = FontCaption,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "·",
-                                    color = Color.White.copy(alpha = 0.45f),
+                                    color = TertiaryText,
                                     fontFamily = JetBrainsMono,
-                                    fontSize = 12.5.sp,
+                                    fontSize = FontCaption,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "eNb ${fmtVal(cell.enodeb)} : ${fmtVal(cell.sector)}",
-                                    color = Color.White.copy(alpha = 0.65f),
+                                    color = SecondaryText,
                                     fontFamily = JetBrainsMono,
-                                    fontSize = 12.5.sp,
+                                    fontSize = FontCaption,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "·",
-                                    color = Color.White.copy(alpha = 0.45f),
+                                    color = TertiaryText,
                                     fontFamily = JetBrainsMono,
-                                    fontSize = 12.5.sp,
+                                    fontSize = FontCaption,
                                     maxLines = 1
                                 )
                                 Spacer(modifier = Modifier.weight(1f))
@@ -380,7 +385,7 @@ fun SignalScreen(
                                     color = cellRsrpQ.second,
                                     fontFamily = JetBrainsMono,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.5.sp,
+                                    fontSize = FontCaption,
                                     maxLines = 1
                                 )
                             }
@@ -528,7 +533,7 @@ private fun SpeedSide(
                         text = " Mbps",
                         color = SecondaryText,
                         fontFamily = Inter,
-                        fontSize = 11.sp,
+                        fontSize = FontChipSmall,
                         modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
@@ -721,7 +726,7 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
                         color = SecondaryText,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp,
+                        fontSize = FontBody,
                         modifier = Modifier.padding(start = 2.dp, bottom = 4.dp)
                     )
                 }
@@ -732,7 +737,7 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
                 color = animatedWordColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
+                fontSize = FontChipSmall,
                 letterSpacing = 1.sp
             )
         }

@@ -31,8 +31,9 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.AmberGlassAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DemoDotSize
-import io.github.yaniel375.hua4gmonnueva.ui.theme.DemoPulseMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DemoPillHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DemoPulseMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
@@ -54,7 +55,6 @@ fun DemoPill(
     visible: Boolean,
     modifier: Modifier = Modifier
 ) {
-    if (!visible) return
     val reduced = LocalReducedMotion.current
     val pulse = rememberInfiniteTransition(label = "demoPulse")
     val dotAlpha by pulse.animateFloat(
@@ -66,6 +66,12 @@ fun DemoPill(
         ),
         label = "dotAlpha"
     )
+    // F-07 (360-F): el retorno va DESPUÉS de los `remember`: antes
+    // estaba antes y la transición infinita se creaba de forma
+    // condicional (si `visible` cambiaba, los slots no coincidían).
+    // El único llamador pasa siempre `visible = true`, así que el
+    // comportamiento no cambia; solo se ordena el ciclo de vida.
+    if (!visible) return
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -103,7 +109,7 @@ fun DemoPill(
                 color = Amber,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 13.5.sp,
+                fontSize = FontHeaderSubtitle,
                 letterSpacing = 0.27.sp
             )
         }

@@ -52,7 +52,11 @@ fun KvRow(
             color = SecondaryText,
             fontFamily = Inter,
             fontSize = keySize,
-            maxLines = 1
+            maxLines = 1,
+            // F-03 (360-F): con `maxLines = 1` y sin `overflow` el
+            // corte era en seco (Clip, a mitad de glifo); el valor
+            // ya llevaba Ellipsis (F26).
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = value,

@@ -13,9 +13,6 @@ class DeviceApi(private val session: HuaweiSession) {
     /** GET device/signal */
     suspend fun signal(): Map<String, Any?> = session.get("device/signal")
 
-    /** GET device/basic_information (la usa el descubrimiento para el modelo). */
-    suspend fun basicInformation(): Map<String, Any?> = session.get("device/basic_information")
-
     /** GET device/antenna_settings */
     suspend fun getAntennaSettings(): Map<String, Any?> = session.get("device/antenna_settings")
 

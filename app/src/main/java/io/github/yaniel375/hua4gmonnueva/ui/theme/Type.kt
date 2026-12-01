@@ -36,7 +36,6 @@ val FontLabel = 12.sp
 val FontBody = 14.sp
 val FontChip = 13.sp
 val FontSubtitle = 13.sp
-val FontStatus = 13.sp
 val FontSectionTitle = 15.sp
 val FontHeaderSubtitle = 13.5.sp
 
@@ -62,10 +61,6 @@ val FontBandName = 14.sp
 
 /** Nombre de banda de las filas compactas de Red (tanda 2, vista §12): 13 sp. */
 val FontBandNameCompact = 13.sp
-val FontMetricHome = 18.sp
-val FontConnBw = 24.sp
-val FontHealthPct = 22.sp
-val FontBandValue = 32.sp
 
 /** Espaciado de letra de las etiquetas pequeñas en MAYÚSCULAS (0,06 em). */
 val LabelTracking = 0.06.em

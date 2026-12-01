@@ -33,7 +33,6 @@ val CardPaddingCompact = 12.dp
 /** Alturas de botón (dp). */
 val ButtonHeight = 48.dp
 val ButtonHeightLarge = 52.dp
-val MenuRowHeight = 84.dp
 
 /** Barra inferior flotante en píldora: 68 dp de alto, a 22 dp del borde. */
 val BottomBarHeight = 68.dp
@@ -56,18 +55,11 @@ val BlurRadius = 28.dp
 
 /** Tamaño estándar de icono Material (24 dp) y grosor de borde (1 dp). */
 val IconSize = 24.dp
-val HeroIconSize = 32.dp
 val BorderWidth = 1.dp
 
 /** Baldosa de icono: 36 dp con glifo de 19 dp. */
 val IconTileSize = 36.dp
 val IconTileIconSize = 19.dp
-
-/** Ancho fijo de la etiqueta en las filas «etiqueta: valor». */
-val KvLabelWidth = 132.dp
-
-/** Anillo de salud de Señal (etapa anterior, 104 dp). */
-val HealthRingSize = 104.dp
 
 /** Instrumento de salud de Señal (vista v32, SVG 140×140). */
 val HealthGaugeSize = 140.dp
@@ -95,19 +87,8 @@ val BandRowHeight = 40.dp
 /** Fila de banda compacta de Red (tanda 2, vista §12): 34 dp. */
 val BandRowHeightCompact = 34.dp
 
-/** Mini-tarjeta de métrica de Señal. */
-val MetricCardHeight = 124.dp
-
-/** Gráfico de señal. */
-val GraphHeight = 180.dp
-
-/** Píldora de tecnología (5G NSA / 4G LTE) de la cabecera de Señal. */
-val TechPillWidth = 76.dp
-val TechPillHeight = 30.dp
-
 /** Botones con ancho fijo. */
 val BackButtonWidth = 120.dp
-val FindButtonWidth = 96.dp
 
 /** Resplandor radial detrás de las tarjetas (halo). */
 val GlowSize = 440.dp
@@ -115,7 +96,6 @@ val GlowTopOffset = (-430).dp
 
 /** Pastilla DEMO (banner ámbar): mínimo 44 dp de alto, punto 9 dp. */
 val DemoPillHeight = 44.dp
-val DemoPillRadius = 14.dp
 val DemoDotSize = 9.dp
 
 /** Píldoras y filas. */
@@ -129,10 +109,6 @@ val RowHighlightRadius = 12.dp
 /** Barras de progreso. */
 val BarHeightSmall = 6.dp
 val BarHeightLarge = 12.dp
-
-/** Grosor de trazo del anillo de salud y de las líneas del gráfico. */
-val HealthRingStroke = 10.dp
-val GraphLineWidth = 2.dp
 
 /** Altura por defecto de las píldoras e inset del interruptor. */
 val PillHeight = 32.dp

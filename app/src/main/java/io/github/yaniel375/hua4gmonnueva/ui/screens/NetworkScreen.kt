@@ -73,9 +73,12 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CardPaddingCompact
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CardRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontCaption
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChip
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
@@ -86,7 +89,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
+import io.github.yaniel375.hua4gmonnueva.ui.theme.MintText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
@@ -101,8 +104,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Texto del modo de antena activo (#C9FFE7 de la vista viva). */
-private val AntennaActiveText = Color(0xFFC9FFE7)
 
 /**
  * Red de la vista viva v32 (ui/network.py): cabecera «Red» +
@@ -214,7 +215,7 @@ fun NetworkScreen(
                     AntennaMode.fromCode(applied)?.let {
                         toast("Antena: ${it.labelEs}")
                         screenStatus = "Antena actual: ${antennaAdjective(it)}."
-                        screenStatusColor = Mint
+                        screenStatusColor = Emerald
                     }
                 } else {
                     screenStatus = "No se pudo aplicar la antena."
@@ -239,7 +240,7 @@ fun NetworkScreen(
                 val ok = viewModel.reattach()
                 if (ok) {
                     screenStatus = "Enlace reconectado."
-                    screenStatusColor = Mint
+                    screenStatusColor = Emerald
                     toast("Enlace reconectado.")
                 } else {
                     screenStatus = "Reconectar enviado, sin confirmar."
@@ -283,7 +284,7 @@ fun NetworkScreen(
                 val report = viewModel.collectDiagnosticsReport()
                 clipboard.setText(AnnotatedString(diagnosticsJson(report)))
                 screenStatus = "Diagnóstico copiado al portapapeles."
-                screenStatusColor = Mint
+                screenStatusColor = Emerald
                 // Vista viva: el estado dice «…al portapapeles.» y el
                 // aviso es el corto «Diagnóstico copiado».
                 toast("Diagnóstico copiado")
@@ -361,7 +362,7 @@ fun NetworkScreen(
         )
         // Antena (relleno 12×16 px de la vista viva).
         CrystalCard(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            contentPadding = PaddingValues(horizontal = SpaceS, vertical = CardPaddingCompact),
             modifier = Modifier.fillMaxWidth().staggeredEnter(1)
         ) {
             Column(
@@ -387,7 +388,11 @@ fun NetworkScreen(
                         AntennaModeButton(
                             mode = mode,
                             active = antennaMode == mode,
-                            enabled = !antennaBusy,
+                            // Como los 8 botones de Acciones y Gestión:
+                            // bloqueados durante CUALQUIER operación en
+                            // curso (fijación, gestión o antena), no
+                            // solo durante el cambio de antena.
+                            enabled = !busy,
                             onClick = { if (antennaMode != mode) pendingAntenna = mode },
                             modifier = Modifier.weight(1f)
                         )
@@ -513,7 +518,12 @@ fun NetworkScreen(
             error = whitelistError,
             busy = whitelistBusy,
             onRepeat = { runWhitelist() },
-            onDismiss = { showWhitelist = false }
+            // Como el botón «Cerrar» (deshabilitado durante la
+            // prueba) y como la hoja APN durante el guardado (F5):
+            // el velo y el atrás tampoco cierran mientras la prueba
+            // corre; si no, la hoja no se podría reabrir hasta que
+            // terminara (runWhitelist ignora la llamada con busy).
+            onDismiss = { if (!whitelistBusy) showWhitelist = false }
         )
     }
 }
@@ -585,7 +595,7 @@ private fun CardHeaderRow(
                 text = rightText,
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = 12.sp
+                fontSize = FontLabel
             )
         }
     }
@@ -622,7 +632,7 @@ private fun AntennaModeButton(
         label = "borderAlpha"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (active) AntennaActiveText else SecondaryText,
+        targetValue = if (active) MintText else SecondaryText,
         animationSpec = motionSpec(UiMs, CssEase, reduced),
         label = "contentColor"
     )
@@ -676,7 +686,7 @@ private fun AntennaModeButton(
                 color = contentColor,
                 fontFamily = Inter,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.5.sp,
+                fontSize = FontCaption,
                 maxLines = 1
             )
         }
@@ -753,12 +763,12 @@ private fun WhitelistSheet(
                         .fillMaxWidth()
                         .background(
                             SheetSurfaceSecondary,
-                            RoundedCornerShape(24.dp)
+                            RoundedCornerShape(CardRadius)
                         )
                         .border(
                             BorderWidth,
                             SheetBorder,
-                            RoundedCornerShape(24.dp)
+                            RoundedCornerShape(CardRadius)
                         )
                         .padding(16.dp)
                 ) {
@@ -836,14 +846,14 @@ private fun WhitelistGroup(
                     text = host,
                     color = White,
                     fontFamily = JetBrainsMono,
-                    fontSize = 13.5.sp,
+                    fontSize = FontHeaderSubtitle,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = probeResultText(result, shown),
                     color = probeResultColor(result, shown),
                     fontFamily = Inter,
-                    fontSize = 12.5.sp
+                    fontSize = FontCaption
                 )
             }
         }
@@ -861,6 +871,6 @@ private fun probeResultText(result: ProbeResult?, shown: Boolean): String = when
 
 private fun probeResultColor(result: ProbeResult?, shown: Boolean): Color = when {
     result == null || !shown -> SecondaryText
-    result.ok -> Mint
+    result.ok -> Emerald
     else -> Red
 }

@@ -337,32 +337,6 @@ object ViewIcons {
         }.build()
     }
 
-    /** Pin de ubicación del botón Celda del hero (trazo 1,8). */
-    val Pin: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "Pin", defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f
-        ).apply {
-            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round) {
-                moveTo(12f, 21f)
-                curveTo(12f, 21f, 5.5f, 15.8f, 5.5f, 10.5f)
-                arcTo(6.5f, 6.5f, 0f, false, true, 18.5f, 10.5f)
-                curveTo(18.5f, 15.8f, 12f, 21f, 12f, 21f)
-                close()
-            }
-            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round) {
-                moveTo(14.4f, 10.3f)
-                arcTo(2.4f, 2.4f, 0f, false, true, 9.6f, 10.3f)
-                arcTo(2.4f, 2.4f, 0f, false, true, 14.4f, 10.3f)
-                close()
-            }
-        }.build()
-    }
-
     /** Candado con punto de la baldosa del hero y del campo de contraseña (trazo 1,8). */
     val Lock: ImageVector by lazy {
         ImageVector.Builder(
@@ -725,26 +699,6 @@ object ViewIcons {
                 horizontalLineTo(21f)
                 moveTo(13f, 18f)
                 horizontalLineTo(21f)
-            }
-        }.build()
-    }
-
-    /** Flecha de respuesta de la hoja del mensaje SMS (trazo 1,8). */
-    val Reply: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "Reply", defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f
-        ).apply {
-            path(fill = SolidColor(Color.Transparent), stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round) {
-                moveTo(9f, 17f)
-                lineTo(4f, 12f)
-                lineTo(9f, 7f)
-                moveTo(4f, 12f)
-                horizontalLineTo(13.5f)
-                arcTo(6.5f, 6.5f, 0f, false, true, 20f, 18.5f)
-                verticalLineTo(20f)
             }
         }.build()
     }

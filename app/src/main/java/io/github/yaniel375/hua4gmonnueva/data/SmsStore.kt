@@ -142,7 +142,9 @@ class SmsStore(context: Context) {
         date = date,
         outgoing = outgoing,
         modemIndex = index,
-        isRead = isRead
+        // Los enviados ya se enviaron: siempre leídos. El buzón de
+        // enviados trae Smstat 3, que parseSmsList lee como no leído.
+        isRead = if (outgoing) true else isRead
     )
 
     private fun readLocked(): List<StoredSms> {
@@ -161,7 +163,10 @@ class SmsStore(context: Context) {
                 )
             }.sortedBy { it.date }
         } catch (_: Exception) {
-            // Un historial dañado no puede cerrar la app: se empieza vacío.
+            // Un historial dañado no puede cerrar la app: se empieza
+            // vacío, pero se conserva una copia (.bak) en vez de
+            // perderlo en silencio (C-08).
+            runCatching { file.renameTo(File(file.parentFile, "${file.name}.bak")) }
             emptyList()
         }
     }
@@ -180,6 +185,17 @@ class SmsStore(context: Context) {
                 }
             )
         }
-        file.writeText(array.toString())
+        // Escritura atómica (C-08): si la app muere a mitad de
+        // escritura, el historial viejo sigue intacto. Antes
+        // `file.writeText` directo podía dejar sms-history.json
+        // truncado y perder el historial entero. `renameTo` es
+        // atómico en el mismo sistema de archivos y existe desde
+        // API 1 (`Files.move` exigiría API 26; minSdk es 24).
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeText(array.toString())
+        if (!tmp.renameTo(file)) {
+            file.delete()
+            tmp.renameTo(file)
+        }
     }
 }

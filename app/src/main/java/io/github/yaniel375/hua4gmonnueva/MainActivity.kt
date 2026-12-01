@@ -312,6 +312,7 @@ fun Hua4GMonApp(activity: MainActivity) {
         toastHostState.show(notice)
         navController.navigate(NavDestination.Connection.route) {
             popUpTo(NavDestination.Home.route) { inclusive = true }
+            launchSingleTop = true
         }
     }
 

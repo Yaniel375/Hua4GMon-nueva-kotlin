@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,11 +89,15 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeightSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FieldRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontButton
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontCaption
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChipSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
@@ -157,6 +162,10 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val toastHost = LocalToastHost.current
     var config by remember { mutableStateOf<RouterConfig?>(null) }
+    // A-05 (auditoría 360°): la lectura de la configuración falló
+    // (distinto de «aún no leída»): el hero no debe fingir
+    // «Nada fijado.» cuando en realidad no se sabe.
+    var configError by remember { mutableStateOf(false) }
     // Giro del botón de actualizar (Etapa 3): cada pulsación suma
     // 360° y la animación lo gira en .7s; al cargar no gira.
     val reduced = LocalReducedMotion.current
@@ -172,9 +181,23 @@ fun HomeScreen(
     // La sesión viva para las filas del hero (banda y eNb:CID).
     val snap by viewModel.snapshot.collectAsState()
 
-    fun loadConfig() {
+    fun loadConfig(announce: Boolean = false) {
         scope.launch {
-            runCatching { config = viewModel.readConfig() }
+            runCatching { viewModel.readConfig() }
+                .onSuccess {
+                    config = it
+                    configError = false
+                    // A-02 (auditoría 360°): el aviso solo si la
+                    // lectura tuvo éxito; antes se mostraba siempre
+                    // al pulsar, incluso con el router inalcanzable.
+                    if (announce) toastHost.show("Datos actualizados")
+                }
+                .onFailure {
+                    // A-05: sin lectura no se sabe si hay fijación;
+                    // `config == null` deja de fingir «Nada fijado.».
+                    configError = true
+                    if (announce) toastHost.show("No se pudo actualizar")
+                }
         }
     }
     LaunchedEffect(Unit) { loadConfig() }
@@ -195,7 +218,13 @@ fun HomeScreen(
     val dataOn = snap?.dataEnabled ?: true
 
     val locked = config?.locked
+    // A-05 (auditoría 360°): con `config == null` y sin error la
+    // lectura aún está en curso y se mantiene el «Nada fijado.» de
+    // siempre (sin parpadeo en el camino feliz); solo si la lectura
+    // falló se dice que no se sabe, en vez de fingir que no hay nada
+    // fijado.
     val lockDesc = when {
+        config == null && configError -> "No se pudo leer la fijación."
         locked == null -> "Nada fijado."
         locked.isEmpty() -> "Nada fijado."
         locked.size == 1 -> "B${locked[0]} fijada."
@@ -235,7 +264,7 @@ fun HomeScreen(
                 )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(ButtonHeight)
                         .glassSurface(CircleShape)
                         .border(BorderWidth, GlassBorder, CircleShape)
                         .pressEffect(
@@ -244,9 +273,10 @@ fun HomeScreen(
                             shape = CircleShape,
                             onClick = {
                                 spinAngle += 360f
-                                loadConfig()
+                                // A-02: el aviso sale de loadConfig
+                                // solo si la lectura tuvo éxito.
+                                loadConfig(announce = true)
                                 refreshTick++
-                                toastHost.show("Datos actualizados")
                             }
                         ),
                     contentAlignment = Alignment.Center
@@ -335,7 +365,7 @@ fun HomeScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(1.dp)
+                            .height(DividerHeight)
                             .background(White.copy(alpha = 0.07f))
                     )
                     HeroKvRow(label = "Banda", value = heroBand, mono = false)
@@ -394,7 +424,7 @@ private fun HeroKvRow(label: String, value: String, mono: Boolean) {
             text = label,
             color = SecondaryText,
             fontFamily = Inter,
-            fontSize = 13.5.sp
+            fontSize = FontHeaderSubtitle
         )
         Spacer(Modifier.width(10.dp))
         Text(
@@ -402,7 +432,7 @@ private fun HeroKvRow(label: String, value: String, mono: Boolean) {
             color = White,
             fontFamily = if (mono) JetBrainsMono else Inter,
             fontWeight = if (mono) FontWeight.Normal else FontWeight.SemiBold,
-            fontSize = 13.5.sp,
+            fontSize = FontHeaderSubtitle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -485,21 +515,21 @@ private fun CoverageControl(
                         color = White,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp
+                        fontSize = FontHeaderSubtitle
                     )
                     Text(
                         text = " · ",
                         color = White,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp
+                        fontSize = FontHeaderSubtitle
                     )
                     Text(
                         text = if (noReading) "—" else quality.first,
                         color = if (noReading) SecondaryText else quality.second,
                         fontFamily = Inter,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp
+                        fontSize = FontHeaderSubtitle
                     )
                 }
                 Text(
@@ -508,7 +538,7 @@ private fun CoverageControl(
                     else "Datos móviles desactivados",
                     color = SecondaryText,
                     fontFamily = Inter,
-                    fontSize = 13.5.sp
+                    fontSize = FontHeaderSubtitle
                 )
             }
         }
@@ -610,7 +640,13 @@ private fun DataUsageCard(
         scope.launch {
             runCatching { viewModel.startDate() }
                 .onSuccess { plan = it; planError = false }
-                .onFailure { planError = true }
+                // A-04 (auditoría 360°): si la lectura falla, el
+                // límite pasa a desconocido: antes se conservaba el
+                // plan viejo y la barra lo mostraba como vigente
+                // junto al error, y sin plan previo la tarjeta decía
+                // a la vez «Sin límite configurado» y «No se pudo
+                // leer el plan de datos del módem.».
+                .onFailure { plan = null; planError = true }
         }
     }
     LaunchedEffect(refreshTick) { loadPlan() }
@@ -700,7 +736,11 @@ private fun DataUsageCard(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            text = "Sin límite configurado",
+                            // A-04: con error de lectura el límite es
+                            // desconocido, no «sin límite»: el consumo
+                            // del mes (real) se sigue mostrando.
+                            text = if (planError) "Límite no disponible"
+                            else "Sin límite configurado",
                             color = SecondaryText,
                             fontFamily = Inter,
                             fontSize = FontBody,
@@ -863,7 +903,7 @@ private fun UsageValue(label: String, bytes: Long?, modifier: Modifier = Modifie
             color = White,
             fontFamily = Inter,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 14.5.sp,
+            fontSize = FontButton,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 3.dp)
@@ -966,8 +1006,15 @@ private fun DataLimitSheet(
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
 
-    CrystalSheet(onDismiss = onDismiss) {
-        SheetCard {
+    // A-03 (auditoría 360°): mismo patrón que la hoja APN (F5):
+    // la hoja no se descarta mientras guarda, para no perder el
+    // resultado ni el error; el guardado sigue su curso y avisa con
+    // el toast al terminar.
+    CrystalSheet(onDismiss = { if (!saving) onDismiss() }) {
+        // P-F3 (auditoría 360°, coordinador): con el teclado abierto,
+        // «Cancelar»/«Guardar» quedaban tapados (la hoja no tiene
+        // scroll); mismo patrón que la hoja APN (M-D-05).
+        SheetCard(modifier = Modifier.imePadding()) {
             SheetTitle("Límite de datos")
             Spacer(Modifier.height(SpaceXS))
             Text(
@@ -1043,6 +1090,9 @@ private fun DataLimitSheet(
                 CrystalButton(
                     text = "Cancelar",
                     onClick = onDismiss,
+                    // A-03: sin cancelar mientras guarda (igual que
+                    // la hoja APN tras F5).
+                    enabled = !saving,
                     modifier = Modifier.weight(1f)
                 )
                 CrystalButton(
@@ -1102,7 +1152,13 @@ private fun SmsHeaderButton(
         scope.launch {
             runCatching { viewModel.smsCount() }
                 .onSuccess { viewModel.setSmsUnread(it.second) }
-                .onFailure { viewModel.setSmsUnread(null) }
+            // A-06 (auditoría 360°): en caso de fallo se conserva
+            // el último valor, como hace el sondeo
+            // (RouterRepository.pollLoop: «si la lectura falla se
+            // conserva el último valor, nunca se oculta la pastilla
+            // por un fallo transitorio»). Antes este camino ponía
+            // null y la pastilla desaparecía al pulsar Actualizar
+            // con el router momentáneamente inalcanzable.
         }
     }
     LaunchedEffect(refreshTick) { loadCounts() }
@@ -1112,7 +1168,7 @@ private fun SmsHeaderButton(
     val unreadCount = unread
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(ButtonHeight)
             .glassSurface(CircleShape)
             .border(BorderWidth, GlassBorder, CircleShape)
             .pressEffect(
@@ -1164,7 +1220,7 @@ private fun SmsHeaderButton(
                     color = PillDarkText,
                     fontFamily = Inter,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 11.sp
+                    fontSize = FontChipSmall
                 )
             }
         }
@@ -1241,7 +1297,7 @@ private fun DevicesCard(
                     color = White,
                     fontFamily = Inter,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.5.sp,
+                    fontSize = FontHeaderSubtitle,
                     modifier = Modifier.padding(start = SpaceXS)
                 )
             }
@@ -1288,7 +1344,7 @@ private fun DevicesCard(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(1.dp)
+                                    .height(DividerHeight)
                                     .background(White.copy(alpha = 0.06f))
                             )
                         }
@@ -1396,7 +1452,7 @@ private fun DeviceRow(
                     color = if (device.blocked) SecondaryText else White,
                     fontFamily = Inter,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp,
+                    fontSize = FontCaption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1411,7 +1467,7 @@ private fun DeviceRow(
                     color = if (device.blocked) Red else SecondaryText,
                     fontFamily = Inter,
                     fontWeight = if (device.blocked) FontWeight.SemiBold else FontWeight.Normal,
-                    fontSize = 11.sp
+                    fontSize = FontChipSmall
                 )
             }
             BlockButton(

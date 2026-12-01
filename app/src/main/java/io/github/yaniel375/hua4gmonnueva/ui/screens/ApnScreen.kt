@@ -130,6 +130,10 @@ fun ApnScreen(
     fun load() {
         loading = true
         loadError = null
+        // D-360-03: la cabecera mostraba «Sin datos» mientras se
+        // cargaba (el estado inicial), como si no hubiera datos.
+        statusText = "Leyendo los perfiles APN…"
+        statusColor = SecondaryText
         scope.launch {
             try {
                 profiles = viewModel.apnProfiles()
@@ -600,6 +604,11 @@ private fun ApnProfileSheet(
                         value = name,
                         onValueChange = { name = it; formError = null },
                         hint = "Nombre del perfil",
+                        // D-360-02: los botones ya se bloquean
+                        // durante «Guardando…»; los campos quedaban
+                        // editables y lo escrito después de pulsar
+                        // no entraba en la petición en curso.
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     )
                     FieldLabel("APN")
@@ -608,6 +617,7 @@ private fun ApnProfileSheet(
                         onValueChange = { apn = it; formError = null },
                         hint = "APN del operador",
                         fontFamily = JetBrainsMono,
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     )
                     FieldLabel("Usuario")
@@ -615,6 +625,7 @@ private fun ApnProfileSheet(
                         value = username,
                         onValueChange = { username = it; formError = null },
                         hint = "Usuario (opcional)",
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     )
                     FieldLabel("Contraseña")
@@ -624,6 +635,7 @@ private fun ApnProfileSheet(
                         hint = "Contraseña (opcional)",
                         password = !showPassword,
                         keyboardType = KeyboardType.Password,
+                        enabled = !busy,
                         trailingIcon = {
                             Text(
                                 text = if (showPassword) "Ocultar" else "Mostrar",
@@ -644,6 +656,7 @@ private fun ApnProfileSheet(
                         onValueChange = { dialupNumber = it; formError = null },
                         hint = "*99#",
                         fontFamily = JetBrainsMono,
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     )
                     FieldLabel("Autenticación")

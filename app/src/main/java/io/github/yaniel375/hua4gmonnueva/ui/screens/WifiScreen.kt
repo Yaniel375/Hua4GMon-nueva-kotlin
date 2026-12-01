@@ -129,6 +129,10 @@ fun WifiScreen(
     fun load() {
         loading = true
         loadError = null
+        // D-360-03: la cabecera mostraba «Sin datos» mientras se
+        // cargaba (el estado inicial), como si no hubiera datos.
+        statusText = "Leyendo la configuración Wi-Fi…"
+        statusColor = SecondaryText
         scope.launch {
             try {
                 val s = viewModel.wifiSettings()
@@ -231,7 +235,7 @@ fun WifiScreen(
     val auth = selectedAuth
     val wpa = selectedWpa
     val securityEditable = loaded?.let { WifiAuthMode.fromApi(it.authMode) != null } ?: false
-    val basicChanged = loaded?.let { ssid != it.ssid || hide != it.hide } ?: false
+    val basicChanged = loaded?.let { ssid.trim() != it.ssid || hide != it.hide } ?: false
     val effectivePsk = if (auth == WifiAuthMode.OPEN) "" else psk
     val securityChanged = loaded?.let { s ->
         (auth != null && auth.apiValue != s.authMode) ||
@@ -247,6 +251,15 @@ fun WifiScreen(
         }
         if (error != null) {
             formError = error
+            // D-360-05: el error de validación solo salía en el
+            // `formError` del final de la pantalla, muy por debajo
+            // de «Guardar nombre» / «Guardar seguridad» (la tarjeta
+            // de Seguridad sola ya supera el alto visible): al
+            // pulsar Guardar con el SSID vacío no se veía nada.
+            // Como los errores de carga y de aplicación, también se
+            // refleja en la cabecera, que siempre está visible.
+            statusText = "Error: $error"
+            statusColor = Red
             return
         }
         formError = null
@@ -265,6 +278,10 @@ fun WifiScreen(
         }
         if (error != null) {
             formError = error
+            // D-360-05: igual que en `saveBasic`: el `formError`
+            // queda muy por debajo del botón que lo provoca.
+            statusText = "Error: $error"
+            statusColor = Red
             return
         }
         formError = null
@@ -371,6 +388,11 @@ fun WifiScreen(
                         onValueChange = { ssid = it; formError = null },
                         hint = "Nombre de la red",
                         leadingIcon = AppIcons.Wifi,
+                        // D-360-02: los interruptores, radios y
+                        // botones ya se bloquean durante «Aplicando…»
+                        // (F2/B-01); el campo quedaba editable y lo
+                        // escrito se perdía al releer sin avisar.
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     )
                     WifiToggleRow(
@@ -438,7 +460,7 @@ fun WifiScreen(
                             hint = "Clave de la red Wi-Fi",
                             password = !showPsk,
                             keyboardType = KeyboardType.Password,
-                            enabled = auth != WifiAuthMode.OPEN,
+                            enabled = auth != WifiAuthMode.OPEN && !busy,
                             leadingIcon = ViewIcons.Key,
                             trailingIcon = {
                                 Text(

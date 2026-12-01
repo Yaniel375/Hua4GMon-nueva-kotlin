@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarHeightSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BarMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CardPaddingCompact
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CardRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ColorMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CountMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
@@ -42,6 +44,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseOutCubic
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChipSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontUnit
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontValue
@@ -227,7 +230,7 @@ fun MetricContent(
     } else {
         value
     }
-    val labelSize = if (compact) 11.sp else FontLabel
+    val labelSize = if (compact) FontChipSmall else FontLabel
     val smallSize = if (compact) 11.5.sp else FontUnit
     Column(
         modifier = modifier,
@@ -294,7 +297,7 @@ fun MetricContent(
                     modifier = Modifier.padding(start = SpaceXXS),
                     color = SecondaryText,
                     fontFamily = Inter,
-                    fontSize = if (compact) 11.sp else smallSize
+                    fontSize = if (compact) FontChipSmall else smallSize
                 )
             }
         }
@@ -356,8 +359,8 @@ fun MetricCard(
     if (compact) {
         CrystalCard(
             modifier = modifier,
-            radius = 24.dp,
-            contentPadding = PaddingValues(12.dp)
+            radius = CardRadius,
+            contentPadding = PaddingValues(CardPaddingCompact)
         ) {
             MetricContent(
                 title = title,

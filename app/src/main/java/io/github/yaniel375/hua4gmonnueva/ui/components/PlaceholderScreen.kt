@@ -19,7 +19,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
@@ -67,7 +67,7 @@ fun PlaceholderScreen(
                     .height(ButtonHeight),
                 shape = PillShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Mint,
+                    containerColor = Emerald,
                     contentColor = Black
                 )
             ) {

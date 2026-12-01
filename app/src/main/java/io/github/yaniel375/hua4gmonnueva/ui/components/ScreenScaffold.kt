@@ -1,5 +1,6 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,7 +87,7 @@ fun StatusText(
 }
 
 /**
- * Estructura común de las 8 pantallas: fondo transparente (deja
+ * Estructura común de las 12 pantallas: fondo transparente (deja
  * pasar la imagen global de MainActivity), halo con desenfoque
  * real arriba, cabecera fija arriba y contenido con scroll
  * vertical debajo.
@@ -97,18 +98,27 @@ fun StatusText(
  * solo el bloque de contenido sin centrar también la cabecera;
  * la vista pide «la cabecera queda arriba»).
  *
- * Solo las pantallas con `centerContent = true` (Inicio, Celda,
- * Menú y Conexión, que en la vista son flex-column con
- * `.v-spacer`) centran su bloque principal en vertical entre la
- * cabecera y el final; el resto (Señal, Información, Red, Bandas
- * y SMS) va arriba del todo. Por defecto `false`.
+ * Solo las pantallas con `centerContent = true` (Inicio, Menú y
+ * Conexión, que en la vista son flex-column con `.v-spacer`)
+ * centran su bloque principal en vertical entre la cabecera y el
+ * final; el resto (Señal, Información, Red, Bandas y SMS) va
+ * arriba del todo. Por defecto `false`.
  *
- * `footer` (solo lo usa Menú) se renderiza en la Column exterior,
+ * `footer` (lo usa SMS para el campo de respuesta; el pie del
+ * Menú se quitó en 5c48aa0) se renderiza en la Column exterior,
  * DEBAJO del área con scroll, con padding inferior
  * `ScreenBottomPadding`: es el `.app-footer` de la vista
  * (`margin-top: auto`), anclado abajo en vez de quedar justo
  * debajo de la última tarjeta (M-M13). Es nullable para que las
  * pantallas que no lo usan no pierdan área con scroll.
+ *
+ * `scrollState` (O-02, auditoría 360°): estado de desplazamiento
+ * externo opcional. Si una pantalla lo pasa, es dueña del scroll y
+ * puede desplazarlo (SMS lo usa para bajar al último mensaje al
+ * abrir un hilo); si no, el andamio crea el suyo interno como
+ * antes. La pantalla que lo pasa debe recordar uno por vista si
+ * cambia de contenido (bandeja/hilo), para no heredar la posición
+ * de la otra vista.
  *
  * Zona de la barra inferior (2026-11-30): la Column exterior
  * reserva abajo la altura de la barra (68 dp) + su distancia al
@@ -134,6 +144,7 @@ fun ScreenScaffold(
     glowAlpha: Float = 0f,
     centerContent: Boolean = false,
     reserveBarSpace: Boolean = true,
+    scrollState: ScrollState? = null,
     modifier: Modifier = Modifier,
     header: @Composable ColumnScope.() -> Unit = {},
     footer: (@Composable ColumnScope.() -> Unit)? = null,
@@ -176,7 +187,7 @@ fun ScreenScaffold(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState ?: rememberScrollState())
                     .padding(bottom = ScreenBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(
                     SpaceCardGap,

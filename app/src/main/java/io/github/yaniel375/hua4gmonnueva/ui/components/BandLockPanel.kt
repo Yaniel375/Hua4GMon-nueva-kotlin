@@ -50,6 +50,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BandRowHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BandRowHeightCompact
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CardPaddingCompact
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
@@ -63,12 +64,13 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.InfoTileRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RowHighlightRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
@@ -221,7 +223,7 @@ class BandLockUiState {
                 }
                 if (announce) {
                     status = "Configuración actualizada."
-                    statusColor = Mint
+                    statusColor = Emerald
                     toastText = "Configuración actualizada."
                 }
                 onConfig?.invoke(config)
@@ -332,7 +334,7 @@ class BandLockUiState {
                 confirmed = viewModel.applyPlan(plan)
                 if (confirmed) {
                     status = successStatus
-                    statusColor = Mint
+                    statusColor = Emerald
                     toastText = successToast
                 } else {
                     status = "$label enviado, sin confirmar por el router."
@@ -472,9 +474,9 @@ private fun BandRow(
             modifier = Modifier.weight(1f)
         )
         if (compact) {
-            TinyToggleSwitch(active = selected, onToggle = onToggle)
+            TinyToggleSwitch(active = selected, onToggle = onToggle, enabled = enabled)
         } else {
-            SmallToggleSwitch(active = selected, onToggle = onToggle)
+            SmallToggleSwitch(active = selected, onToggle = onToggle, enabled = enabled)
         }
     }
 }
@@ -535,8 +537,8 @@ fun BandLockPanel(
             contentPadding = when {
                 // Pantalla Bandas (B-M3): `#fix-band-list` lleva
                 // 12 px arriba/abajo y 16 px a los lados (HTML :1688).
-                rowsOnly -> PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-                compact -> PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                rowsOnly -> PaddingValues(horizontal = SpaceS, vertical = CardPaddingCompact)
+                compact -> PaddingValues(horizontal = 14.dp, vertical = CardPaddingCompact)
                 else -> null
             }
         ) {
@@ -550,7 +552,7 @@ fun BandLockPanel(
                         title = "Bloqueo de bandas",
                         tileSize = if (compact) 32.dp else IconTileSize,
                         iconSize = if (compact) 16.dp else IconTileIconSize,
-                        titleSize = if (compact) 14.sp else FontSectionTitle
+                        titleSize = if (compact) FontBody else FontSectionTitle
                     )
                     Text(
                         text = state.lockStatus,
@@ -568,7 +570,10 @@ fun BandLockPanel(
                 }
                 if (state.bands.isEmpty()) {
                     Text(
-                        text = "Sin bandas para mostrar",
+                        // Durante la lectura inicial no afirmar que no
+                        // hay bandas: la lista aún no se conoce.
+                        text = if (state.busy) "Leyendo la configuración del router…"
+                        else "Sin bandas para mostrar",
                         color = SecondaryText,
                         fontFamily = Inter,
                         fontSize = FontBody
@@ -766,9 +771,9 @@ private fun CardHeader(
         Box(
             modifier = Modifier
                 .size(tileSize)
-                .clip(RoundedCornerShape(11.dp))
-                .glassSurface(RoundedCornerShape(11.dp))
-                .border(BorderWidth, GlassBorder, RoundedCornerShape(11.dp)),
+                .clip(RoundedCornerShape(InfoTileRadius))
+                .glassSurface(RoundedCornerShape(InfoTileRadius))
+                .border(BorderWidth, GlassBorder, RoundedCornerShape(InfoTileRadius)),
             contentAlignment = Alignment.Center
         ) {
             Icon(

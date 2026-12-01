@@ -44,13 +44,15 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
 /**
- * El ÚNICO campo de texto de la app (Conexión y Celda). Radio 16 dp,
- * alto 48 dp, icono principal opcional de 20 dp en esmeralda; al
- * enfocar, borde esmeralda 55 % + anillo de foco de 3 dp esmeralda 18 %.
- * `focusRequester` permite llevar el focus al campo (validación de
- * Conexión y Celda: el campo inválido recibe el focus). `fontFamily`
- * y `height` solo los cambian Celda y Conexión (JetBrains Mono 16 px,
- * alto mínimo 52 dp de la vista viva); el resto usa Inter y 48 dp.
+ * El ÚNICO campo de texto de la app (Conexión, Wi-Fi, Filtro MAC,
+ * APN, Configuración rápida, SMS y el límite de datos de Inicio).
+ * Radio 16 dp, alto 48 dp, icono principal opcional de 20 dp en
+ * esmeralda; al enfocar, borde esmeralda 55 % + anillo de foco de
+ * 3 dp esmeralda 18 %. `focusRequester` permite llevar el focus al
+ * campo (validación de Conexión y SMS: el campo inválido recibe el
+ * focus). `fontFamily` y `height` solo los cambian Conexión y SMS
+ * (JetBrains Mono 16 px, alto mínimo 52 dp de la vista viva); el
+ * resto usa Inter y 48 dp.
  * `containerColor` solo lo usa Conexión (fondo gris .07 de la vista,
  * `rgba(178,188,203,.07)`); el resto sigue transparente.
  */

@@ -114,6 +114,10 @@ fun MacFilterScreen(
     fun load() {
         loading = true
         loadError = null
+        // D-360-03: la cabecera mostraba «Sin datos» mientras se
+        // cargaba (el estado inicial), como si no hubiera datos.
+        statusText = "Leyendo el filtro MAC…"
+        statusColor = SecondaryText
         scope.launch {
             try {
                 val s = viewModel.macFilterSettings()
@@ -396,12 +400,17 @@ fun MacFilterScreen(
                         hint = "AA:BB:CC:DD:EE:FF",
                         fontFamily = JetBrainsMono,
                         leadingIcon = AppIcons.ShieldCheck,
+                        // D-360-02: «Añadir» ya se bloquea durante
+                        // «Aplicando…»; el campo quedaba editable y
+                        // lo escrito se perdía al releer sin avisar.
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     )
                     CrystalTextField(
                         value = newName,
                         onValueChange = { newName = it; formError = null },
                         hint = "Nombre (opcional)",
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth()
                     )
                     CrystalButton(

@@ -150,10 +150,8 @@ enum class AntennaMode(val code: Int, val labelEs: String) {
 // =========================================================
 
 const val NetModeLteOnly: String = "03"
-const val NetModeAuto: String = "00"
 const val LteBandAutoAll: String = "7FFFFFFFFFFFFFFF" // todos los LTE (63 bits)
 const val LteAllMask: Long = 0x7FFFFFFFFFFFFFFFL
-const val NetBandAutoMask: String = "3FFFFFFF" // 2G/3G: todo
 
 // Tipo de red de monitoring/status → CurrentNetworkTypeEx.
 val NetworkTypeExRat: Map<Int, String> = mapOf(
@@ -182,64 +180,6 @@ val ControlHostsNeutral: List<Pair<String, Int>> = listOf(
     "httpbin.org" to 443
 )
 const val WlCheckTimeoutSeconds: Double = 2.5
-
-// =========================================================
-// Umbrales para evaluar la calidad de la señal
-// =========================================================
-// (valor mínimo, etiqueta, color, porcentaje). La última entrada con
-// minValue == null es el fallback.
-data class SignalThreshold(
-    val minValue: Double?,
-    val labelEs: String,
-    val colorHex: String,
-    val percent: Int
-)
-
-val SignalThresholds: Map<String, List<SignalThreshold>> = mapOf(
-    "rsrp" to listOf(
-        SignalThreshold(-80.0, "Excelente", "#00b894", 100),
-        SignalThreshold(-90.0, "Buena", "#2ecc71", 80),
-        SignalThreshold(-100.0, "Media", "#fdcb6e", 50),
-        SignalThreshold(null, "Mala", "#d63031", 15)
-    ),
-    "sinr" to listOf(
-        SignalThreshold(20.0, "Ideal", "#00b894", 100),
-        SignalThreshold(13.0, "Buena", "#2ecc71", 75),
-        SignalThreshold(0.0, "Ruidosa", "#fdcb6e", 40),
-        SignalThreshold(null, "Crítico", "#d63031", 5)
-    ),
-    "rssi" to listOf(
-        SignalThreshold(-65.0, "Fuerte", "#00b894", 100),
-        SignalThreshold(-75.0, "Normal", "#2ecc71", 75),
-        SignalThreshold(-85.0, "Débil", "#fdcb6e", 45),
-        SignalThreshold(null, "Muy débil", "#d63031", 10)
-    ),
-    // RSRQ refleja carga de la celda e interferencia, no «pérdidas».
-    "rsrq" to listOf(
-        SignalThreshold(-10.0, "Excelente", "#00b894", 100),
-        SignalThreshold(-15.0, "Buena", "#2ecc71", 70),
-        SignalThreshold(-20.0, "Carga/interferencia", "#fdcb6e", 40),
-        SignalThreshold(null, "Mala", "#d63031", 10)
-    )
-)
-
-// Puntos de referencia de la evaluación continua (valor → porcentaje).
-val HealthCurves: Map<String, List<Pair<Double, Double>>> = mapOf(
-    "rsrp" to listOf(-125.0 to 0.0, -100.0 to 50.0, -90.0 to 80.0, -80.0 to 100.0),
-    "sinr" to listOf(-10.0 to 0.0, 0.0 to 40.0, 13.0 to 75.0, 20.0 to 100.0)
-)
-
-// Límites físicos de los ejes de los gráficos (rango 3GPP con margen).
-val ParamRanges: Map<String, Pair<Int, Int>> = mapOf(
-    "rsrp" to (-140 to -44),
-    "rssi" to (-120 to -20),
-    "rsrq" to (-25 to -3),
-    "sinr" to (-20 to 40)
-)
-// Mínimo rango del eje en autoescala (dB).
-val GraphMinSpan: Map<String, Double> = mapOf(
-    "rsrp" to 10.0, "rssi" to 10.0, "rsrq" to 6.0, "sinr" to 10.0
-)
 
 // =========================================================
 // Tiempos y tamaños de búfer

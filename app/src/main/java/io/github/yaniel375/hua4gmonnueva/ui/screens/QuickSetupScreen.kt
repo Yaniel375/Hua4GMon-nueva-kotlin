@@ -149,6 +149,10 @@ fun QuickSetupScreen(
     fun load() {
         loading = true
         loadError = null
+        // D-360-03: la cabecera mostraba «Sin datos» mientras se
+        // cargaba (el estado inicial), como si no hubiera datos.
+        statusText = "Leyendo los ajustes actuales…"
+        statusColor = SecondaryText
         scope.launch {
             try {
                 val w = viewModel.wifiSettings()
@@ -236,10 +240,24 @@ fun QuickSetupScreen(
                 }
             } catch (e: Exception) {
                 val api = e as? RouterApiException
-                statusText = "Error: " + when (api?.code) {
+                val base = "Error: " + when (api?.code) {
                     108002 -> "Contraseña actual incorrecta."
                     108007 -> "Demasiados intentos: espera e inténtalo de nuevo."
                     else -> humanizeError(e)
+                }
+                // D-360-04: la descarga automática se aplica ANTES
+                // de la guía (y no desconecta): si la guía falla,
+                // ese cambio ya quedó aplicado y antes el usuario
+                // solo veía el error de la guía, sin saber que la
+                // mitad de la operación sí se hizo (residuo del
+                // bloqueante H1, que era la misma operación a
+                // medias). Solo se afirma si la relectura lo
+                // confirmó (`autoUpdateConfirmed != null`): si el
+                // POST falló, no se afirma nada.
+                statusText = base + if (autoUpdateChanged && autoUpdateConfirmed != null) {
+                    " Las actualizaciones automáticas sí se aplicaron."
+                } else {
+                    ""
                 }
                 statusColor = Red
             } finally {

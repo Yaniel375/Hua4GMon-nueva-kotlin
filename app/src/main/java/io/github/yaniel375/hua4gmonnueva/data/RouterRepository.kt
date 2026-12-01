@@ -3,6 +3,7 @@ package io.github.yaniel375.hua4gmonnueva.data
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -142,6 +143,12 @@ class RouterRepository(
 
     private suspend fun runLoop() {
         var fatal: Throwable? = null
+        // La fuente que posee ESTE bucle: swapDataSource() cambia el
+        // campo tras cancelar el job, pero el finally del bucle viejo
+        // puede correr después; si cerrara el campo, cerraría la
+        // sesión NUEVA antes de que abriera (o a mitad de su primer
+        // open). Se captura la fuente al arrancar y se cierra esa.
+        val ownedDataSource = dataSource
         try {
             _status.value = ConnectionStatus.Connecting
             var opened = false
@@ -177,7 +184,7 @@ class RouterRepository(
             // El cierre de sesión también se hace aquí, así que stop()
             // nunca bloquea la interfaz. El estado Fatal se conserva:
             // la UI lo muestra hasta la próxima conexión.
-            runCatching { dataSource.close() }
+            runCatching { ownedDataSource.close() }
             if (fatal == null) _status.value = ConnectionStatus.Idle
         }
     }
@@ -436,6 +443,26 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
     suspend fun readConfig(): RouterConfig = repository.readConfig()
     suspend fun reboot() = repository.reboot()
     suspend fun restoreDefaults() = repository.restoreDefaults()
+
+    /** Restauración en curso (E-360-02, auditoría 360°): vive en el
+     * ViewModel, no en la composición del Menú, para que salir de la
+     * pestaña por la barra inferior no cancele el POST
+     * `device/control` a mitad ni permita lanzarlo dos veces. */
+    private val _restoreBusy = MutableStateFlow(false)
+    val restoreBusy: StateFlow<Boolean> = _restoreBusy
+
+    /** Restaura los valores de fábrica en el alcance del ViewModel
+     * (sobrevive a la pestaña) e informa del resultado. Si ya hay
+     * una restauración en curso, la segunda llamada no hace nada. */
+    fun restoreDefaultsAsync(onResult: (Result<Unit>) -> Unit) {
+        if (_restoreBusy.value) return
+        _restoreBusy.value = true
+        viewModelScope.launch {
+            val result = runCatching { repository.restoreDefaults() }
+            _restoreBusy.value = false
+            onResult(result)
+        }
+    }
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean =
         repository.reattach(pauseSeconds)
 

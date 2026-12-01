@@ -34,7 +34,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,7 +102,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioDotInner
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioDotSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioRowPaddingH
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioRowPaddingV
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RowHighlightRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetBorder
@@ -179,8 +177,9 @@ fun MenuScreen(
     var showScanner by remember { mutableStateOf(false) }
     var showTheme by remember { mutableStateOf(false) }
     var showRestore by remember { mutableStateOf(false) }
-    var restoreBusy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    // E-360-02: el estado vive en el ViewModel, no en la composición:
+    // salir del Menú no lo reinicia mientras la restauración corre.
+    val restoreBusy by viewModel.restoreBusy.collectAsState()
     val toastHost = LocalToastHost.current
 
     /**
@@ -191,15 +190,13 @@ fun MenuScreen(
      * sin desconectar ni fingir.
      *
      * M-A1: mientras dura, la fila muestra «Restaurando…» y el
-     * atrás se consume (M-D-02 / NAV-01): salir del Menú
-     * cancelaría la corrutina a mitad del POST `device/control`.
+     * atrás se consume (M-D-02 / NAV-01). E-360-02: la restauración
+     * corre en el ViewModel (`restoreDefaultsAsync`), así que salir
+     * del Menú por la barra inferior ya no la cancela a mitad del
+     * POST `device/control` ni permite lanzarla dos veces.
      */
     fun doRestore() {
-        if (restoreBusy) return
-        restoreBusy = true
-        scope.launch {
-            val result = runCatching { viewModel.restoreDefaults() }
-            restoreBusy = false
+        viewModel.restoreDefaultsAsync { result ->
             result
                 .onSuccess {
                     if (isDemo) {
@@ -348,10 +345,21 @@ fun MenuScreen(
     if (showRestore) {
         ConfirmDialog(
             title = "Restaurar valores de fábrica",
-            message = "Borra el nombre y la clave del Wi-Fi, la contraseña " +
-                "del router y toda la configuración. El router vuelve " +
-                "a los valores de fábrica y habrá que reconfigurarlo " +
-                "y volver a conectarse. Esta acción no se puede deshacer.",
+            // E-360-03: en DEMO no se borra nada; el aviso anterior
+            // prometía el borrado y solo después de confirmar salía
+            // «En el modo demo no se restaura nada.».
+            message = if (isDemo) {
+                "En el modo demo no se restaura nada: es solo una vista " +
+                    "previa. Con el router real, borra el nombre y la clave " +
+                    "del Wi-Fi, la contraseña del router y toda la " +
+                    "configuración, y habrá que reconfigurarlo y volver a " +
+                    "conectarse."
+            } else {
+                "Borra el nombre y la clave del Wi-Fi, la contraseña " +
+                    "del router y toda la configuración. El router vuelve " +
+                    "a los valores de fábrica y habrá que reconfigurarlo " +
+                    "y volver a conectarse. Esta acción no se puede deshacer."
+            },
             confirmText = "Restaurar",
             confirmDanger = true,
             onConfirm = {
@@ -414,8 +422,10 @@ private fun MenuDivider() {
  * + subtítulo 12,5 sp, y a la derecha el accesorio que toque
  * (chevron, valor o interruptor). `onClick == null` → fila sin
  * botón (Modo demo, Estado: solo el interruptor o el indicador
- * actúan). `danger = true` → acción destructiva (Desconectar):
- * icono y título en rojo, sin fondo.
+ * actúan). `danger = true` → acción destructiva (Desconectar,
+ * Restaurar): icono y título en `DangerText` (#FFD7D7, como el
+ * `.btn.danger` de la vista, donde icono y texto comparten color),
+ * sin fondo.
  */
 @Composable
 private fun MenuRow(
@@ -458,7 +468,7 @@ private fun MenuRow(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(MenuRowIconSize),
-            tint = iconTint ?: if (danger) Red else Emerald
+            tint = iconTint ?: if (danger) DangerText else Emerald
         )
         Column(
             modifier = Modifier.weight(1f)

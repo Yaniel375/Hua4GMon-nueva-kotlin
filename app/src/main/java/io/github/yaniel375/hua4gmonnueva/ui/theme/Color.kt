@@ -14,10 +14,6 @@ val White = Color(0xFFFFFFFF)
 /** Esmeralda: único color de selección de toda la app. */
 val Emerald = Color(0xFF34F5A5)
 
-/** Alias histórico de Emerald; usar Emerald en el código nuevo. */
-@Deprecated("Usar Emerald", ReplaceWith("Emerald"))
-val Mint = Emerald
-
 /** Esmeralda oscuro (extremo oscuro de degradados esmeralda). */
 val EmeraldDark = Color(0xFF1FBF86)
 
@@ -30,9 +26,6 @@ val MintText = Color(0xFFC9FFE7)
 
 /** Texto del chip positivo (`.chip.pos` de la vista: #B9FFDD). */
 val ChipPositiveText = Color(0xFFB9FFDD)
-
-@Deprecated("Usar EmeraldDark", ReplaceWith("EmeraldDark"))
-val MintDark = EmeraldDark
 
 /** Cian: solo detalle de señal y gráficos, nunca selección. */
 val Cyan = Color(0xFF22D3EE)
@@ -58,18 +51,6 @@ val DangerText = Color(0xFFFFD7D7)
 /** Borde del punto de radio sin elegir (blanco 35 %, C-18). */
 val RadioUnselectedBorder = White.copy(alpha = 0.35f)
 
-/**
- * Lavanda y rosa: eliminados del tema en Fase 2 (referencia v32).
- * Se conservan como constantes deprecadas porque CrystalButton,
- * Pill, SectionHeader, HomeScreen y SignalScreen todavía las usan;
- * la Etapa 2 retira esos usos y entonces se borran.
- */
-@Deprecated("Eliminado del tema en Fase 2: no usar en código nuevo")
-val Lavender = Color(0xFFB9A7FF)
-
-@Deprecated("Eliminado del tema en Fase 2: no usar en código nuevo")
-val PinkLavender = Color(0xFFE8BFE8)
-
 /** Calidad de señal (el núcleo decide el nivel; la UI solo asigna el color). */
 val QualityExcellent = Emerald
 val QualityGood = Cyan
@@ -86,7 +67,6 @@ val GlassMid = Color(0x8C0A0D10) // rgba(10, 13, 16, .55)
 val GlassBottom = Color(0x9E0F1317) // rgba(15, 19, 23, .62)
 val GlassBorder = Color(0x2ECDD6E3) // rgba(205, 214, 227, .18)
 val GlassTopShine = Color(0x3DE8EEF6) // rgba(232, 238, 246, .24)
-val GlassShadow = Color(0x80000000) // negro .50
 val GlassEmeraldTint = Color(0x0D34F5A5) // esmeralda .05
 
 /**
@@ -106,35 +86,10 @@ val HeroRedMid = Color(0x990F0909) // rgba(15, 9, 9, .60)
 val HeroRedBottom = Color(0xAD150D0D) // rgba(21, 13, 13, .68)
 val HeroRedBorder = Color(0x66FF6B6B) // rgba(255, 107, 107, .40)
 
-/**
- * Alfas del cristal blanco anterior: sustituidos en Fase 2 por los
- * tokens GlassTop/GlassMid/GlassBottom/GlassBorder/GlassTopShine.
- * Se conservan deprecados porque CrystalCard, PillBottomBar, Pill y
- * CrystalTextField todavía los usan; la Etapa 2 los migra al
- * degradado gris y entonces se borran.
- */
-@Deprecated("Sustituido en Fase 2 por GlassTop/GlassMid/GlassBottom")
-val GlassTopAlpha = 0.09f
-
-@Deprecated("Sustituido en Fase 2 por GlassTop/GlassMid/GlassBottom")
-val GlassBottomAlpha = 0.035f
-
-@Deprecated("Sustituido en Fase 2 por GlassBorder")
-val GlassBorderAlpha = 0.15f
-
-@Deprecated("Sustituido en Fase 2 por GlassTopShine")
-val GlassShineAlpha = 0.17f
-
 /** Acentos translúcidos (botón activo, chip activo). */
 val MintGlassAlpha = 0.30f
 val MintBorderAlpha = 0.50f
 val MintActiveAlpha = 0.24f
-
-@Deprecated("Lavanda eliminada del tema en Fase 2")
-val LavenderGlassAlpha = 0.30f
-
-@Deprecated("Lavanda eliminada del tema en Fase 2")
-val LavenderBorderAlpha = 0.50f
 
 val AmberGlassAlpha = 0.14f
 val AmberBorderAlpha = 0.45f
@@ -142,11 +97,8 @@ val AmberBorderAlpha = 0.45f
 /** Alfa del velo negro de las hojas (72 %, Dialogs.kt). */
 val ScrimAlpha = 0.72f
 
-/** Pista del interruptor apagado (gris iOS) y del anillo de salud. */
-val SwitchOff = Color(0xFF3A3A3C)
+/** Pista del anillo de salud. */
 val RingTrackAlpha = 0.08f
-val RingHaloAlpha = 0.20f
-val GraphBgAlpha = 0.04f
 val GridLineAlpha = 0.06f // Separador entre filas de banda (vista: 1 px blanco 6 %).
 
 /** Alfa del resplandor (halo) detrás de las tarjetas. */
@@ -155,11 +107,7 @@ val GlowAlpha = 0.14f
 /** Gris-lavanda del halo `.glow-lav` de la vista (148, 163, 184). */
 val GlowLavender = Color(0xFF94A3B8)
 
-/** Fondo de las ventanas emergentes (cristal oscuro). */
-val DialogBackground = Color(0xFF121212)
-
-/**
- * Fondo de la barra inferior (2026-11-30): negro verdoso OPACO
+/** Fondo de la barra inferior (2026-11-30): negro verdoso OPACO
  * (10, 15, 13). La barra llevaba el cristal gris translúcido de
  * las tarjetas (`GlassTop/Mid/Bottom`, alfas .55–.72) y el contenido
  * se veía a través de ella; con fondo opaco nada pasa por detrás.

@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CardElevation
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CardPadding
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CardPaddingCompact
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CardRadius
@@ -110,8 +111,6 @@ fun CrystalCard(
         ?: if (compact) PaddingValues(CardPaddingCompact) else PaddingValues(CardPadding)
     Box(
         modifier = modifier
-            // TODO(Fase 2, Etapa 1): unificar con un token de elevación de
-            // tarjeta cuando el tema lo defina (hoy no existe).
             // Halo exterior de color (H-M10) ANTES de la sombra negra:
             // en Compose el primer modificador es el más externo.
             .then(
@@ -126,7 +125,9 @@ fun CrystalCard(
                     Modifier
                 }
             )
-            .shadow(14.dp, shape)
+            // F-04 (360-F): el token CardElevation (14 dp) ya existe
+            // (Dimens.kt:152); el literal y el pendiente quedan cerrados.
+            .shadow(CardElevation, shape)
             .glassSurface(shape, tint)
             .padding(padding),
         content = content

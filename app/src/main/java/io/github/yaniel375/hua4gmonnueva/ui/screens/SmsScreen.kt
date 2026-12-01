@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +46,8 @@ import io.github.yaniel375.hua4gmonnueva.data.SmsStore
 import io.github.yaniel375.hua4gmonnueva.data.StoredSms
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.data.utcNowString
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.CircleBackButton
 import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
@@ -63,19 +66,26 @@ import io.github.yaniel375.hua4gmonnueva.ui.fmtSmsDate
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FieldShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChipSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
+import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
+import io.github.yaniel375.hua4gmonnueva.ui.theme.RowHighlightRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetMaxHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
@@ -141,6 +151,14 @@ fun SmsScreen(
     var selecting by remember { mutableStateOf(false) }
     var selectedIndexes by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var showDeleteSelected by remember { mutableStateOf(false) }
+    // Borrado múltiple en curso (C-03): guarda busy — sin ella, un
+    // segundo toque re-lanzaba la tanda y el atrás cancelaba el scope
+    // a mitad de los POST.
+    var deletingSelected by remember { mutableStateOf(false) }
+    // Bandeja sin conexión (C-01): el módem no responde pero hay
+    // historial guardado; la bandeja muestra entonces los recibidos
+    // guardados (uno por número, el más reciente).
+    var offlineHistory by remember { mutableStateOf(false) }
     // Conversación entera: número del hilo abierto (null = bandeja).
     var threadPhone by remember { mutableStateOf<String?>(null) }
     // Historial persistente (sms-history.json en el teléfono):
@@ -158,6 +176,14 @@ fun SmsScreen(
     // sale de la pantalla.
     BackHandler(enabled = threadPhone != null) { threadPhone = null }
 
+    // Atrás en modo selección: sale del modo, no de la pantalla (C-07).
+    BackHandler(enabled = selecting && !deletingSelected) {
+        selecting = false
+        selectedIndexes = emptySet()
+    }
+    // Atrás durante el borrado múltiple: no cancela la tanda (C-03).
+    BackHandler(enabled = deletingSelected) {}
+
     // Hilo abierto: todo el historial guardado de ese número, en
     // orden (recibidos del buzón de entrada y enviados del buzón
     // de enviados del módem, más los enviados solo locales).
@@ -174,6 +200,34 @@ fun SmsScreen(
                 )
             }
             .sortedBy { it.date }
+    }
+
+    // O-02 (auditoría 360°, coordinador): el hilo no bajaba al último
+    // mensaje al abrirlo; el ScreenScaffold es dueño de su scrollState
+    // y no lo exponía. Cada vista lleva el suyo para no heredar la
+    // posición de la otra al cambiar entre bandeja e hilo.
+    val inboxScrollState = rememberScrollState()
+    val threadScrollState = rememberScrollState()
+
+    // O-02: al abrir un hilo, bajar al último mensaje. maxValue solo
+    // existe tras medir el contenido; se espera hasta 2 s a que haya
+    // algo que desplazar (hilo corto: maxValue queda en 0 y no hay
+    // nada que hacer).
+    LaunchedEffect(threadPhone) {
+        if (threadPhone == null) return@LaunchedEffect
+        withTimeoutOrNull(2000) {
+            snapshotFlow { threadScrollState.maxValue }.first { it > 0 }
+            threadScrollState.scrollTo(threadScrollState.maxValue)
+        }
+    }
+    // O-02: al llegar un mensaje nuevo, seguirlo solo si ya se estaba
+    // al final (o cerca, 400 px); si el usuario subió a leer mensajes
+    // viejos, no se le arrastra abajo.
+    LaunchedEffect(threadItems.size) {
+        if (threadPhone == null) return@LaunchedEffect
+        if (threadScrollState.value + 400 >= threadScrollState.maxValue) {
+            threadScrollState.animateScrollTo(threadScrollState.maxValue)
+        }
     }
 
     // Lee un buzón completo del módem, página a página (20 por
@@ -194,6 +248,7 @@ fun SmsScreen(
         scope.launch {
             loading = true
             error = null
+            offlineHistory = false
             // 1) Historial guardado: aparece al instante, también sin
             // conexión al módem.
             storedHistory = runCatching { smsStore.load() }.getOrDefault(emptyList())
@@ -217,20 +272,58 @@ fun SmsScreen(
                 viewModel.setSmsUnread(counts.second)
                 // La selección solo conserva los mensajes que siguen.
                 selectedIndexes = selectedIndexes.intersect(inbox.map { it.index }.toSet())
+                if (inbox.isEmpty()) selecting = false
                 loading = false
             }.onFailure { e ->
                 // Sin conexión: si hay historial guardado se muestra y
                 // solo se avisa; si no hay nada, error como antes.
                 if (storedHistory.isEmpty() && messages.isEmpty()) {
                     error = humanizeError(e)
-                } else {
+                } else if (messages.isEmpty() && storedHistory.isNotEmpty()) {
+                    // La bandeja pasa a ser el historial guardado (C-01).
+                    offlineHistory = true
+                    selecting = false
+                    selectedIndexes = emptySet()
                     toastHost.show("Sin conexión al módem: mostrando el historial guardado")
+                } else {
+                    toastHost.show("Sin conexión al módem: mostrando la última bandeja cargada")
                 }
                 loading = false
             }
         }
     }
     LaunchedEffect(Unit) { load() }
+
+    // El borrador de respuesta es por hilo (C-05): al cambiar de hilo
+    // (o volver a la bandeja) se limpia, para no enviar a otro número
+    // el texto escrito para el anterior.
+    LaunchedEffect(threadPhone) {
+        replyText = ""
+        replyError = null
+    }
+
+    // Bandeja que se muestra (C-01): la del módem, y sin conexión los
+    // recibidos guardados (uno por número, el más reciente) para que
+    // el hilo siga siendo accesible. La selección múltiple sigue
+    // siendo solo del módem (`messages`).
+    val inboxRows: List<SmsMessage> = when {
+        messages.isNotEmpty() -> messages
+        offlineHistory -> storedHistory
+            .filter { !it.outgoing }
+            .groupBy { it.phone }
+            .mapNotNull { (_, items) -> items.maxByOrNull { it.date } }
+            .map {
+                SmsMessage(
+                    index = it.modemIndex ?: -1,
+                    phone = it.phone,
+                    content = it.content,
+                    date = it.date,
+                    isRead = it.isRead
+                )
+            }
+            .sortedByDescending { it.date }
+        else -> emptyList()
+    }
 
     // Al abrir el hilo se marcan como leídos todos sus mensajes
     // sin leer (un `sms/set-read` por índice).
@@ -257,28 +350,33 @@ fun SmsScreen(
     fun deleteSelected() {
         val targets = messages.filter { it.index in selectedIndexes }
         if (targets.isEmpty()) return
+        deletingSelected = true
         scope.launch {
-            var deleted = 0
-            var lastError: Throwable? = null
-            val deletedIndexes = mutableSetOf<Int>()
-            for (target in targets) {
-                runCatching { viewModel.deleteSms(target.index) }
-                    .onSuccess { deleted++; deletedIndexes += target.index }
-                    .onFailure { lastError = it }
+            try {
+                var deleted = 0
+                var lastError: Throwable? = null
+                val deletedIndexes = mutableSetOf<Int>()
+                for (target in targets) {
+                    runCatching { viewModel.deleteSms(target.index) }
+                        .onSuccess { deleted++; deletedIndexes += target.index }
+                        .onFailure { lastError = it }
+                }
+                for (index in deletedIndexes) {
+                    runCatching { smsStore.removeByModemIndex(index, outgoing = false) }
+                }
+                selecting = false
+                selectedIndexes = emptySet()
+                if (deleted > 0) {
+                    toastHost.show(
+                        if (deleted == 1) "Mensaje eliminado"
+                        else "$deleted mensajes eliminados"
+                    )
+                }
+                lastError?.let { toastHost.show(humanizeError(it)) }
+                load()
+            } finally {
+                deletingSelected = false
             }
-            for (index in deletedIndexes) {
-                runCatching { smsStore.removeByModemIndex(index, outgoing = false) }
-            }
-            selecting = false
-            selectedIndexes = emptySet()
-            if (deleted > 0) {
-                toastHost.show(
-                    if (deleted == 1) "Mensaje eliminado"
-                    else "$deleted mensajes eliminados"
-                )
-            }
-            lastError?.let { toastHost.show(humanizeError(it)) }
-            load()
         }
     }
 
@@ -309,7 +407,11 @@ fun SmsScreen(
                     sendingReply = false
                     replyText = ""
                     val date = utcNowString()
-                    smsStore.saveSent(phone, text, date)
+                    // Guardar el enviado es best-effort (C-02): si el
+                    // disco falla, la respuesta ya se envió y el aviso
+                    // debe salir igual; el próximo sync lo recupera
+                    // del buzón de enviados del módem.
+                    runCatching { smsStore.saveSent(phone, text, date) }
                     storedHistory = (storedHistory + StoredSms(
                         phone = phone,
                         content = text,
@@ -332,12 +434,13 @@ fun SmsScreen(
         showDemoPill = false,
         glowColor = GlowLavender,
         glowAlpha = 0.07f,
+        scrollState = if (threadPhone != null) threadScrollState else inboxScrollState,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircleBackButton(onClick = {
                     if (threadPhone != null) {
                         threadPhone = null
-                    } else {
+                    } else if (!deletingSelected) {
                         onBack()
                     }
                 })
@@ -388,7 +491,7 @@ fun SmsScreen(
                         enabled = true,
                         onClick = {
                             load()
-                            toastHost.show("Bandeja actualizada")
+                            toastHost.show("Actualizando bandeja…")
                         }
                     )
                 }
@@ -442,10 +545,14 @@ fun SmsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
                     Text(
-                        text = when (selectedIndexes.size) {
-                            0 -> "Ningún mensaje seleccionado"
-                            1 -> "1 mensaje seleccionado"
-                            else -> "${selectedIndexes.size} mensajes seleccionados"
+                        text = if (deletingSelected) {
+                            "Eliminando…"
+                        } else {
+                            when (selectedIndexes.size) {
+                                0 -> "Ningún mensaje seleccionado"
+                                1 -> "1 mensaje seleccionado"
+                                else -> "${selectedIndexes.size} mensajes seleccionados"
+                            }
                         },
                         color = White,
                         fontFamily = Inter,
@@ -462,6 +569,7 @@ fun SmsScreen(
                                     messages.map { it.index }.toSet()
                                 }
                             },
+                            enabled = !deletingSelected,
                             modifier = Modifier.weight(1f)
                         )
                         CrystalButton(
@@ -470,6 +578,7 @@ fun SmsScreen(
                                 selecting = false
                                 selectedIndexes = emptySet()
                             },
+                            enabled = !deletingSelected,
                             modifier = Modifier.weight(1f)
                         )
                         CrystalButton(
@@ -480,7 +589,7 @@ fun SmsScreen(
                             },
                             onClick = { showDeleteSelected = true },
                             style = ButtonStyle.Danger,
-                            enabled = selectedIndexes.isNotEmpty(),
+                            enabled = selectedIndexes.isNotEmpty() && !deletingSelected,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -505,7 +614,7 @@ fun SmsScreen(
                         fontFamily = Inter,
                         fontSize = FontBody
                     )
-                    messages.isEmpty() -> Text(
+                    inboxRows.isEmpty() -> Text(
                         text = "Bandeja vacía",
                         color = SecondaryText,
                         fontFamily = Inter,
@@ -515,11 +624,11 @@ fun SmsScreen(
                     )
                     else -> {
                         Column {
-                            messages.forEachIndexed { index, message ->
+                            inboxRows.forEachIndexed { index, message ->
                                 if (index > 0) {
                                     HorizontalDivider(
-                                        color = White.copy(alpha = 0.06f),
-                                        thickness = 1.dp
+                                        color = White.copy(alpha = GridLineAlpha),
+                                        thickness = DividerHeight
                                     )
                                 }
                                 SmsRow(
@@ -527,15 +636,17 @@ fun SmsScreen(
                                     selecting = selecting,
                                     selected = message.index in selectedIndexes,
                                     onClick = {
-                                        if (selecting) {
-                                            selectedIndexes = if (message.index in selectedIndexes) {
-                                                selectedIndexes - message.index
+                                        if (!deletingSelected) {
+                                            if (selecting) {
+                                                selectedIndexes = if (message.index in selectedIndexes) {
+                                                    selectedIndexes - message.index
+                                                } else {
+                                                    selectedIndexes + message.index
+                                                }
                                             } else {
-                                                selectedIndexes + message.index
+                                                threadPhone = message.phone
+                                                markThreadRead(message.phone)
                                             }
-                                        } else {
-                                            threadPhone = message.phone
-                                            markThreadRead(message.phone)
                                         }
                                     }
                                 )
@@ -565,7 +676,7 @@ fun SmsScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 320.dp)
+                        .heightIn(max = SheetMaxHeight)
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
@@ -626,7 +737,8 @@ fun SmsScreen(
                         }
                     }.onSuccess {
                         storedHistory = storedHistory.filterNot {
-                            it.date == deleteItem.date && it.content == deleteItem.content &&
+                            it.phone == phone && it.date == deleteItem.date &&
+                                it.content == deleteItem.content &&
                                 it.outgoing == deleteItem.outgoing
                         }
                         toastHost.show("Mensaje eliminado")
@@ -664,7 +776,7 @@ private fun HeaderCircleButton(
 ) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(ButtonHeight)
             .glassSurface(CircleShape)
             .border(BorderWidth, GlassBorder, CircleShape)
             .pressEffect(
@@ -696,12 +808,12 @@ private fun SmsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(RowHighlightRadius))
             .background(
                 if (selected) Emerald.copy(alpha = 0.08f) else Color.Transparent,
-                RoundedCornerShape(12.dp)
+                RoundedCornerShape(RowHighlightRadius)
             )
-            .pressEffect(shape = RoundedCornerShape(12.dp), onClick = onClick)
+            .pressEffect(shape = RoundedCornerShape(RowHighlightRadius), onClick = onClick)
             .padding(SpaceXS),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -758,7 +870,7 @@ private fun SmsRow(
                     text = fmtSmsDate(message.date),
                     color = SecondaryText,
                     fontFamily = Inter,
-                    fontSize = 12.sp,
+                    fontSize = FontLabel,
                     maxLines = 1
                 )
             }
@@ -816,24 +928,24 @@ private fun ThreadView(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth(0.85f)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(FieldShape)
                             .then(
                                 if (item.outgoing) {
                                     Modifier.background(
                                         Emerald.copy(alpha = 0.18f),
-                                        RoundedCornerShape(16.dp)
+                                        FieldShape
                                     )
                                 } else {
-                                    Modifier.glassSurface(RoundedCornerShape(16.dp))
+                                    Modifier.glassSurface(FieldShape)
                                 }
                             )
-                            .border(BorderWidth, GlassBorder, RoundedCornerShape(16.dp))
+                            .border(BorderWidth, GlassBorder, FieldShape)
                             // 2026-12-01 (M-ANIM-03): la forma real de la
                             // burbuja. Sin `shape`, pressEffect recortaba
                             // con su estadio por defecto y mordía ~5 dp en
                             // burbujas de 3 líneas y ~18 dp en las de 5.
                             .pressEffect(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = FieldShape,
                                 onClick = { onBubbleClick(item) }
                             )
                             .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -848,7 +960,7 @@ private fun ThreadView(
                             text = fmtSmsDate(item.date),
                             color = SecondaryText,
                             fontFamily = JetBrainsMono,
-                            fontSize = 11.sp,
+                            fontSize = FontChipSmall,
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }

@@ -317,14 +317,18 @@ class RouterSocketBinder(context: Context) {
 
     /** Crea un socket TCP ya amarrado (para los sondeos de descubrimiento). */
     fun createBoundSocket(host: String, port: Int, timeoutMs: Int): Socket? {
+        val socket = Socket()
         return try {
-            val socket = Socket()
             socket.soTimeout = timeoutMs
             val bound = bindSocket(socket, host)
-            if (!bound) return null
+            if (!bound) {
+                socket.close()
+                return null
+            }
             socket.connect(java.net.InetSocketAddress(host, port), timeoutMs)
             socket
         } catch (_: Exception) {
+            runCatching { socket.close() }
             null
         }
     }

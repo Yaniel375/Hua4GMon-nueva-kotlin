@@ -31,7 +31,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Mint
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
@@ -93,6 +93,11 @@ fun BandsScreen(
     val chosen = bandLockState.selected.sorted()
     val countText = buildAnnotatedString {
         when {
+            // Carga inicial (o relectura tras error): la lista aún no
+            // se conoce; no afirmar AUTO antes de leer el router.
+            bandLockState.bands.isEmpty() && bandLockState.busy -> append(
+                "Leyendo la configuración del router…"
+            )
             chosen.isEmpty() -> append(
                 "Ninguna banda marcada: el módem elige automáticamente."
             )
@@ -101,7 +106,7 @@ fun BandsScreen(
                 withStyle(SpanStyle(color = White, fontWeight = FontWeight.Bold)) {
                     append("B${chosen[0]}")
                 }
-                append(". Pulsa «Aplicar fijación» para fijarlas.")
+                append(". Pulsa «Aplicar fijación» para fijarla.")
             }
             else -> {
                 append("${chosen.size} bandas marcadas: ")
@@ -119,7 +124,7 @@ fun BandsScreen(
     ScreenScaffold(
         isDemo = isDemo,
         showDemoPill = false,
-        glowColor = Mint,
+        glowColor = Emerald,
         glowAlpha = GlowAlpha,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {

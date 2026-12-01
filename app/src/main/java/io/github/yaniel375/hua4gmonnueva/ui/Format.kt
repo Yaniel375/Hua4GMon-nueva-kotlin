@@ -1,23 +1,16 @@
 package io.github.yaniel375.hua4gmonnueva.ui
 
 import androidx.compose.ui.graphics.Color
-import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
-import io.github.yaniel375.hua4gmonnueva.data.Snapshot
-import io.github.yaniel375.hua4gmonnueva.data.humanizeError
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityBad
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityExcellent
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityFair
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityGood
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
-import kotlin.math.min
 import kotlin.math.roundToLong
 
 /**
@@ -35,13 +28,6 @@ fun fmtNum(value: Double?, decimals: Int = 0): String {
     val s = String.format(Locale.US, "%.${decimals}f", value).replace(".", ",")
     // Signo menos U+2212 de la vista (H-M9), no guion U+002D.
     return if (s.startsWith("-")) "−" + s.substring(1) else s
-}
-
-/** Como f"{v:g}" de Python: sin ceros a la derecha, con coma decimal. */
-fun fmtG(value: Double?): String {
-    if (value == null || !value.isFinite()) return "—"
-    val s = if (value == kotlin.math.floor(value)) value.toLong().toString() else value.toString()
-    return s.replace(".", ",")
 }
 
 /** Velocidad en B/s → «1,5 KB/s», «12,3 MB/s» (core/format.py). */
@@ -192,39 +178,13 @@ fun coverageBars(rsrp: Double?): Int {
     }
 }
 
-/** Texto y color del estado de conexión (hero de Inicio, Conexión). */
-fun connectionStatusText(status: ConnectionStatus): Pair<String, Color> = when (status) {
-    ConnectionStatus.Idle -> "Sin conexión" to SecondaryText
-    ConnectionStatus.Connecting -> "Conectando…" to Amber
-    ConnectionStatus.Connected -> "Conectado" to Emerald
-    is ConnectionStatus.Reconnecting -> "Reconectando…" to Amber
-    is ConnectionStatus.Fatal -> "Error: ${humanizeError(status.error)}" to Red
-}
-
 /** RAT del núcleo → etiqueta en español («lte» → «4G LTE»). */
 fun ratLabelEs(rat: String): String = when (rat) {
     "lte" -> "4G LTE"
+    "lte_ca" -> "4G LTE+"
+    "none" -> "Sin red"
     "nr_nsa" -> "5G NSA"
     "nr_sa" -> "5G SA"
     "" -> "—"
     else -> rat.uppercase(Locale.US)
-}
-
-/**
- * Ancho total de banda (carrier aggregation) y fracción sobre 20 MHz.
- * De la lista de portadoras, o del campo dlBandwidth («20 MHz»).
- */
-fun totalBandwidth(snap: Snapshot): Pair<String, Float> {
-    val carriers = snap.lteCarriers
-    if (carriers.isNotEmpty()) {
-        val total = carriers.sumOf { it.bandwidth }
-        return "${fmtG(total)} MHz" to min(1f, (total / 20.0).toFloat())
-    }
-    val bw = snap.dlBandwidth.trim()
-    if (bw.isNotEmpty()) {
-        val text = bw.replace("MHz", " MHz")
-        val value = bw.lowercase(Locale.US).replace("mhz", "").trim().toDoubleOrNull()
-        return text to if (value != null) min(1f, (value / 20.0).toFloat()) else 0f
-    }
-    return "—" to 0f
 }

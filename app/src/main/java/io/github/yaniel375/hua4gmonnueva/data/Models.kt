@@ -161,17 +161,6 @@ data class Snapshot(
             return if (band.all { it.isDigit() } && band.isNotEmpty()) "n$band" else band
         }
 
-    fun nrSummary(): String {
-        fun num(v: Number?): String = if (v == null) "-" else "${v.toDouble().toString().trimEnd('0').trimEnd('.')}"
-        val parts = mutableListOf<String>()
-        if (nrBandLabel.isNotEmpty()) parts.add(nrBandLabel)
-        if (nrBandwidth.isNotEmpty()) parts.add(nrBandwidth)
-        parts.add("RSRP ${num(nrRsrp)} / SINR ${num(nrSinr)}")
-        if (nrArfcn != null && nrArfcn != 0) parts.add("ARFCN $nrArfcn")
-        if (nrPci != null) parts.add("PCI $nrPci")
-        return parts.joinToString(" · ")
-    }
-
     /** 'B3+B1' — compacto, sin cirílico (para CSV y registros). */
     val bandsCompact: String
         get() = bands.joinToString("+") { "B$it" }

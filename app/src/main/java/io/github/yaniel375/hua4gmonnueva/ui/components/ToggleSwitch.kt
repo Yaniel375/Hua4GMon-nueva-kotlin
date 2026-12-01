@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -127,6 +128,14 @@ fun ToggleSwitch(
         animationSpec = motionSpec(PressMs, CssEase, reduced),
         label = "knobPress"
     )
+    // F-02 (360-F): deshabilitado se veía igual que habilitado (el
+    // `clickable(enabled = ...)` bloquea el toque pero nada lo
+    // mostraba). Misma atenuación que CrystalButton (alfa 0,45).
+    val disabledAlpha by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0.45f,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "disabledAlpha"
+    )
     Box(
         modifier = modifier
             .size(width, height)
@@ -137,7 +146,8 @@ fun ToggleSwitch(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null
-            ) { onToggle() },
+            ) { onToggle() }
+            .alpha(disabledAlpha),
         contentAlignment = Alignment.CenterStart
     ) {
         Box(
@@ -157,9 +167,15 @@ fun ToggleSwitch(
 fun SmallToggleSwitch(
     active: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // F-01 (360-F): sin `enabled` la variante pequeña ignoraba el
+    // `enabled = !state.busy` de la fila (BandLockPanel.kt:593): la
+    // fila bloqueaba su `pressEffect` pero el interruptor seguía
+    // cambiando la selección durante la aplicación. Cableado en
+    // BandLockPanel (:475/:477) por el coordinador (P-F1).
+    enabled: Boolean = true
 ) {
-    ToggleSwitch(active = active, onToggle = onToggle, modifier = modifier, small = true)
+    ToggleSwitch(active = active, onToggle = onToggle, modifier = modifier, small = true, enabled = enabled)
 }
 
 /** Variante diminuta (38 × 22 dp) para las filas compactas de Red. */
@@ -167,7 +183,9 @@ fun SmallToggleSwitch(
 fun TinyToggleSwitch(
     active: Boolean,
     onToggle: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // F-01 (360-F): igual que SmallToggleSwitch.
+    enabled: Boolean = true
 ) {
-    ToggleSwitch(active = active, onToggle = onToggle, modifier = modifier, tiny = true)
+    ToggleSwitch(active = active, onToggle = onToggle, modifier = modifier, tiny = true, enabled = enabled)
 }

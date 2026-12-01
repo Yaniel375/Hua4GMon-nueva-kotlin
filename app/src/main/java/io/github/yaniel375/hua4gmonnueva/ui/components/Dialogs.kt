@@ -271,9 +271,12 @@ fun InfoDialog(
  * listas blancas en Red, que no es un diálogo genérico).
  */
 @Composable
-fun SheetCard(content: @Composable () -> Unit) {
+fun SheetCard(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(start = SpaceM, end = SpaceM, bottom = SpaceM)
             .shadow(CardElevation, RoundedCornerShape(PopupRadius))

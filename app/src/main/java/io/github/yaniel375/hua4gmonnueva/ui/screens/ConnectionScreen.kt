@@ -58,6 +58,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeightLarge
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ConnectionFieldBackground
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FieldShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontButton
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontCaption
@@ -246,9 +247,9 @@ fun ConnectionScreen(
                 Box(
                     modifier = Modifier
                         .size(ButtonHeight)
-                        .clip(RoundedCornerShape(16.dp))
-                        .glassSurface(RoundedCornerShape(16.dp))
-                        .border(BorderWidth, GlassBorder, RoundedCornerShape(16.dp)),
+                        .clip(FieldShape)
+                        .glassSurface(FieldShape)
+                        .border(BorderWidth, GlassBorder, FieldShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -416,7 +417,18 @@ fun ConnectionScreen(
                 onConnectReal(host.trim(), username.trim(), password, savePassword)
             },
             style = ButtonStyle.Primary,
-            enabled = !busy && !searching,
+            // A-01 (auditoría 360°): `busy` solo se pone a true
+            // cuando el estado pasa a Connecting, pero
+            // MainActivity.connectReal() crea antes la sesión
+            // (amarre a la Wi-Fi, segundos) sin cambiar el estado:
+            // sin esta guarda un segundo toque lanzaba otra
+            // createRealSession + swapDataSource + connect().
+            // `awaitingConnection` se pone a true de forma síncrona
+            // en el onClick y solo se limpia con Connected/Fatal,
+            // así que cubre todo el intento. No hay bloqueo
+            // permanente: el amarre tiene timeout y su fallo llega
+            // como Fatal, que limpia la guarda.
+            enabled = !busy && !searching && !awaitingConnection,
             modifier = Modifier.fillMaxWidth().staggeredEnter(2)
         )
         Row(
@@ -433,7 +445,10 @@ fun ConnectionScreen(
                     toastHost.show("Modo de prueba · datos simulados")
                     onUseDemo()
                 },
-                enabled = !busy && !searching,
+                // A-01 (auditoría 360°): misma guarda que
+                // «Conectar»: connectDemo() tampoco cambia el estado
+                // a Connecting de forma síncrona.
+                enabled = !busy && !searching && !awaitingConnection,
                 modifier = Modifier.weight(1.5f)
             )
             CrystalButton(

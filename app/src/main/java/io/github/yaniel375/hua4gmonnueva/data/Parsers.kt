@@ -7,21 +7,9 @@ package io.github.yaniel375.hua4gmonnueva.data
  * Unidad de frecuencia: «MHz» (decisión: nunca «МГц», H-10).
  */
 
-// Validación básica IPv4. La comprobación completa de rango está en isValidIp.
-private val IpRegex = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
 // Número con signo de comparación opcional («>=-51dBm», «<-140dBm») y sufijo de unidades.
 private val NumberRegex = Regex("""(?:[<>]=?)?\s*(-?\d+(?:\.\d+)?)\s*[a-zA-Z%/]*""")
 private val BandwidthRegex = Regex("""\d+(?:\.\d+)?\s*MHz""", RegexOption.IGNORE_CASE)
-
-fun isValidIp(s: String): Boolean {
-    if (s.isEmpty() || !IpRegex.matches(s)) return false
-    return try {
-        val parts = s.split(".").map { it.toInt() }
-        parts.size == 4 && parts.all { it in 0..255 }
-    } catch (_: NumberFormatException) {
-        false
-    }
-}
 
 /** Extracción estricta de un número. Entiende valores límite («>=-51dBm»). */
 fun extractNumber(value: Any?): Double? {
@@ -84,15 +72,6 @@ fun parseNci(raw: Any?): Long? {
     return nci
 }
 
-fun parseAntennaValue(label: String): Int? {
-    val base = label.substringBefore("(").trim()
-    AntennaMode.entries.firstOrNull { it.labelEs == base }?.let { return it.code }
-    // Compatibilidad con las etiquetas rusas del núcleo original.
-    mapOf("Авто" to 3, "Внутренняя" to 0, "Внешняя" to 1, "Смешанная" to 2)[base]?.let { return it }
-    val m = Regex("""\((\d+)\)""").find(label)
-    return m?.groupValues?.get(1)?.toIntOrNull()
-}
-
 /** EARFCN (canal DL) → número de banda LTE, o null si no está definido. */
 fun earfcnToBand(earfcn: Any?): Int? {
     val e = try {
@@ -124,16 +103,6 @@ fun earfcnToFreqMhz(earfcn: Any?): Double? {
     val info = LteBandTable[band] ?: return null
     return ((info.fLowMhz + 0.1 * (n - info.offsDl)) * 10).let {
         kotlin.math.round(it) / 10.0
-    }
-}
-
-/** Etiqueta de banda para listas: 'B3 (1800 MHz)', 'B38 (TDD 2600)'. */
-fun lteBandLabel(band: Int, mhz: String = "MHz"): String {
-    val info = LteBandTable[band] ?: return "B$band"
-    return when (info.duplex) {
-        "TDD" -> "B$band (TDD ${info.name})"
-        "SDL" -> "B$band (SDL ${info.name})"
-        else -> if (info.name.all { it.isDigit() }) "B$band (${info.name} $mhz)" else "B$band (${info.name})"
     }
 }
 
@@ -204,14 +173,6 @@ fun formatBandList(bands: Iterable<Int>): String {
     return "CA: " + parts.joinToString(" + ")
 }
 
-/** Etiqueta legible de la banda o bandas activas (ver activeBands). */
-fun formatBandLabel(bandRaw: Any?, earfcn: Any? = null, known: Iterable<Int>? = null): String {
-    val active = activeBands(bandRaw, earfcn, known)
-    if (active.isNotEmpty()) return formatBandList(active)
-    if (bandRaw != null && bandRaw != "" && bandRaw != "-") return bandRaw.toString().trim()
-    return "-"
-}
-
 /** Primer valor no vacío de la lista de claves posibles. */
 fun firstPresent(data: Any?, keys: Iterable<String>): Any? {
     if (data !is Map<*, *>) return null
@@ -256,21 +217,6 @@ fun formatModulation(raw: Any?, uplink: Boolean = false): String? {
     return null
 }
 
-// TM (Transmission Mode, 3GPP TS 36.213) — esquema de transmisión,
-// NO número de antenas.
-private val TmLabels: Map<Int, String> = mapOf(
-    1 to "SISO",
-    2 to "Tx diversity",
-    3 to "MIMO open-loop",
-    4 to "MIMO closed-loop",
-    5 to "MU-MIMO",
-    6 to "closed-loop rank 1",
-    7 to "beamforming 1-layer",
-    8 to "beamforming 2-layer",
-    9 to "MIMO up to 8 layers",
-    10 to "CoMP up to 8 layers"
-)
-
 /** 'TM[4]' / '4' / 'TM4' → 4. */
 fun parseTm(value: Any?): Int? {
     if (value == null || value == "") return null
@@ -278,25 +224,6 @@ fun parseTm(value: Any?): Int? {
         .matchEntire(value.toString().trim()) ?: return null
     val g = m.groupValues[1].ifEmpty { m.groupValues[2] }
     return g.toIntOrNull()
-}
-
-fun formatRank(rank: Int?): String {
-    if (rank == null || rank !in 1..8) return "Sin datos confirmados"
-    return when (rank) {
-        1 -> "1 flujo"
-        in 2..4 -> "$rank flujos"
-        else -> "$rank flujos"
-    }
-}
-
-/** 'TM[4]' / '4' → 'MIMO closed-loop [TM4]'. Lo desconocido, tal cual. */
-fun formatMimo(value: Any?): String {
-    if (value == null || value == "") return "-"
-    val tm = parseTm(value) ?: return value.toString()
-    if (tm == 3) return "TM3 — sin realimentación"
-    if (tm == 4) return "TM4 — con realimentación"
-    val label = TmLabels[tm]
-    return if (label != null) "$label [TM$tm]" else "TM$tm"
 }
 
 /** Potencia PUSCH, dBm, de txpower ('PPusch:21dBm PPucch:9dBm' o '21dBm'). */

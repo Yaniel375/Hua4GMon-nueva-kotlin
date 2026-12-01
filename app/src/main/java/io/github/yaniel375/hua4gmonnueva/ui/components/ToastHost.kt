@@ -29,6 +29,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceM
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToastEnterMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToastExitMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ToastVisibleMs
@@ -69,9 +71,6 @@ class ToastHostState {
 }
 
 val LocalToastHost = staticCompositionLocalOf { ToastHostState() }
-
-/** Distancia del toast al borde inferior (vista v32). */
-private val ToastBottomOffset = 104.dp
 
 /** Fundido de entrada del toast: .25 s (la vista: opacidad .25 s;
  * el desplazamiento entra en .3 s, `ToastEnterMs`). */
@@ -120,7 +119,7 @@ fun ToastHost(
             Box(
                 modifier = Modifier
                     .glassSurface(PillShape)
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = SpaceM, vertical = SpaceCardGap)
             ) {
                 Text(
                     text = current ?: "",

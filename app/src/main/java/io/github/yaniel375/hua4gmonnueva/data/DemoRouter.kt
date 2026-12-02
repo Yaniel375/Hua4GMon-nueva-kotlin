@@ -574,6 +574,88 @@ class DemoModem(
         dhcpShowDnsSetting = settings.showDnsSetting ?: 1
     }
 
+    /**
+     * Seguridad del simulador (SOLO demo): cortafuegos con los
+     * valores por defecto DE LA LIBRERÍA (1/0/1/0/0, NO del
+     * módem real), DMZ apagada, UPnP encendido, SIP ALG
+     * encendido con puerto 5060 (HIPÓTESIS H-SEG-4: 5060 es el
+     * puerto estándar SIP, no un valor leído del E8372h-153) y
+     * una URL de ejemplo en el filtro URL (marcada demo).
+     */
+    var firewallMainSwitch: Int = 1
+    var firewallIpFilterSwitch: Int = 0
+    var firewallWanPortPingSwitch: Int = 1
+    var firewallUrlFilterSwitch: Int = 0
+    var firewallMacFilterSwitch: Int = 0
+    var dmzStatus: Int = 0
+    var dmzIpAddress: String = ""
+    var upnpStatus: Int = 1
+    var sipStatus: Int = 1
+    var sipPort: Int = 5060
+    var urlFilterRules: List<String> = listOf("ejemplo.com")
+
+    fun firewallSwitch(): Map<String, Any?> = mapOf(
+        "FirewallMainSwitch" to firewallMainSwitch.toString(),
+        "FirewallIPFilterSwitch" to firewallIpFilterSwitch.toString(),
+        "FirewallWanPortPingSwitch" to firewallWanPortPingSwitch.toString(),
+        "firewallurlfilterswitch" to firewallUrlFilterSwitch.toString(),
+        "firewallmacfilterswitch" to firewallMacFilterSwitch.toString()
+    )
+
+    fun setFirewallSwitch(settings: FirewallSwitchSettings) {
+        firewallMainSwitch = settings.firewallMainSwitch ?: 1
+        firewallIpFilterSwitch = settings.firewallIpFilterSwitch ?: 0
+        firewallWanPortPingSwitch = settings.firewallWanPortPingSwitch ?: 1
+        firewallUrlFilterSwitch = settings.firewallUrlFilterSwitch ?: 0
+        firewallMacFilterSwitch = settings.firewallMacFilterSwitch ?: 0
+    }
+
+    fun dmzSettings(): Map<String, Any?> = mapOf(
+        "DmzStatus" to dmzStatus.toString(),
+        "DmzIPAddress" to dmzIpAddress
+    )
+
+    fun setDmzSettings(settings: DmzSettings) {
+        dmzStatus = settings.status ?: 0
+        dmzIpAddress = settings.ipAddress ?: ""
+    }
+
+    fun upnpSettings(): Map<String, Any?> = mapOf(
+        "UpnpStatus" to upnpStatus.toString()
+    )
+
+    fun setUpnpSettings(settings: UpnpSettings) {
+        upnpStatus = settings.status ?: 0
+    }
+
+    fun sipSettings(): Map<String, Any?> = mapOf(
+        "SipStatus" to sipStatus.toString(),
+        "SipPort" to sipPort.toString()
+    )
+
+    fun setSipSettings(settings: SipSettings) {
+        sipStatus = settings.status ?: 0
+        sipPort = settings.port ?: 5060
+    }
+
+    /** Filtro URL del simulador: una URL de ejemplo (demo) con estado On. */
+    fun urlFilter(): Map<String, Any?> = mapOf(
+        "UrlFilterList" to urlFilterRules.map { url ->
+            mapOf<String, Any?>("Url" to url, "Status" to "1")
+        }
+    )
+
+    /** Solo lectura del simulador: sin reglas en filtro IP, servidores ni aplicaciones. */
+    fun lanIpFilter(): Map<String, Any?> = mapOf("LanIPFilterList" to emptyList<Any>())
+
+    fun virtualServers(): Map<String, Any?> = mapOf("VirtualServerList" to emptyList<Any>())
+
+    fun specialApplications(): Map<String, Any?> =
+        mapOf("SpecialApplicationList" to emptyList<Any>())
+
+    /** NAT del simulador: valor crudo «1» (qué modo es, sin verificar, D-SEG-2). */
+    fun natSettings(): Map<String, Any?> = mapOf("NATType" to "1")
+
     /** Conectar ahora en DEMO: enciende los datos, como el módem real. */
     fun dialUpDial() {
         checkOnline()
@@ -992,6 +1074,46 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
     override suspend fun setDhcpSettings(settings: DhcpSettings) {
         check().setDhcpSettings(settings)
     }
+
+    override suspend fun firewallSwitch(): Map<String, Any?> =
+        check().firewallSwitch()
+
+    override suspend fun setFirewallSwitch(settings: FirewallSwitchSettings) {
+        check().setFirewallSwitch(settings)
+    }
+
+    override suspend fun dmzSettings(): Map<String, Any?> =
+        check().dmzSettings()
+
+    override suspend fun setDmzSettings(settings: DmzSettings) {
+        check().setDmzSettings(settings)
+    }
+
+    override suspend fun upnpSettings(): Map<String, Any?> =
+        check().upnpSettings()
+
+    override suspend fun setUpnpSettings(settings: UpnpSettings) {
+        check().setUpnpSettings(settings)
+    }
+
+    override suspend fun sipSettings(): Map<String, Any?> =
+        check().sipSettings()
+
+    override suspend fun setSipSettings(settings: SipSettings) {
+        check().setSipSettings(settings)
+    }
+
+    override suspend fun urlFilter(): Map<String, Any?> = check().urlFilter()
+
+    override suspend fun lanIpFilter(): Map<String, Any?> = check().lanIpFilter()
+
+    override suspend fun virtualServers(): Map<String, Any?> =
+        check().virtualServers()
+
+    override suspend fun specialApplications(): Map<String, Any?> =
+        check().specialApplications()
+
+    override suspend fun natSettings(): Map<String, Any?> = check().natSettings()
 
     override suspend fun dialUpDial() {
         check().dialUpDial()

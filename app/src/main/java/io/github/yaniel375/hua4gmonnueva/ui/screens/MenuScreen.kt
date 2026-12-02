@@ -113,7 +113,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ThemeSwatchRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ThemeSwatchSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
-import kotlinx.coroutines.launch
 
 /**
  * Menú (rediseño 2026-11-30, §13): cabecera «Menú» +
@@ -133,12 +132,14 @@ import kotlinx.coroutines.launch
  * contraseña y resumen, con la guía rápida del módem) y
  * SEGURIDAD Y CONEXIÓN (Wi-Fi, pantalla con el nombre, la clave y los
  * ajustes de la red inalámbrica; Filtro MAC, pantalla con el modo
- * y la lista de equipos permitidos/bloqueados; Estado de conexión:
- * modelo Huawei E8372h-153, estado y host; Desconectar, fila roja
- * compacta, SIN confirmación: va directo a Conexión con el aviso
- * «Sesión cerrada · inicia sesión de nuevo»; Restaurar valores de
- * fábrica, fila roja con confirmación explícita: borra toda la
- * configuración del router y desconecta la app).
+ * y la lista de equipos permitidos/bloqueados; Seguridad, pantalla
+ * con el cortafuegos, la DMZ, UPnP, SIP ALG y el filtro URL;
+ * Estado de conexión: modelo Huawei E8372h-153, estado y host;
+ * Desconectar, fila roja compacta, SIN confirmación: va directo a
+ * Conexión con el aviso «Sesión cerrada · inicia sesión de nuevo»;
+ * Restaurar valores de fábrica, fila roja con confirmación
+ * explícita: borra toda la configuración del router y desconecta
+ * la app).
  *
  * Pie eliminado el 2026-12-01 a petición del usuario: el texto
  * «Hua4GMon · v1.5.0» anclado abajo cortaba la animación de
@@ -175,6 +176,7 @@ fun MenuScreen(
     onNavigateToPin: () -> Unit,
     onNavigateToDialUp: () -> Unit,
     onNavigateToDhcp: () -> Unit,
+    onNavigateToSecurity: () -> Unit,
     onRestored: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
@@ -324,6 +326,14 @@ fun MenuScreen(
                 sub = "Quién puede conectarse a la Wi-Fi",
                 chevron = true,
                 onClick = onNavigateToMacFilter
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Shield,
+                title = "Seguridad",
+                sub = "Cortafuegos, DMZ, UPnP y filtro URL",
+                chevron = true,
+                onClick = onNavigateToSecurity
             )
             MenuDivider()
             MenuRow(

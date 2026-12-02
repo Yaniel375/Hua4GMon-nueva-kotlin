@@ -521,3 +521,80 @@ class PinApi(private val session: HuaweiSession) {
         encrypted = true
     )
 }
+
+/**
+ * Seguridad (huawei-lte-api 2.0.1, api/Security.py). TODOS los
+ * POST van en TEXTO PLANO (sin cifrar): la librería usa
+ * `post_set` sin `is_encrypted` para todo `Security`, a
+ * diferencia de APN/PIN (cifrado). El filtro URL es SOLO
+ * LECTURA en v1: su POST es el GET reenviado íntegro, pero los
+ * nombres de etiquetas XML no están documentados en ninguna
+ * fuente (H-SEG-5) y escribirlo a ciegas es peligroso. No hay
+ * `bridgemode()`, `featureSwitch()`, `acl()`/`acls()` ni
+ * `macFilter()` (este último duplicaría el Filtro MAC
+ * existente, que vive en `wlan/multi-macfilter-settings`).
+ */
+class SecurityApi(private val session: HuaweiSession) {
+    /** GET security/firewall-switch (los 5 interruptores). */
+    suspend fun firewallSwitch(): Map<String, Any?> = session.get("security/firewall-switch")
+
+    /**
+     * POST security/firewall-switch (TEXTO PLANO, sin cifrar):
+     * envía SIEMPRE los 5 campos, en este orden (misma carga
+     * que `Security.set_firewall_switch`): FirewallMainSwitch,
+     * FirewallIPFilterSwitch, FirewallWanPortPingSwitch,
+     * firewallurlfilterswitch, firewallmacfilterswitch (los dos
+     * últimos en minúscula). Read-modify-write obligatorio: la
+     * pantalla reenvía los 5 valores leídos cambiando solo el
+     * tocado.
+     */
+    suspend fun setFirewallSwitch(settings: FirewallSwitchSettings): String =
+        session.post("security/firewall-switch", settings.toPostMap())
+
+    /** GET security/dmz (estado + IP del host DMZ). */
+    suspend fun dmz(): Map<String, Any?> = session.get("security/dmz")
+
+    /**
+     * POST security/dmz (TEXTO PLANO, sin cifrar): DmzStatus +
+     * DmzIPAddress, en este orden (misma carga que
+     * `Security.set_dmz`). Al desactivar se sigue enviando la
+     * última IP conocida (H-SEG-3).
+     */
+    suspend fun setDmz(settings: DmzSettings): String =
+        session.post("security/dmz", settings.toPostMap())
+
+    /** GET security/upnp (estado). */
+    suspend fun upnp(): Map<String, Any?> = session.get("security/upnp")
+
+    /** POST security/upnp (TEXTO PLANO, sin cifrar): UpnpStatus, único campo. */
+    suspend fun setUpnp(settings: UpnpSettings): String =
+        session.post("security/upnp", settings.toPostMap())
+
+    /** GET security/sip (estado + puerto SIP ALG). */
+    suspend fun sip(): Map<String, Any?> = session.get("security/sip")
+
+    /**
+     * POST security/sip (TEXTO PLANO, sin cifrar): SipStatus +
+     * SipPort, en este orden (misma carga que
+     * `Security.set_sip`). Sin puerto por defecto verificado
+     * (H-SEG-4): la pantalla pide escribirlo si el GET no lo trae.
+     */
+    suspend fun setSip(settings: SipSettings): String =
+        session.post("security/sip", settings.toPostMap())
+
+    /** GET security/url-filter (SOLO LECTURA en v1, ver H-SEG-5). */
+    suspend fun urlFilter(): Map<String, Any?> = session.get("security/url-filter")
+
+    /** GET security/lan-ip-filter (solo lectura: conteo de reglas). */
+    suspend fun lanIpFilter(): Map<String, Any?> = session.get("security/lan-ip-filter")
+
+    /** GET security/virtual-servers (solo lectura: conteo de reglas). */
+    suspend fun virtualServers(): Map<String, Any?> = session.get("security/virtual-servers")
+
+    /** GET security/special-applications (solo lectura: conteo de reglas). */
+    suspend fun specialApplications(): Map<String, Any?> =
+        session.get("security/special-applications")
+
+    /** GET security/nat (solo lectura: valor crudo de NATType, ver D-SEG-2). */
+    suspend fun nat(): Map<String, Any?> = session.get("security/nat")
+}

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.Delete
@@ -87,6 +88,8 @@ object AppIcons {
     val Router: ImageVector = Icons.Outlined.Router
     /** Servidor DNS de la fila «DHCP» del Menú (iconos de red). */
     val Dhcp: ImageVector = Icons.Outlined.Dns
+    /** Escudo de la fila «Seguridad» del Menú (cortafuegos, DMZ, UPnP). */
+    val Shield: ImageVector = Icons.Outlined.Shield
     /** Chevron de la fila «Escáner» y check de la opción elegida en la hoja Tema (Menú). */
     val ChevronLeft: ImageVector = Icons.Outlined.ChevronLeft
     val ChevronRight: ImageVector = Icons.Outlined.ChevronRight

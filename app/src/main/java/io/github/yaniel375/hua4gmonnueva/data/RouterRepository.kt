@@ -409,6 +409,22 @@ class RouterRepository(
     suspend fun setDhcpSettings(settings: DhcpSettings): DhcpSettings? =
         dataSource.setDhcpSettings(settings)
 
+    /** Seguridad (`security/firewall-switch`, `security/dmz`, `security/upnp`, `security/sip`). */
+    suspend fun securitySettings(): SecuritySettings = dataSource.securitySettings()
+
+    suspend fun setFirewallSwitch(
+        settings: FirewallSwitchSettings
+    ): FirewallSwitchSettings? = dataSource.setFirewallSwitch(settings)
+
+    suspend fun setDmzSettings(settings: DmzSettings): DmzSettings? =
+        dataSource.setDmzSettings(settings)
+
+    suspend fun setUpnpSettings(settings: UpnpSettings): UpnpSettings? =
+        dataSource.setUpnpSettings(settings)
+
+    suspend fun setSipSettings(settings: SipSettings): SipSettings? =
+        dataSource.setSipSettings(settings)
+
     suspend fun dialUpDial() = dataSource.dialUpDial()
 
     suspend fun registerState(): RegisterState = dataSource.registerState()
@@ -637,6 +653,22 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun setDhcpSettings(settings: DhcpSettings): DhcpSettings? =
         repository.setDhcpSettings(settings)
+
+    /** Seguridad (`security/firewall-switch`, `security/dmz`, `security/upnp`, `security/sip`). */
+    suspend fun securitySettings(): SecuritySettings = repository.securitySettings()
+
+    suspend fun setFirewallSwitch(
+        settings: FirewallSwitchSettings
+    ): FirewallSwitchSettings? = repository.setFirewallSwitch(settings)
+
+    suspend fun setDmzSettings(settings: DmzSettings): DmzSettings? =
+        repository.setDmzSettings(settings)
+
+    suspend fun setUpnpSettings(settings: UpnpSettings): UpnpSettings? =
+        repository.setUpnpSettings(settings)
+
+    suspend fun setSipSettings(settings: SipSettings): SipSettings? =
+        repository.setSipSettings(settings)
 
     suspend fun dialUpDial() = repository.dialUpDial()
 

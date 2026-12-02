@@ -100,6 +100,32 @@ interface RouterClient {
     suspend fun dhcpSettings(): Map<String, Any?>
     /** POST dhcp/settings (texto plano): los diez campos siempre. */
     suspend fun setDhcpSettings(settings: DhcpSettings)
+    /** GET security/firewall-switch (los 5 interruptores del cortafuegos). */
+    suspend fun firewallSwitch(): Map<String, Any?>
+    /** POST security/firewall-switch (texto plano): los cinco campos siempre. */
+    suspend fun setFirewallSwitch(settings: FirewallSwitchSettings)
+    /** GET security/dmz (estado + IP del host DMZ). */
+    suspend fun dmzSettings(): Map<String, Any?>
+    /** POST security/dmz (texto plano): DmzStatus + DmzIPAddress. */
+    suspend fun setDmzSettings(settings: DmzSettings)
+    /** GET security/upnp (estado). */
+    suspend fun upnpSettings(): Map<String, Any?>
+    /** POST security/upnp (texto plano): UpnpStatus. */
+    suspend fun setUpnpSettings(settings: UpnpSettings)
+    /** GET security/sip (estado + puerto SIP ALG). */
+    suspend fun sipSettings(): Map<String, Any?>
+    /** POST security/sip (texto plano): SipStatus + SipPort. */
+    suspend fun setSipSettings(settings: SipSettings)
+    /** GET security/url-filter (SOLO LECTURA en v1: su POST no está documentado, H-SEG-5). */
+    suspend fun urlFilter(): Map<String, Any?>
+    /** GET security/lan-ip-filter (solo lectura). */
+    suspend fun lanIpFilter(): Map<String, Any?>
+    /** GET security/virtual-servers (solo lectura). */
+    suspend fun virtualServers(): Map<String, Any?>
+    /** GET security/special-applications (solo lectura). */
+    suspend fun specialApplications(): Map<String, Any?>
+    /** GET security/nat (solo lectura). */
+    suspend fun natSettings(): Map<String, Any?>
     /** POST dialup/dial {Action: 1} (conectar ahora). */
     suspend fun dialUpDial()
     /** GET net/register (estado de registro del operador). */
@@ -119,6 +145,7 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     private val monitoring = MonitoringApi(session)
     private val dialUp = DialUpApi(session)
     private val dhcp = DhcpApi(session)
+    private val security = SecurityApi(session)
     private val sms = SmsApi(session)
     private val wlan = WlanApi(session)
     private val onlineUpdate = OnlineUpdateApi(session)
@@ -274,6 +301,33 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     override suspend fun setDhcpSettings(settings: DhcpSettings) {
         dhcp.setSettings(settings)
     }
+
+    override suspend fun firewallSwitch(): Map<String, Any?> = security.firewallSwitch()
+    override suspend fun setFirewallSwitch(settings: FirewallSwitchSettings) {
+        security.setFirewallSwitch(settings)
+    }
+
+    override suspend fun dmzSettings(): Map<String, Any?> = security.dmz()
+    override suspend fun setDmzSettings(settings: DmzSettings) {
+        security.setDmz(settings)
+    }
+
+    override suspend fun upnpSettings(): Map<String, Any?> = security.upnp()
+    override suspend fun setUpnpSettings(settings: UpnpSettings) {
+        security.setUpnp(settings)
+    }
+
+    override suspend fun sipSettings(): Map<String, Any?> = security.sip()
+    override suspend fun setSipSettings(settings: SipSettings) {
+        security.setSip(settings)
+    }
+
+    override suspend fun urlFilter(): Map<String, Any?> = security.urlFilter()
+    override suspend fun lanIpFilter(): Map<String, Any?> = security.lanIpFilter()
+    override suspend fun virtualServers(): Map<String, Any?> = security.virtualServers()
+    override suspend fun specialApplications(): Map<String, Any?> =
+        security.specialApplications()
+    override suspend fun natSettings(): Map<String, Any?> = security.nat()
 
     override suspend fun dialUpDial() {
         dialUp.dial()
@@ -536,6 +590,28 @@ interface RouterDataSource {
      */
     suspend fun dhcpSettings(): DhcpSettings
     suspend fun setDhcpSettings(settings: DhcpSettings): DhcpSettings?
+    /**
+     * Seguridad (Settings › Security: `security/firewall-switch`,
+     * `security/dmz`, `security/upnp`, `security/sip`,
+     * `security/url-filter` + los 4 de solo lectura). La lectura
+     * agregada lee los 4 con escritura; si uno de ellos falla, la
+     * lectura entera falla. El filtro URL y los 4 de solo lectura
+     * se leen con runCatching: si el firmware no los trae
+     * (100002), quedan en null y la pantalla esconde esa sección.
+     * Las escrituras devuelven lo releído o null si el POST pasó
+     * pero la relectura no llegó (null NO es un error, es
+     * «enviado sin confirmar»; la pantalla lo dice así y no finge
+     * éxito). El filtro URL es SOLO LECTURA en v1: su POST no
+     * está documentado en ninguna fuente (H-SEG-5) y escribirlo
+     * a ciegas es peligroso. Cambiar el cortafuegos o la DMZ
+     * puede dejar al teléfono sin entrar a 192.168.8.1: la
+     * pantalla lo advierte y la relectura 5×2 s lo cubre.
+     */
+    suspend fun securitySettings(): SecuritySettings
+    suspend fun setFirewallSwitch(settings: FirewallSwitchSettings): FirewallSwitchSettings?
+    suspend fun setDmzSettings(settings: DmzSettings): DmzSettings?
+    suspend fun setUpnpSettings(settings: UpnpSettings): UpnpSettings?
+    suspend fun setSipSettings(settings: SipSettings): SipSettings?
     suspend fun dialUpDial()
     /** Estado de registro (`net/register`, solo lectura). */
     suspend fun registerState(): RegisterState
@@ -1407,6 +1483,119 @@ class RouterSession(
     ): DhcpSettings? = mutex.withLock {
         requireClient().setDhcpSettings(settings)
         rereadDhcpSettingsLocked()
+    }
+
+    // ---- seguridad (cortafuegos, DMZ, UPnP, SIP ALG, filtro URL) ----
+
+    override suspend fun securitySettings(): SecuritySettings = mutex.withLock {
+        val c = requireClient()
+        val firewall = parseFirewallSwitch(c.firewallSwitch())
+        val dmz = parseDmz(c.dmzSettings())
+        val upnp = parseUpnp(c.upnpSettings())
+        val sip = parseSip(c.sipSettings())
+        val urlFilter = runCatching { parseUrlFilter(c.urlFilter()) }.getOrNull()
+        val lanIpFilterCount = runCatching { countRules(c.lanIpFilter()) }.getOrNull()
+        val virtualServersCount = runCatching { countRules(c.virtualServers()) }.getOrNull()
+        val specialApplicationsCount =
+            runCatching { countRules(c.specialApplications()) }.getOrNull()
+        val natType = runCatching { parseNatType(c.natSettings()) }.getOrNull()
+        SecuritySettings(
+            firewall = firewall,
+            dmz = dmz,
+            upnp = upnp,
+            sip = sip,
+            urlFilter = urlFilter,
+            lanIpFilterCount = lanIpFilterCount,
+            virtualServersCount = virtualServersCount,
+            specialApplicationsCount = specialApplicationsCount,
+            natType = natType
+        )
+    }
+
+    /**
+     * Relectura tras una escritura de `security/firewall-switch`
+     * (hasta 5 intentos, 2 s entre ellos, patrón Wi-Fi/DHCP):
+     * el cambio puede cortar el acceso unos segundos. Si no
+     * llega, null («enviado sin confirmar»), no un error.
+     */
+    private suspend fun rereadFirewallSwitchLocked(): FirewallSwitchSettings? {
+        repeat(5) {
+            delay(2000)
+            runCatching { parseFirewallSwitch(requireClient().firewallSwitch()) }
+                .onSuccess { return it }
+        }
+        return null
+    }
+
+    override suspend fun setFirewallSwitch(
+        settings: FirewallSwitchSettings
+    ): FirewallSwitchSettings? = mutex.withLock {
+        requireClient().setFirewallSwitch(settings)
+        rereadFirewallSwitchLocked()
+    }
+
+    /**
+     * Relectura tras una escritura de `security/dmz` (hasta 5
+     * intentos, 2 s entre ellos, patrón Wi-Fi/DHCP). La IP LAN
+     * no cambia, así que null aquí sí es «sin confirmar», no
+     * «esperado» como en DHCP.
+     */
+    private suspend fun rereadDmzLocked(): DmzSettings? {
+        repeat(5) {
+            delay(2000)
+            runCatching { parseDmz(requireClient().dmzSettings()) }
+                .onSuccess { return it }
+        }
+        return null
+    }
+
+    override suspend fun setDmzSettings(
+        settings: DmzSettings
+    ): DmzSettings? = mutex.withLock {
+        requireClient().setDmzSettings(settings)
+        rereadDmzLocked()
+    }
+
+    /**
+     * Relectura tras una escritura de `security/upnp` (hasta 3
+     * intentos, 1 s entre ellos, patrón Dial-Up): el cambio no
+     * corta el acceso.
+     */
+    private suspend fun rereadUpnpLocked(): UpnpSettings? {
+        repeat(3) {
+            runCatching { parseUpnp(requireClient().upnpSettings()) }
+                .onSuccess { return it }
+            delay(1000)
+        }
+        return null
+    }
+
+    override suspend fun setUpnpSettings(
+        settings: UpnpSettings
+    ): UpnpSettings? = mutex.withLock {
+        requireClient().setUpnpSettings(settings)
+        rereadUpnpLocked()
+    }
+
+    /**
+     * Relectura tras una escritura de `security/sip` (hasta 3
+     * intentos, 1 s entre ellos, patrón Dial-Up): el cambio no
+     * corta el acceso.
+     */
+    private suspend fun rereadSipLocked(): SipSettings? {
+        repeat(3) {
+            runCatching { parseSip(requireClient().sipSettings()) }
+                .onSuccess { return it }
+            delay(1000)
+        }
+        return null
+    }
+
+    override suspend fun setSipSettings(
+        settings: SipSettings
+    ): SipSettings? = mutex.withLock {
+        requireClient().setSipSettings(settings)
+        rereadSipLocked()
     }
 
     /**

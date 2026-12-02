@@ -67,6 +67,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.MenuScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.PinScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.NetworkScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.QuickSetupScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.SecurityScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SmsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.WifiScreen
@@ -308,12 +309,12 @@ fun Hua4GMonApp(activity: MainActivity) {
         current == NavDestination.Bands || current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
     // Wi-Fi, Filtro MAC, APN, Configuración rápida, Conexión
-    // móvil y DHCP no son ítem de ninguna barra (como SMS): ningún ítem queda activo.
+    // móvil, DHCP y Seguridad no son ítem de ninguna barra (como SMS): ningún ítem queda activo.
     val barCurrent: NavDestination? =
         if (current == NavDestination.Sms || current == NavDestination.Wifi ||
             current == NavDestination.MacFilter || current == NavDestination.Apn ||
             current == NavDestination.QuickSetup || current == NavDestination.DialUp ||
-            current == NavDestination.Dhcp
+            current == NavDestination.Dhcp || current == NavDestination.Security
         ) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
@@ -445,6 +446,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onNavigateToDhcp = {
                             navController.navigate(NavDestination.Dhcp.route) { launchSingleTop = true }
                         },
+                        onNavigateToSecurity = {
+                            navController.navigate(NavDestination.Security.route) { launchSingleTop = true }
+                        },
                         onRestored = {
                             doDisconnect(
                                 "El router se está restaurando · " +
@@ -525,6 +529,16 @@ fun Hua4GMonApp(activity: MainActivity) {
                                 "La IP del router cambió a $newIp · " +
                                     "conéctate de nuevo con la IP nueva"
                             )
+                        }
+                    )
+                }
+                composable(NavDestination.Security.route) {
+                    SecurityScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() },
+                        onNavigateToMacFilter = {
+                            navController.navigate(NavDestination.MacFilter.route) { launchSingleTop = true }
                         }
                     )
                 }

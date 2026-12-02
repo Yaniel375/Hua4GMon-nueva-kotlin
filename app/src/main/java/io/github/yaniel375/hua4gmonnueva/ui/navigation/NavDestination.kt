@@ -6,9 +6,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
  * Destinos de la app. Las 5 pestañas de la barra inferior son las
  * 5 primeras (Inicio, Señal, Información, Red, Menú); Bandas,
  * Mensajes SMS, Wi-Fi, Filtro MAC, APN, Configuración rápida, PIN
- * de la SIM, Conexión móvil y DHCP son subpantallas (de Inicio las
- * dos primeras, del Menú las siete últimas) y Conexión es la
- * pantalla de entrada, igual que en la app Python.
+ * de la SIM, Conexión móvil, DHCP y Seguridad son subpantallas (de
+ * Inicio las dos primeras, del Menú las ocho últimas) y Conexión es
+ * la pantalla de entrada, igual que en la app Python.
  */
 enum class NavDestination(
     val route: String,
@@ -30,6 +30,7 @@ enum class NavDestination(
     Pin("pin", "PIN de la SIM", AppIcons.Lock, false),
     DialUp("dial-up", "Conexión móvil", AppIcons.CellTower, false),
     Dhcp("dhcp", "DHCP", AppIcons.Dhcp, false),
+    Security("seguridad", "Seguridad", AppIcons.Shield, false),
     Connection("conexion", "Conexión", AppIcons.Wifi, false);
 
     companion object {

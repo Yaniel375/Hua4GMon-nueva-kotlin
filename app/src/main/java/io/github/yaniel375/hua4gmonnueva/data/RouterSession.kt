@@ -1487,19 +1487,34 @@ class RouterSession(
 
     // ---- seguridad (cortafuegos, DMZ, UPnP, SIP ALG, filtro URL) ----
 
+    /**
+     * Carga parcial (corrección tras la verificación del
+     * cortafuegos): cada GET se lee por separado y el que falla
+     * (100002 u otro) queda en null — su sección muestra «Sin
+     * datos» — sin tumbar las demás. Antes, un 100002 en
+     * `firewall-switch` hacía fallar toda la pantalla aunque la
+     * DMZ, UPnP y SIP existieran. Solo si NO se leyó nada se
+     * lanza el primer error, para que la pantalla muestre el
+     * error de carga como antes (sin conexión, sesión caída).
+     */
     override suspend fun securitySettings(): SecuritySettings = mutex.withLock {
         val c = requireClient()
-        val firewall = parseFirewallSwitch(c.firewallSwitch())
-        val dmz = parseDmz(c.dmzSettings())
-        val upnp = parseUpnp(c.upnpSettings())
-        val sip = parseSip(c.sipSettings())
-        val urlFilter = runCatching { parseUrlFilter(c.urlFilter()) }.getOrNull()
-        val lanIpFilterCount = runCatching { countRules(c.lanIpFilter()) }.getOrNull()
-        val virtualServersCount = runCatching { countRules(c.virtualServers()) }.getOrNull()
+        var firstError: Throwable? = null
+        fun <T> read(block: () -> T): T? =
+            runCatching(block).onFailure {
+                if (firstError == null) firstError = it
+            }.getOrNull()
+        val firewall = read { parseFirewallSwitch(c.firewallSwitch()) }
+        val dmz = read { parseDmz(c.dmzSettings()) }
+        val upnp = read { parseUpnp(c.upnpSettings()) }
+        val sip = read { parseSip(c.sipSettings()) }
+        val urlFilter = read { parseUrlFilter(c.urlFilter()) }
+        val lanIpFilterCount = read { countRules(c.lanIpFilter()) }
+        val virtualServersCount = read { countRules(c.virtualServers()) }
         val specialApplicationsCount =
-            runCatching { countRules(c.specialApplications()) }.getOrNull()
-        val natType = runCatching { parseNatType(c.natSettings()) }.getOrNull()
-        SecuritySettings(
+            read { countRules(c.specialApplications()) }
+        val natType = read { parseNatType(c.natSettings()) }
+        val settings = SecuritySettings(
             firewall = firewall,
             dmz = dmz,
             upnp = upnp,
@@ -1510,6 +1525,14 @@ class RouterSession(
             specialApplicationsCount = specialApplicationsCount,
             natType = natType
         )
+        if (firewall == null && dmz == null && upnp == null && sip == null &&
+            urlFilter == null && lanIpFilterCount == null &&
+            virtualServersCount == null && specialApplicationsCount == null &&
+            natType == null
+        ) {
+            firstError?.let { throw it }
+        }
+        settings
     }
 
     /**

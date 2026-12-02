@@ -624,7 +624,7 @@ fun SecurityScreen(
                     )
                     SecurityToggleRow(
                         title = "Filtro MAC",
-                        sub = "Aplica la lista del Filtro MAC (esta pantalla no la cambia)",
+                        sub = "Aplica la lista del Filtro MAC (la lista no se cambia aquí)",
                         active = fwMacFilter,
                         enabled = !busy && settings?.firewall?.macFilterEnabled != null,
                         onToggle = { fwMacFilter = !fwMacFilter; formError = null }

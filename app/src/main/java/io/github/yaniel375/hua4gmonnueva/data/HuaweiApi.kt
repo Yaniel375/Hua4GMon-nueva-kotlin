@@ -424,7 +424,9 @@ class DialUpApi(private val session: HuaweiSession) {
     /**
      * POST dialup/profiles {SetDefault: 0|1, Delete: 0, Modify: 1,
      * Profile} (cifrado): crea el perfil (misma carga que
-     * `DialUp.create_profile`).
+     * `DialUp.create_profile`, SALVO `IpIsStatic`/`DnsIsStatic`
+     * a `0` como la WebUI real: la librería envía `""` y el
+     * firmware podía rechazarlo con 100006).
      */
     suspend fun createProfile(profile: ApnProfile): String =
         session.post(
@@ -440,7 +442,9 @@ class DialUpApi(private val session: HuaweiSession) {
     /**
      * POST dialup/profiles {SetDefault: índice|0, Delete: 0,
      * Modify: 2, Profile} (cifrado): modifica el perfil (misma
-     * carga que `DialUp.update_profile`).
+     * carga que `DialUp.update_profile`, SALVO `IpIsStatic`/
+     * `DnsIsStatic` a `0` como la WebUI real: la librería envía
+     * `""` y el firmware podía rechazarlo con 100006).
      */
     suspend fun updateProfile(profile: ApnProfile): String =
         session.post(

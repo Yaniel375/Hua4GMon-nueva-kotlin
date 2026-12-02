@@ -2,6 +2,7 @@ package io.github.yaniel375.hua4gmonnueva.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -599,9 +600,13 @@ interface RouterDataSource {
      * Perfiles APN del módem (`dialup/profiles`). Las escrituras
      * devuelven la lista releída o null si el POST pasó pero la
      * relectura no llegó (null NO es un error, es «enviado sin
-     * confirmar»; la pantalla lo dice así y no finge éxito).
-     * Cambiar el perfil predeterminado corta los datos móviles
-     * hasta que el módem vuelva a conectar con el perfil nuevo.
+     * confirmar»; la pantalla lo dice así y no finge éxito). Si
+     * la relectura NO PUDO LEER la lista en ningún intento, se
+     * lanza [ApnRereadFailedException] («no se pudo confirmar
+     * la lectura»): distinto de null, que es «la lista se leyó
+     * y el perfil (aún) no está». Cambiar el perfil
+     * predeterminado corta los datos móviles hasta que el módem
+     * vuelva a conectar con el perfil nuevo.
      */
     suspend fun apnProfiles(): List<ApnProfile>
     suspend fun setDefaultApnProfile(index: Int): List<ApnProfile>?
@@ -1457,25 +1462,45 @@ class RouterSession(
     }
 
     /**
-     * Relectura tras una escritura de perfiles (hasta 3 intentos,
-     * 1 s entre ellos, con 1 s de espera ANTES del primer
+     * Relectura tras una escritura de perfiles (hasta 5 intentos,
+     * 2 s entre ellos, con 1 s de espera ANTES del primer
      * intento): el cambio de perfil puede tardar un momento en
      * aplicarse en el módem. B-F04: solo se devuelve la lista si
      * `expected` la confirma (el perfil pedido está —o ya no
      * está—); la relectura inmediata devolvía la lista ANTERIOR
      * y se declaraba éxito. Si no llega o no coincide, null
      * («enviado sin confirmar»), no un error.
+     *
+     * Distinto de «perfil ausente»: si NINGÚN intento pudo leer
+     * la lista (todos los GET fallaron), se lanza
+     * [ApnRereadFailedException] con el último fallo, en vez de
+     * tragárselo como «aún no»: la UI puede decir «no se pudo
+     * confirmar la lectura» en vez del ámbar «sin confirmar».
+     * Un GET que falla y otro posterior que lee bien no es
+     * fallo: solo cuenta si no hubo ninguna lectura buena. La
+     * cancelación de la corrutina nunca se traga (antes el
+     * `runCatching` también la tragaba).
      */
     private suspend fun rereadApnProfilesLocked(
         expected: (List<ApnProfile>) -> Boolean
     ): List<ApnProfile>? {
         delay(1000)
-        repeat(3) {
-            val read = runCatching { parseApnProfiles(requireClient().apnProfiles()) }
-                .getOrNull()
-            if (read != null && expected(read)) return read
-            delay(1000)
+        var lastFailure: Exception? = null
+        var readOk = false
+        repeat(5) { attempt ->
+            try {
+                val read = parseApnProfiles(requireClient().apnProfiles())
+                readOk = true
+                lastFailure = null
+                if (expected(read)) return read
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastFailure = e
+            }
+            if (attempt < 4) delay(2000)
         }
+        if (!readOk) throw ApnRereadFailedException(lastFailure)
         return null
     }
 

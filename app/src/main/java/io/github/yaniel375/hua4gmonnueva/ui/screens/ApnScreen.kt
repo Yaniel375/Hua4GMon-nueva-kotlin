@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.ApnAuthMode
 import io.github.yaniel375.hua4gmonnueva.data.ApnIpType
 import io.github.yaniel375.hua4gmonnueva.data.ApnProfile
+import io.github.yaniel375.hua4gmonnueva.data.ApnRereadFailedException
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
@@ -78,8 +79,14 @@ import kotlinx.coroutines.launch
  * Los perfiles se leen al entrar y se muestran tal cual (sin
  * valores inventados). Cada cambio se confirma por relectura: si
  * la relectura no llega, NO se finge éxito («Cambio enviado, sin
- * confirmar»). Tocar un perfil lo marca como predeterminado, solo
- * tras confirmar: cambiar el perfil activo corta los datos
+ * confirmar») y la hoja NO se cierra: queda abierta con un botón
+ * «Actualizar» que relee la lista. Si la relectura no pudo leer
+ * la lista en ningún intento, se dice «no se pudo confirmar la
+ * lectura» (distinto de «sin confirmar»: ahí la lista sí se leyó
+ * y el perfil aún no está). Antes de crear se avisa si ya existe
+ * un perfil con el mismo nombre + APN: la confirmación es por
+ * nombre + APN, así que un duplicado daría un falso positivo.
+ * Tocar un perfil lo marca como predeterminado, solo tras confirmar: cambiar el perfil activo corta los datos
  * móviles hasta que el módem vuelva a conectar con el perfil
  * nuevo. El perfil predeterminado no se puede eliminar, y el
  * perfil del operador (solo lectura) ni se edita ni se elimina.
@@ -108,6 +115,7 @@ fun ApnScreen(
     var statusColor by remember { mutableStateOf(SecondaryText) }
 
     var showSheet by remember { mutableStateOf(false) }
+    var sheetBusy by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ApnProfile?>(null) }
     var confirmDefault by remember { mutableStateOf<ApnProfile?>(null) }
     var confirmDelete by remember { mutableStateOf<ApnProfile?>(null) }
@@ -198,8 +206,12 @@ fun ApnScreen(
                     "Perfil predeterminado actualizado"
                 )
             } catch (e: Exception) {
-                statusText = "Error: ${humanizeError(e)}"
-                statusColor = Red
+                // La relectura fallida no es un fallo del cambio:
+                // ámbar («no se pudo confirmar la lectura»), sin
+                // el prefijo «Error: »; el resto, rojo como antes.
+                statusText = if (e is ApnRereadFailedException) humanizeError(e)
+                else "Error: ${humanizeError(e)}"
+                statusColor = if (e is ApnRereadFailedException) Amber else Red
             } finally {
                 busy = false
             }
@@ -232,8 +244,11 @@ fun ApnScreen(
                     "Perfil eliminado"
                 )
             } catch (e: Exception) {
-                statusText = "Error: ${humanizeError(e)}"
-                statusColor = Red
+                // Como en setDefault: la relectura fallida es
+                // ámbar («no se pudo confirmar la lectura»).
+                statusText = if (e is ApnRereadFailedException) humanizeError(e)
+                else "Error: ${humanizeError(e)}"
+                statusColor = if (e is ApnRereadFailedException) Amber else Red
             } finally {
                 busy = false
             }
@@ -244,8 +259,12 @@ fun ApnScreen(
 
     // M-D-02 / NAV-01: mientras `busy`, el atrás se consume: salir
     // de la pantalla cancelaría `setDefault`/`deleteProfile` o el
-    // guardado de la hoja a mitad de operación.
-    BackHandler(enabled = busy) { /* Aplicando…: el atrás se consume. */ }
+    // guardado de la hoja a mitad de operación. La hoja tiene su
+    // propio `busy` (`sheetBusy`): antes el atrás del sistema
+    // durante «Guardando…» salía de APN y cancelaba el POST en
+    // vuelo, porque el `busy` de pantalla es falso mientras
+    // guarda la hoja.
+    BackHandler(enabled = busy || sheetBusy) { /* Aplicando…: el atrás se consume. */ }
 
     ScreenScaffold(
         isDemo = isDemo,
@@ -254,7 +273,7 @@ fun ApnScreen(
         glowAlpha = 0.07f,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CircleBackButton(onClick = { if (!busy) onBack() })
+                CircleBackButton(onClick = { if (!busy && !sheetBusy) onBack() })
                 ScreenTitle(
                     text = "APN",
                     modifier = Modifier.padding(start = SpaceCardGap)
@@ -383,6 +402,9 @@ fun ApnScreen(
         ApnProfileSheet(
             viewModel = viewModel,
             initial = editing,
+            existingProfiles = profiles,
+            onRefreshList = ::load,
+            onBusyChange = { sheetBusy = it },
             onSaved = { next, submitted ->
                 val wasEditing = editing != null
                 // B-F04: confirmado solo si lo leído trae el perfil
@@ -402,10 +424,17 @@ fun ApnScreen(
                     next, confirmed,
                     if (wasEditing) "Perfil actualizado." else "Perfil añadido."
                 )
-                showSheet = false
-                editing = null
+                // Sin confirmar, la hoja NO se cierra: queda
+                // abierta con su botón «Actualizar» para releer
+                // la lista (la hoja lo muestra sola). Solo con
+                // verde se cierra.
+                if (confirmed) {
+                    showSheet = false
+                    editing = null
+                }
+                confirmed
             },
-            onDismiss = { showSheet = false; editing = null }
+            onDismiss = { showSheet = false; editing = null; sheetBusy = false }
         )
     }
     confirmDefault?.let { profile ->
@@ -565,13 +594,23 @@ private fun ApnProfileCard(
  * obligatorios. La contraseña va oculta, con Mostrar/Ocultar como
  * la clave Wi-Fi. Al guardar, la hoja llama al ViewModel y devuelve
  * la lista releída (o null si no llegó) y el perfil enviado a
- * `onSaved`; la pantalla decide el estado, sin fingir éxito.
+ * `onSaved`; la pantalla decide el estado, sin fingir éxito, y
+ * devuelve si quedó confirmado: sin confirmar, la hoja NO se
+ * cierra y muestra un botón «Actualizar» (`onRefreshList`) que
+ * relee la lista. Antes de crear se avisa si ya existe un perfil
+ * con el mismo nombre + APN (`existingProfiles`): la confirmación
+ * es por nombre + APN, así que un duplicado daría un falso
+ * positivo. `onBusyChange` avisa a la pantalla mientras guarda,
+ * para que el atrás del sistema no cancele el POST en vuelo.
  */
 @Composable
 private fun ApnProfileSheet(
     viewModel: RouterViewModel,
     initial: ApnProfile?,
-    onSaved: (List<ApnProfile>?, ApnProfile) -> Unit,
+    existingProfiles: List<ApnProfile>,
+    onRefreshList: () -> Unit,
+    onBusyChange: (Boolean) -> Unit,
+    onSaved: (List<ApnProfile>?, ApnProfile) -> Boolean,
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -588,6 +627,9 @@ private fun ApnProfileSheet(
     var selectedIpType by remember { mutableStateOf(initial?.ipType ?: ApnIpType.IPV4_IPV6) }
     var busy by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
+    // Sin confirmar (o sin poder releer): la hoja queda abierta
+    // y ofrece «Actualizar» para releer la lista del router.
+    var needsRefresh by remember { mutableStateOf(false) }
 
     fun submit() {
         val error = when {
@@ -599,9 +641,27 @@ private fun ApnProfileSheet(
             formError = error
             return
         }
+        // Duplicado: la confirmación es por nombre + APN, así
+        // que un perfil preexistente con el mismo par haría dar
+        // verde una creación que no persistió nada nuevo, y un
+        // reenvío tras un ámbar crearía un gemelo. Se bloquea
+        // con aviso (al editar, el propio perfil no cuenta).
+        val duplicate = existingProfiles.any {
+            it.index != (initial?.index ?: -1) &&
+                it.name.equals(name.trim(), ignoreCase = true) &&
+                it.apn.equals(apn.trim(), ignoreCase = true)
+        }
+        if (duplicate) {
+            formError = "Ya existe un perfil «${name.trim()}» con " +
+                "el mismo APN. Edita ese perfil en vez de crear " +
+                "uno duplicado."
+            return
+        }
         if (busy) return
         busy = true
+        onBusyChange(true)
         formError = null
+        needsRefresh = false
         val profile = ApnProfile(
             index = initial?.index ?: -1,
             name = name.trim(),
@@ -623,11 +683,17 @@ private fun ApnProfileSheet(
                 }
                 // B-F04: se devuelve también el perfil enviado,
                 // para que la pantalla compare lo leído con lo pedido.
-                onSaved(result, profile)
+                // `onSaved` dice si quedó confirmado: si no, la
+                // hoja queda abierta con «Actualizar».
+                if (!onSaved(result, profile)) needsRefresh = true
             } catch (e: Exception) {
                 formError = humanizeError(e)
+                // La relectura falló pero el POST se envió: la
+                // hoja queda abierta con «Actualizar» para releer.
+                if (e is ApnRereadFailedException) needsRefresh = true
             } finally {
                 busy = false
+                onBusyChange(false)
             }
         }
     }
@@ -755,12 +821,36 @@ private fun ApnProfileSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                // Sin confirmar: la hoja queda abierta con su
+                // «Actualizar», que relee la lista del router
+                // (la pantalla la recarga detrás de la hoja).
+                if (needsRefresh) {
+                    Spacer(Modifier.height(SpaceXS))
+                    Text(
+                        text = "El cambio se envió, pero no quedó " +
+                            "confirmado. Pulsa «Actualizar» para " +
+                            "releer la lista del router.",
+                        color = Amber,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = FontBody,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(SpaceXS))
+                    CrystalButton(
+                        text = "Actualizar",
+                        onClick = { needsRefresh = false; onRefreshList() },
+                        enabled = !busy,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(SpaceXS),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     CrystalButton(
-                        text = "Cancelar",
+                        text = if (needsRefresh) "Cerrar" else "Cancelar",
                         onClick = onDismiss,
                         enabled = !busy,
                         height = ButtonHeight,

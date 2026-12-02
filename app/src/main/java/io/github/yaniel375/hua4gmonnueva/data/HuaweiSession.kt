@@ -44,9 +44,12 @@ import javax.net.SocketFactory
  *     base64(sha256(contraseña).hex) + token[0]).hex).
  *     POST api/user/login → "OK".
  *  4. El cifrado RSA (PKCS#1 v1.5 u OAEP, clave de webserver/publickey)
- *     NO se usa en el login: solo cifra cuerpos de POST cifrados
- *     (p. ej. perfiles de DialUp), que esta app no usa. Se implementa
- *     igual, con su autoprueba, porque el protocolo lo contempla.
+ *     NO se usa en el login: solo cifra cuerpos de POST cifrados.
+ *     LO USAN 6 escrituras: los 4 POST de perfiles APN
+ *     (`dialup/profiles`: crear, modificar, borrar y
+ *     predeterminado), `pin/operate` y la guía rápida
+ *     (`setGuideSettings`). El comentario anterior decía que
+ *     «esta app no usa» el RSA: falso desde APN.
  */
 class HuaweiSession(
     baseUrl: String,
@@ -443,14 +446,28 @@ class HuaweiSession(
             for ((k, v) in extraHeaders) builder.header(k, v)
             val result: HuaweiResponse
             client.newCall(builder.build()).execute().use { response ->
+                val body = response.body?.bytes() ?: ByteArray(0)
                 if (!response.isSuccessful) {
+                    // Como en get(): el <error> del XML manda, con
+                    // su código (E-L06: también el 100005 real del
+                    // router; solo el 100005 sintético del parser
+                    // —cuerpo sin raíz XML— cae al HTTP genérico).
+                    // Antes se lanzaba HttpStatusException sin
+                    // mirar el cuerpo y el código del módem se
+                    // perdía cuando el error venía con HTTP 400.
+                    when (val parsed = parseHuaweiXml(body)) {
+                        is HuaweiResponse.ApiError ->
+                            if (!(parsed.code == 100005 &&
+                                parsed.message == "Request format error")
+                            ) throw RouterApiException(parsed.code, parsed.message)
+                        is HuaweiResponse.Ok -> { /* cuerpo válido pese al estado HTTP */ }
+                    }
                     throw HttpStatusException(response.code, "HTTP ${response.code}")
                 }
                 // refresh_csrf limpia ANTES de recoger los tokens nuevos
                 // (como Session._post de la librería).
                 if (refreshCsrf) csrfTokens.clear()
                 collectResponseTokens(response.headers)
-                val body = response.body?.bytes() ?: ByteArray(0)
                 result = parseHuaweiXml(body)
             }
             if (result is HuaweiResponse.ApiError && result.code == 125002 && !retried) {

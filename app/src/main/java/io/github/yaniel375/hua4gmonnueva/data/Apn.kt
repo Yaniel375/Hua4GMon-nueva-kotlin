@@ -21,7 +21,8 @@ package io.github.yaniel375.hua4gmonnueva.data
  * predeterminado aunque no se pida («For E5576, the new profile
  * will always become the default», DialUp.py); la pantalla muestra
  * siempre lo que devuelve la relectura, sin fingir nada. El perfil
- * del operador suele venir con `ReadOnly: 1`: la WebUI no deja
+ * del operador suele venir con `ReadOnly: 1` (y a veces
+ * `ReadOnly: 2` en el firmware real): la WebUI no deja
  * editarlo ni borrarlo, y la app tampoco.
  *
  * La contraseña vive solo en memoria (nunca se escribe en logs).
@@ -62,7 +63,8 @@ data class ApnProfile(
     val ipType: ApnIpType,
     val dialupNumber: String,
     val isDefault: Boolean,
-    /** `ReadOnly: 1`: perfil del operador, sin editar ni borrar. */
+    /** `ReadOnly: 1` (o `2` en el firmware real): perfil del
+     * operador, sin editar ni borrar. */
     val readOnly: Boolean
 ) {
     /** Perfil → mapa tal como lo devuelve el módem (lo usa el simulador DEMO). */
@@ -76,9 +78,9 @@ data class ApnProfile(
         "Username" to username,
         "Password" to password,
         "AuthMode" to authMode.apiValue.toString(),
-        "IpIsStatic" to "",
+        "IpIsStatic" to "0",
         "IpAddress" to "",
-        "DnsIsStatic" to "",
+        "DnsIsStatic" to "0",
         "PrimaryDns" to "",
         "SecondaryDns" to "",
         "ReadOnly" to if (readOnly) "1" else "0",
@@ -107,7 +109,9 @@ fun parseApnProfiles(response: Map<String, Any?>): List<ApnProfile> {
             ipType = ApnIpType.fromApi(toInt(m["iptype"])),
             dialupNumber = s("DialupNum"),
             isDefault = s("SetDefault") == "1",
-            readOnly = s("ReadOnly") == "1"
+            // El firmware real devuelve también `ReadOnly: "2"`
+            // en perfiles del operador: también es solo lectura.
+            readOnly = s("ReadOnly") == "1" || s("ReadOnly") == "2"
         )
     }
 }
@@ -119,6 +123,15 @@ fun parseApnProfiles(response: Map<String, Any?>): List<ApnProfile> {
  * Con `modify = 1` (crear) el `Index` va vacío; con `modify = 2`
  * (modificar) lleva el índice del perfil. `setDefault` es 0/1 al
  * crear y el índice (o 0) al modificar.
+ *
+ * Divergencia con la librería, a propósito (estilo WebUI real):
+ * `IpIsStatic` y `DnsIsStatic` van a `0` (int), no a `""`: la
+ * propia WebUI de Huawei envía `0` al crear y el GET del
+ * firmware devuelve estos campos como `"0"`/`"1"`, nunca
+ * vacíos; con `""` el módem podía rechazar el POST con 100006.
+ * NO se añaden todavía los campos IPv6 (`Ipv6Address`,
+ * `PrimaryIpv6Dns`, `SecondaryIpv6Dns`) ni se quita `iptype`:
+ * quedan como variantes de prueba en vivo (V-4), sin verificar.
  */
 fun buildApnProfileMap(profile: ApnProfile, modify: Int, setDefault: Int): Map<String, Any?> =
     linkedMapOf<String, Any?>(
@@ -135,9 +148,9 @@ fun buildApnProfileMap(profile: ApnProfile, modify: Int, setDefault: Int): Map<S
             "Username" to profile.username,
             "Password" to profile.password,
             "AuthMode" to profile.authMode.apiValue,
-            "IpIsStatic" to "",
+            "IpIsStatic" to 0,
             "IpAddress" to "",
-            "DnsIsStatic" to "",
+            "DnsIsStatic" to 0,
             "PrimaryDns" to "",
             "SecondaryDns" to "",
             "ReadOnly" to "0",

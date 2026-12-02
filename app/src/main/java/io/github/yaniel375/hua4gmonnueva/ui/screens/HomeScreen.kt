@@ -1515,7 +1515,7 @@ private fun DevicesCard(
  * Una fila de la tarjeta de dispositivos (2026-11-30): solo nombre,
  * IP y el toggle de bloquear. Icono 26 px por tipo de equipo, nombre
  * 12,5 px, meta 11 px (IP; en DEMO el S21+ es «Este teléfono ·
- * IP»), toggle cápsula `BlockToggle` de 36 dp de alto y 96 dp de
+ * IP»), toggle cápsula `BlockToggle` de 30 dp de alto y 80 dp de
  * ancho (ver su KDoc en ui/components/BlockToggle.kt). Bloqueado:
  * nombre y meta atenuados, meta en rojo («Bloqueado · sin
  * conexión») y cápsula verde con candado abierto.

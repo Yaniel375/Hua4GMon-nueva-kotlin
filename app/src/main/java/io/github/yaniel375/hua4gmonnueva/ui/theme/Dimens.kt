@@ -115,15 +115,16 @@ val PillHeight = 32.dp
 val ToggleKnobInset = 3.dp
 
 /**
- * Toggle cápsula Bloquear/Desbloquear (2026-12-02, `BlockToggle`):
- * 96×36 dp, pomo 28 dp, inset 4 dp, recorrido 60 dp
- * (96 − 28 − 2×4). Referencia: imagen del usuario (cápsulas
- * verde/roja con candado sobre círculo blanco).
+ * Toggle cápsula Bloquear/Desbloquear (2026-12-02, `BlockToggle`,
+ * compacto desde 2026-12-02): 80×30 dp, pomo 24 dp, inset 3 dp,
+ * recorrido 50 dp (80 − 24 − 2×3). Referencia: imagen del
+ * usuario (cápsulas verde/roja con candado sobre círculo
+ * blanco).
  */
-val BlockToggleWidth = 96.dp
-val BlockToggleHeight = 36.dp
-val BlockToggleThumbSize = 28.dp
-val BlockToggleThumbInset = 4.dp
+val BlockToggleWidth = 80.dp
+val BlockToggleHeight = 30.dp
+val BlockToggleThumbSize = 24.dp
+val BlockToggleThumbInset = 3.dp
 
 /**
  * Fila de opción con punto de radio (C-18, unificación Menú):

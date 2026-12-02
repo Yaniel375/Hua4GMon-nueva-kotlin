@@ -67,6 +67,16 @@ val Red = Color(0xFFFF6B6B)
  */
 val BlockRed = Color(0xFFC5282F)
 
+/**
+ * Verde del toggle Bloquear/Desbloquear (`BlockToggle`,
+ * 2026-12-02): estado DESBLOQUEADO. Muestreado del centro de
+ * la cápsula verde de la imagen de referencia (#3EB750, tres
+ * puntos idénticos), igual que `BlockRed`. El token `Emerald`
+ * (#34F5A5, menta) es el color de selección de la app y no es
+ * el verde de la referencia; aquí no se usa.
+ */
+val BlockGreen = Color(0xFF3EB750)
+
 /** Texto sobre fondo de peligro. */
 val DangerText = Color(0xFFFFD7D7)
 

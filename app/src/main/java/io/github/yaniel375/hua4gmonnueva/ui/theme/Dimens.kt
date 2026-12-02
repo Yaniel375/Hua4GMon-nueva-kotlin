@@ -115,16 +115,18 @@ val PillHeight = 32.dp
 val ToggleKnobInset = 3.dp
 
 /**
- * Toggle cápsula Bloquear/Desbloquear (2026-12-02, `BlockToggle`,
- * compacto desde 2026-12-02): 80×30 dp, pomo 24 dp, inset 3 dp,
- * recorrido 50 dp (80 − 24 − 2×3). Referencia: imagen del
- * usuario (cápsulas verde/roja con candado sobre círculo
- * blanco).
+ * Toggle cápsula Bloquear/Desbloquear (2026-12-02, `BlockToggle`):
+ * mismo tamaño que el interruptor pequeño de las filas de banda
+ * (`SmallToggleSwitch`, 2026-12-02): 42×24 dp, pomo 18 dp,
+ * inset 2 dp, recorrido 18 dp (offset ON = inset + recorrido
+ * = 20 dp, igual que `ToggleSwitch`, no ancho − pomo − inset).
+ * Antes 80×30 dp (compacto) y 96×36 dp (original).
  */
-val BlockToggleWidth = 80.dp
-val BlockToggleHeight = 30.dp
-val BlockToggleThumbSize = 24.dp
-val BlockToggleThumbInset = 3.dp
+val BlockToggleWidth = 42.dp
+val BlockToggleHeight = 24.dp
+val BlockToggleThumbSize = 18.dp
+val BlockToggleThumbInset = 2.dp
+val BlockToggleTravel = 18.dp
 
 /**
  * Fila de opción con punto de radio (C-18, unificación Menú):

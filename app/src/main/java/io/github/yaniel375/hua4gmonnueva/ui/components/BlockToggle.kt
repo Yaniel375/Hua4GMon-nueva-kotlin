@@ -23,6 +23,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleThumbInset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleThumbSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleTravel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
@@ -35,8 +36,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
-/** Icono/spinner dentro del pomo (14 dp sobre pomo de 24 dp). */
-private val BlockToggleIconSize = 14.dp
+/** Icono/spinner dentro del pomo (12 dp sobre pomo de 18 dp). */
+private val BlockToggleIconSize = 12.dp
 
 /**
  * Toggle cápsula premium Bloquear/Desbloquear (2026-12-02,
@@ -58,11 +59,12 @@ private val BlockToggleIconSize = 14.dp
  *   negro sobre círculo blanco, pomo a la DERECHA.
  *   Tocar = desbloquear.
  *
- * Medidas (tokens en `Dimens.kt`): 80×30 dp (compacto desde
- * 2026-12-02, antes 96×36), pomo 24 dp con inset 3 dp,
- * recorrido 50 dp, proporción 2,67:1 (la referencia mide
- * ~2,57:1). La cápsula es color sólido: funciona igual en tema
- * oscuro.
+ * Medidas (tokens en `Dimens.kt`): 42×24 dp, el mismo tamaño
+ * que el interruptor pequeño de las filas de banda
+ * (`SmallToggleSwitch`: 42×24, pomo 18 dp, inset 2 dp,
+ * recorrido 18 dp), para unificación visual (2026-12-02).
+ * Antes 80×30 dp (compacto) y 96×36 dp (original). La
+ * cápsula es color sólido: funciona igual en tema oscuro.
  *
  * Animaciones: el pomo desliza en 300 ms (`SwitchMs`, curva
  * `EaseToken`, como `ToggleSwitch`) y el candado cambia con
@@ -108,9 +110,13 @@ fun BlockToggle(
     modifier: Modifier = Modifier
 ) {
     val reduced = LocalReducedMotion.current
+    // Posición del pomo: igual que `ToggleSwitch` (offset ON =
+    // inset + recorrido = 20 dp), no ancho − pomo − inset (que
+    // daba 2 dp de más); así el pomo descansa exactamente donde
+    // el del interruptor de banda.
     val thumbOffset by animateDpAsState(
         targetValue = if (blocked) {
-            BlockToggleWidth - BlockToggleThumbSize - BlockToggleThumbInset
+            BlockToggleThumbInset + BlockToggleTravel
         } else {
             BlockToggleThumbInset
         },

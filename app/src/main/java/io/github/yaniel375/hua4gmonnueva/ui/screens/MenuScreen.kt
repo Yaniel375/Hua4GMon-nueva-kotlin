@@ -78,7 +78,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeightLarge
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CardElevation
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ChipPositiveText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
-import io.github.yaniel375.hua4gmonnueva.ui.theme.DangerText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
@@ -102,6 +101,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioDotInner
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioDotSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioRowPaddingH
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RadioRowPaddingV
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RowHighlightRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SheetBorder
@@ -450,9 +450,8 @@ private fun MenuDivider() {
  * (chevron, valor o interruptor). `onClick == null` → fila sin
  * botón (Modo demo, Estado: solo el interruptor o el indicador
  * actúan). `danger = true` → acción destructiva (Desconectar,
- * Restaurar): icono y título en `DangerText` (#FFD7D7, como el
- * `.btn.danger` de la vista, donde icono y texto comparten color),
- * sin fondo.
+ * Restaurar): icono y título en `Red` (#FF6B6B, rojo directo;
+ * antes `DangerText` #FFD7D7, rosa pálido), sin fondo.
  */
 @Composable
 private fun MenuRow(
@@ -495,7 +494,7 @@ private fun MenuRow(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(MenuRowIconSize),
-            tint = iconTint ?: if (danger) DangerText else Emerald
+            tint = iconTint ?: if (danger) Red else Emerald
         )
         Column(
             modifier = Modifier.weight(1f)
@@ -503,7 +502,7 @@ private fun MenuRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
-                    color = if (danger) DangerText else White,
+                    color = if (danger) Red else White,
                     fontFamily = Inter,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = FontButton

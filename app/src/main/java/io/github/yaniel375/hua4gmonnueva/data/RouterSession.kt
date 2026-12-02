@@ -92,6 +92,18 @@ interface RouterClient {
         newPin: String? = null,
         pukCode: String? = null
     )
+    /** GET dialup/connection (ajustes de conexión móvil). */
+    suspend fun dialUpConnection(): Map<String, Any?>
+    /** POST dialup/connection (texto plano): los seis campos siempre. */
+    suspend fun setDialUpConnection(settings: DialUpConnectionSettings)
+    /** POST dialup/dial {Action: 1} (conectar ahora). */
+    suspend fun dialUpDial()
+    /** GET net/register (estado de registro del operador). */
+    suspend fun register(): Map<String, Any?>
+    /** POST net/register {Mode, Plmn, Rat} (texto plano). */
+    suspend fun setRegister(mode: String, plmn: String, rat: String)
+    /** POST net/reconnect {ReconnectAction: 1} (texto plano). */
+    suspend fun reconnect()
     suspend fun getEndpoint(endpoint: String): Map<String, Any?>
     suspend fun close()
 }
@@ -246,6 +258,24 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
         pukCode: String?
     ) {
         pin.operate(type, currentPin, newPin, pukCode)
+    }
+
+    override suspend fun dialUpConnection(): Map<String, Any?> = dialUp.connection()
+    override suspend fun setDialUpConnection(settings: DialUpConnectionSettings) {
+        dialUp.setConnectionSettings(settings)
+    }
+
+    override suspend fun dialUpDial() {
+        dialUp.dial()
+    }
+
+    override suspend fun register(): Map<String, Any?> = net.register()
+    override suspend fun setRegister(mode: String, plmn: String, rat: String) {
+        net.setRegister(mode, plmn, rat)
+    }
+
+    override suspend fun reconnect() {
+        net.reconnect()
     }
 
     override suspend fun getEndpoint(endpoint: String): Map<String, Any?> =
@@ -470,6 +500,37 @@ interface RouterDataSource {
         newPin: String? = null,
         pukCode: String? = null
     ): PinStatus?
+    /**
+     * Conexión móvil (Dial-Up: `dialup/connection`,
+     * `dialup/dial`, `net/register`, `net/reconnect`).
+     * Las escrituras con relectura devuelven el estado releído
+     * o null si el POST pasó pero la relectura no llegó (null NO
+     * es un error, es «enviado sin confirmar»; la pantalla lo
+     * dice así y no finge éxito). `dialUpDial` y `reconnect`
+     * no tienen estado que releer: el POST con «OK» solo dice
+     * que la petición se aceptó y la pantalla lo dice así.
+     * `ConnectMode` 0 = automático, 1 = manual: HIPÓTESIS sin
+     * verificar en vivo; un valor fuera de {0, 1} se muestra
+     * como «Sin datos». `auto_dial_switch` y `pdp_always_on`
+     * se preservan sin tocar (uso sin verificar, no se muestran).
+     */
+    suspend fun dialUpConnection(): DialUpConnectionSettings
+    suspend fun setDialUpConnection(settings: DialUpConnectionSettings): DialUpConnectionSettings?
+    suspend fun dialUpDial()
+    /** Estado de registro (`net/register`, solo lectura). */
+    suspend fun registerState(): RegisterState
+    /** Operador actual (`net/current-plmn`). */
+    suspend fun currentPlmn(): CurrentPlmn
+    /**
+     * Cambia el operador: manual (`mode` "1", `plmn` Numeric,
+     * `rat` tal cual lo dio el escaneo) o automático (`mode`
+     * "0", `plmn` "", `rat` ""). Se confirma releyendo
+     * `net/current-plmn`: en manual, éxito solo si el operador
+     * actual coincide con el elegido; en automático, basta con
+     * que la relectura llegue. null = «enviado sin confirmar».
+     */
+    suspend fun setRegister(mode: String, plmn: String, rat: String): CurrentPlmn?
+    suspend fun reconnect()
 }
 
 class RouterSession(
@@ -1269,6 +1330,85 @@ class RouterSession(
             delay(500)
         }
         null
+    }
+
+    // ---- conexión móvil (Dial-Up) ----
+
+    override suspend fun dialUpConnection(): DialUpConnectionSettings = mutex.withLock {
+        parseDialUpConnection(requireClient().dialUpConnection())
+    }
+
+    /**
+     * Relectura tras una escritura de `dialup/connection` (hasta
+     * 3 intentos, 1 s entre ellos, como los perfiles APN): el
+     * cambio puede tardar un momento en aplicarse en el módem.
+     * Si no llega, null («enviado sin confirmar»), no un error.
+     */
+    private suspend fun rereadDialUpConnectionLocked(): DialUpConnectionSettings? {
+        repeat(3) {
+            runCatching { parseDialUpConnection(requireClient().dialUpConnection()) }
+                .onSuccess { return it }
+            delay(1000)
+        }
+        return null
+    }
+
+    override suspend fun setDialUpConnection(
+        settings: DialUpConnectionSettings
+    ): DialUpConnectionSettings? = mutex.withLock {
+        requireClient().setDialUpConnection(settings)
+        rereadDialUpConnectionLocked()
+    }
+
+    /**
+     * Conectar ahora (POST `dialup/dial`, Action 1): el «OK» del
+     * POST solo dice que la petición se aceptó; no hay estado
+     * que releer para confirmar la conexión (el sondeo de 2 s
+     * actualizará el estado en Inicio). La pantalla lo dice así.
+     */
+    override suspend fun dialUpDial() {
+        mutex.withLock { requireClient().dialUpDial() }
+    }
+
+    override suspend fun registerState(): RegisterState = mutex.withLock {
+        parseRegisterState(requireClient().register())
+    }
+
+    override suspend fun currentPlmn(): CurrentPlmn = mutex.withLock {
+        parseCurrentPlmn(requireClient().currentPlmn())
+    }
+
+    /**
+     * Cambia el operador y lo confirma releyendo
+     * `net/current-plmn` (hasta 5 intentos, 2 s entre ellos:
+     * el registro en la red nueva tarda segundos). En manual,
+     * éxito solo si el operador actual es el elegido; en
+     * automático, basta con que la relectura llegue (el módem
+     * elige). Si no llega, null («enviado sin confirmar»).
+     */
+    override suspend fun setRegister(mode: String, plmn: String, rat: String): CurrentPlmn? =
+        mutex.withLock {
+            val c = requireClient()
+            c.setRegister(mode, plmn, rat)
+            repeat(5) {
+                val current = runCatching { parseCurrentPlmn(c.currentPlmn()) }.getOrNull()
+                if (current != null) {
+                    if (mode != "1") return current
+                    if (current.numeric == plmn) return current
+                }
+                delay(2000)
+            }
+            null
+        }
+
+    /**
+     * Reconexión a la red (POST `net/reconnect`,
+     * ReconnectAction 1): el «OK» del POST solo dice que la
+     * petición se aceptó; la conexión se corta unos segundos y
+     * el sondeo de 2 s actualizará el estado en Inicio.
+     */
+    override suspend fun reconnect() {
+        mutex.withLock { requireClient().reconnect() }
     }
 
     /**

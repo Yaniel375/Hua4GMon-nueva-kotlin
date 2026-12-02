@@ -60,6 +60,37 @@ class NetApi(private val session: HuaweiSession) {
 
     /** GET net/plmn-list (en huawei-lte-api 2.x es GET, no POST). */
     suspend fun plmnList(): Map<String, Any?> = session.get("net/plmn-list")
+
+    /**
+     * GET net/register (estado de registro del operador). Los
+     * campos de respuesta no están fijados en ninguna fuente: se
+     * parsea de forma tolerante ([parseRegisterState]).
+     */
+    suspend fun register(): Map<String, Any?> = session.get("net/register")
+
+    /**
+     * POST net/register {Mode, Plmn, Rat} (TEXTO PLANO, sin
+     * cifrar; api/Net.py `register`). Mode: "1" manual, "0"
+     * automático; Plmn: código Numeric del operador ("" en
+     * automático); Rat: "0" 2G, "2" 3G, "7" 4G ("" en automático).
+     */
+    suspend fun setRegister(mode: String, plmn: String, rat: String): String =
+        session.post(
+            "net/register",
+            linkedMapOf<String, Any?>(
+                "Mode" to mode,
+                "Plmn" to plmn,
+                "Rat" to rat
+            )
+        )
+
+    /**
+     * POST net/reconnect {ReconnectAction: 1} (TEXTO PLANO, sin
+     * cifrar; api/Net.py `reconnect`): pide al módem que vuelva
+     * a registrarse en la red. La conexión se corta unos segundos.
+     */
+    suspend fun reconnect(): String =
+        session.post("net/reconnect", mapOf("ReconnectAction" to 1))
 }
 
 class MonitoringApi(private val session: HuaweiSession) {
@@ -311,6 +342,39 @@ class DialUpApi(private val session: HuaweiSession) {
     /** POST dialup/mobile-dataswitch {dataswitch: 0|1} */
     suspend fun setMobileDataswitch(value: Int): String =
         session.post("dialup/mobile-dataswitch", mapOf("dataswitch" to value))
+
+    /**
+     * Ajustes de conexión (huawei-lte-api 2.0.1, api/DialUp.py
+     * `set_connection_settings`): GET `dialup/connection`. Los
+     * campos de respuesta no están fijados en ninguna fuente: se
+     * parsea de forma tolerante ([parseDialUpConnection]).
+     */
+    /** GET dialup/connection (ajustes de conexión móvil). */
+    suspend fun connection(): Map<String, Any?> = session.get("dialup/connection")
+
+    /**
+     * POST dialup/connection (TEXTO PLANO, sin cifrar): envía
+     * SIEMPRE los seis campos, en este orden (misma carga que
+     * `DialUp.set_connection_settings`): RoamAutoConnectEnable
+     * (0/1, conectar automáticamente en roaming), MaxIdelTime
+     * (segundos; 0 = siempre conectado; el nombre lleva la
+     * errata `Idel`), ConnectMode (0 automático, 1 manual:
+     * hipótesis sin verificar), MTU (por defecto 1500),
+     * auto_dial_switch (0/1, uso sin verificar) y pdp_always_on
+     * (0/1, uso sin verificar). Los 0/1 van como Int.
+     */
+    suspend fun setConnectionSettings(settings: DialUpConnectionSettings): String =
+        session.post("dialup/connection", settings.toPostMap())
+
+    /**
+     * POST dialup/dial {Action: 1} (TEXTO PLANO, sin cifrar;
+     * api/DialUp.py `dial`): conectar ahora. Mecanismo DISTINTO
+     * de `dialup/mobile-dataswitch` (el interruptor de datos).
+     * No existe acción de desconexión verificada: NO se inventa
+     * Action 0.
+     */
+    suspend fun dial(): String =
+        session.post("dialup/dial", mapOf("Action" to 1))
 
     /**
      * Perfiles APN (huawei-lte-api 2.0.1, api/DialUp.py): GET

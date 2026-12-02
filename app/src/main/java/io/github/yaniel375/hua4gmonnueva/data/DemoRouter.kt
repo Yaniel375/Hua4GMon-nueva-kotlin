@@ -500,6 +500,107 @@ class DemoModem(
         autoUpdate = enabled
     }
 
+    /**
+     * Conexión móvil del simulador (SOLO demo): roaming
+     * desactivado, siempre conectado (MaxIdelTime 0), modo
+     * automático, MTU 1500. `auto_dial_switch` y
+     * `pdp_always_on` a 1, como vienen de fábrica.
+     */
+    var dialUpRoamAutoConnect: Int = 0
+    var dialUpMaxIdleTime: Int = 0
+    var dialUpConnectMode: Int = 0
+    var dialUpMtu: Int = 1500
+    var dialUpAutoDialSwitch: Int = 1
+    var dialUpPdpAlwaysOn: Int = 1
+
+    fun dialUpConnection(): Map<String, Any?> = mapOf(
+        "RoamAutoConnectEnable" to dialUpRoamAutoConnect.toString(),
+        "MaxIdelTime" to dialUpMaxIdleTime.toString(),
+        "ConnectMode" to dialUpConnectMode.toString(),
+        "MTU" to dialUpMtu.toString(),
+        "auto_dial_switch" to dialUpAutoDialSwitch.toString(),
+        "pdp_always_on" to dialUpPdpAlwaysOn.toString()
+    )
+
+    fun setDialUpConnection(settings: DialUpConnectionSettings) {
+        dialUpRoamAutoConnect = settings.roamAutoConnectEnable ?: 0
+        dialUpMaxIdleTime = settings.maxIdleTime ?: 0
+        dialUpConnectMode = settings.connectMode ?: 0
+        dialUpMtu = settings.mtu ?: 1500
+        dialUpAutoDialSwitch = settings.autoDialSwitch ?: 0
+        dialUpPdpAlwaysOn = settings.pdpAlwaysOn ?: 0
+    }
+
+    /** Conectar ahora en DEMO: enciende los datos, como el módem real. */
+    fun dialUpDial() {
+        checkOnline()
+        dataOn = true
+    }
+
+    /** Operador actual del simulador (el mismo de currentPlmn). */
+    var currentPlmnNumeric: String = "25002"
+    var currentPlmnFullName: String = "MegaFon"
+    var currentPlmnRat: String = "7"
+
+    /** Registro del simulador: automático de fábrica. */
+    var registerMode: String = "0"
+    var registerPlmn: String = ""
+    var registerRat: String = ""
+
+    fun register(): Map<String, Any?> = mapOf(
+        "Mode" to registerMode,
+        "Plmn" to registerPlmn,
+        "Rat" to registerRat
+    )
+
+    /**
+     * Cambia el operador en DEMO: en manual, el operador actual
+     * pasa a ser el elegido (nombre de la lista demo si se
+     * conoce); en automático, vuelve a MegaFon (25002).
+     */
+    fun setRegister(mode: String, plmn: String, rat: String) {
+        checkOnline()
+        registerMode = mode
+        registerPlmn = plmn
+        registerRat = rat
+        if (mode == "1") {
+            currentPlmnNumeric = plmn
+            currentPlmnRat = rat
+            currentPlmnFullName = demoOperators
+                .firstOrNull { it.numeric == plmn }?.fullName ?: ""
+        } else {
+            currentPlmnNumeric = "25002"
+            currentPlmnFullName = "MegaFon"
+            currentPlmnRat = "7"
+        }
+    }
+
+    /** Reconectar en DEMO: no hay red que soltar; se acepta sin tocar nada. */
+    fun reconnect() {
+        checkOnline()
+    }
+
+    /** Operadores de la lista demo (el escaneo en DEMO los devuelve). */
+    val demoOperators: List<PlmnOperator> = listOf(
+        PlmnOperator("25002", "MegaFon", "MegaFon", "7", "2"),
+        PlmnOperator("25001", "MTS", "MTS", "7", "1"),
+        PlmnOperator("25099", "Beeline", "Beeline", "2", "1")
+    )
+
+    fun plmnList(): Map<String, Any?> = mapOf(
+        "Networks" to mapOf(
+            "Network" to demoOperators.map {
+                mapOf(
+                    "Numeric" to it.numeric,
+                    "FullName" to it.fullName,
+                    "ShortName" to it.shortName,
+                    "Rat" to it.rat,
+                    "State" to it.state
+                )
+            }
+        )
+    )
+
     /** GET pin/status del simulador. */
     fun pinStatus(): Map<String, Any?> = mapOf(
         "SimState" to "1",
@@ -660,10 +761,11 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
     }
 
     override suspend fun currentPlmn(): Map<String, Any?> {
-        check()
+        val modem = check()
         return mapOf(
-            "State" to "0", "FullName" to "MegaFon", "ShortName" to "MegaFon",
-            "Numeric" to "25002", "Rat" to "7"
+            "State" to "0", "FullName" to modem.currentPlmnFullName,
+            "ShortName" to modem.currentPlmnFullName,
+            "Numeric" to modem.currentPlmnNumeric, "Rat" to modem.currentPlmnRat
         )
     }
 
@@ -699,12 +801,8 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
         throw RouterApiException(100002, "No support")
     }
 
-    override suspend fun plmnList(timeoutSeconds: Double?): Map<String, Any?> {
-        check()
-        // En Python el cliente DEMO no tiene plmn_list (AttributeError):
-        // la búsqueda de redes registra el error sin romper nada.
-        throw RouterApiException(100002, "No support")
-    }
+    override suspend fun plmnList(timeoutSeconds: Double?): Map<String, Any?> =
+        check().plmnList()
 
     override suspend fun monitoringStatus(): Map<String, Any?> = check().status()
 
@@ -836,6 +934,27 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
         pukCode: String?
     ) {
         check().pinOperate(type, currentPin, newPin, pukCode)
+    }
+
+    override suspend fun dialUpConnection(): Map<String, Any?> =
+        check().dialUpConnection()
+
+    override suspend fun setDialUpConnection(settings: DialUpConnectionSettings) {
+        check().setDialUpConnection(settings)
+    }
+
+    override suspend fun dialUpDial() {
+        check().dialUpDial()
+    }
+
+    override suspend fun register(): Map<String, Any?> = check().register()
+
+    override suspend fun setRegister(mode: String, plmn: String, rat: String) {
+        check().setRegister(mode, plmn, rat)
+    }
+
+    override suspend fun reconnect() {
+        check().reconnect()
     }
 
     override suspend fun getEndpoint(endpoint: String): Map<String, Any?> {

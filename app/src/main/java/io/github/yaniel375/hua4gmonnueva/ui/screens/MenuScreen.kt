@@ -173,6 +173,7 @@ fun MenuScreen(
     onNavigateToApn: () -> Unit,
     onNavigateToQuickSetup: () -> Unit,
     onNavigateToPin: () -> Unit,
+    onNavigateToDialUp: () -> Unit,
     onRestored: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
@@ -289,6 +290,14 @@ fun MenuScreen(
                 sub = "Asistente de Wi-Fi y contraseña",
                 chevron = true,
                 onClick = onNavigateToQuickSetup
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.CellTower,
+                title = "Conexión móvil",
+                sub = "Modo, roaming, operador y reconexión",
+                chevron = true,
+                onClick = onNavigateToDialUp
             )
         }
         MenuGroup(title = "Seguridad y conexión", index = 3) {

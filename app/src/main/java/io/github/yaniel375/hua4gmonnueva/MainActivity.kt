@@ -58,6 +58,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
 import io.github.yaniel375.hua4gmonnueva.ui.screens.ApnScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.BandsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.ConnectionScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.DialUpScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.HomeScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.InfoScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.MacFilterScreen
@@ -294,12 +295,12 @@ fun Hua4GMonApp(activity: MainActivity) {
     val barVariant = if (current == NavDestination.Home ||
         current == NavDestination.Bands || current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
-    // Wi-Fi, Filtro MAC, APN y Configuración rápida no son ítem
-    // de ninguna barra (como SMS): ningún ítem queda activo.
+    // Wi-Fi, Filtro MAC, APN, Configuración rápida y Conexión
+    // móvil no son ítem de ninguna barra (como SMS): ningún ítem queda activo.
     val barCurrent: NavDestination? =
         if (current == NavDestination.Sms || current == NavDestination.Wifi ||
             current == NavDestination.MacFilter || current == NavDestination.Apn ||
-            current == NavDestination.QuickSetup
+            current == NavDestination.QuickSetup || current == NavDestination.DialUp
         ) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
@@ -425,6 +426,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onNavigateToPin = {
                             navController.navigate(NavDestination.Pin.route) { launchSingleTop = true }
                         },
+                        onNavigateToDialUp = {
+                            navController.navigate(NavDestination.DialUp.route) { launchSingleTop = true }
+                        },
                         onRestored = {
                             doDisconnect(
                                 "El router se está restaurando · " +
@@ -472,6 +476,19 @@ fun Hua4GMonApp(activity: MainActivity) {
                         viewModel = viewModel,
                         isDemo = activity.isDemo,
                         onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(NavDestination.DialUp.route) {
+                    DialUpScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() },
+                        onNavigateToApn = {
+                            navController.navigate(NavDestination.Apn.route) { launchSingleTop = true }
+                        },
+                        onNavigateToPin = {
+                            navController.navigate(NavDestination.Pin.route) { launchSingleTop = true }
+                        }
                     )
                 }
                 composable(NavDestination.Bands.route) {

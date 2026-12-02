@@ -395,6 +395,25 @@ class RouterRepository(
         pukCode: String? = null
     ): PinStatus? = dataSource.pinOperate(type, currentPin, newPin, pukCode)
 
+    /** Conexión móvil (Dial-Up: `dialup/connection`, `dialup/dial`, `net/register`, `net/reconnect`). */
+    suspend fun dialUpConnection(): DialUpConnectionSettings =
+        dataSource.dialUpConnection()
+
+    suspend fun setDialUpConnection(
+        settings: DialUpConnectionSettings
+    ): DialUpConnectionSettings? = dataSource.setDialUpConnection(settings)
+
+    suspend fun dialUpDial() = dataSource.dialUpDial()
+
+    suspend fun registerState(): RegisterState = dataSource.registerState()
+
+    suspend fun currentPlmn(): CurrentPlmn = dataSource.currentPlmn()
+
+    suspend fun setRegister(mode: String, plmn: String, rat: String): CurrentPlmn? =
+        dataSource.setRegister(mode, plmn, rat)
+
+    suspend fun reconnect() = dataSource.reconnect()
+
     /** Interruptor real de datos móviles del router (botón Cobertura). */
     suspend fun setMobileData(enabled: Boolean): Boolean =
         dataSource.setMobileData(enabled)
@@ -599,6 +618,25 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
         newPin: String? = null,
         pukCode: String? = null
     ): PinStatus? = repository.pinOperate(type, currentPin, newPin, pukCode)
+
+    /** Conexión móvil (Dial-Up: `dialup/connection`, `dialup/dial`, `net/register`, `net/reconnect`). */
+    suspend fun dialUpConnection(): DialUpConnectionSettings =
+        repository.dialUpConnection()
+
+    suspend fun setDialUpConnection(
+        settings: DialUpConnectionSettings
+    ): DialUpConnectionSettings? = repository.setDialUpConnection(settings)
+
+    suspend fun dialUpDial() = repository.dialUpDial()
+
+    suspend fun registerState(): RegisterState = repository.registerState()
+
+    suspend fun currentPlmn(): CurrentPlmn = repository.currentPlmn()
+
+    suspend fun setRegister(mode: String, plmn: String, rat: String): CurrentPlmn? =
+        repository.setRegister(mode, plmn, rat)
+
+    suspend fun reconnect() = repository.reconnect()
 
     /** Interruptor real de datos móviles del router (botón Cobertura). */
     suspend fun setMobileData(enabled: Boolean): Boolean =

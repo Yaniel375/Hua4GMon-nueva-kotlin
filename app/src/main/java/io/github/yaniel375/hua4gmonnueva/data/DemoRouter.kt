@@ -531,6 +531,49 @@ class DemoModem(
         dialUpPdpAlwaysOn = settings.pdpAlwaysOn ?: 0
     }
 
+    /**
+     * Ajustes DHCP del simulador (SOLO demo): IP 192.168.8.1,
+     * máscara /24, DHCP encendido, rango .100–.200, concesión
+     * 86400 s (24 h) y DNS sin manual (primario/secundario
+     * vacíos: NO se inventa un 8.8.8.8).
+     */
+    var dhcpIpAddress: String = "192.168.8.1"
+    var dhcpLanNetmask: String = "255.255.255.0"
+    var dhcpStatus: Int = 1
+    var dhcpStartIp: String = "192.168.8.100"
+    var dhcpEndIp: String = "192.168.8.200"
+    var dhcpLeaseTime: Int = 86400
+    var dhcpDnsStatus: Int = 1
+    var dhcpPrimaryDns: String = ""
+    var dhcpSecondaryDns: String = ""
+    var dhcpShowDnsSetting: Int = 1
+
+    fun dhcpSettings(): Map<String, Any?> = mapOf(
+        "DhcpIPAddress" to dhcpIpAddress,
+        "DhcpLanNetmask" to dhcpLanNetmask,
+        "DhcpStatus" to dhcpStatus.toString(),
+        "DhcpStartIPAddress" to dhcpStartIp,
+        "DhcpEndIPAddress" to dhcpEndIp,
+        "DhcpLeaseTime" to dhcpLeaseTime.toString(),
+        "DnsStatus" to dhcpDnsStatus.toString(),
+        "PrimaryDns" to dhcpPrimaryDns,
+        "SecondaryDns" to dhcpSecondaryDns,
+        "ShowDnsSetting" to dhcpShowDnsSetting.toString()
+    )
+
+    fun setDhcpSettings(settings: DhcpSettings) {
+        dhcpIpAddress = settings.ipAddress ?: "192.168.8.1"
+        dhcpLanNetmask = settings.lanNetmask ?: "255.255.255.0"
+        dhcpStatus = settings.status ?: 1
+        dhcpStartIp = settings.startIpAddress ?: "192.168.8.100"
+        dhcpEndIp = settings.endIpAddress ?: "192.168.8.200"
+        dhcpLeaseTime = settings.leaseTime ?: 86400
+        dhcpDnsStatus = settings.dnsStatus ?: 1
+        dhcpPrimaryDns = settings.primaryDns ?: ""
+        dhcpSecondaryDns = settings.secondaryDns ?: ""
+        dhcpShowDnsSetting = settings.showDnsSetting ?: 1
+    }
+
     /** Conectar ahora en DEMO: enciende los datos, como el módem real. */
     fun dialUpDial() {
         checkOnline()
@@ -941,6 +984,13 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
 
     override suspend fun setDialUpConnection(settings: DialUpConnectionSettings) {
         check().setDialUpConnection(settings)
+    }
+
+    override suspend fun dhcpSettings(): Map<String, Any?> =
+        check().dhcpSettings()
+
+    override suspend fun setDhcpSettings(settings: DhcpSettings) {
+        check().setDhcpSettings(settings)
     }
 
     override suspend fun dialUpDial() {

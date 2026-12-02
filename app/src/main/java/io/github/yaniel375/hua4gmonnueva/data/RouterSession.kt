@@ -96,6 +96,10 @@ interface RouterClient {
     suspend fun dialUpConnection(): Map<String, Any?>
     /** POST dialup/connection (texto plano): los seis campos siempre. */
     suspend fun setDialUpConnection(settings: DialUpConnectionSettings)
+    /** GET dhcp/settings (ajustes DHCP). */
+    suspend fun dhcpSettings(): Map<String, Any?>
+    /** POST dhcp/settings (texto plano): los diez campos siempre. */
+    suspend fun setDhcpSettings(settings: DhcpSettings)
     /** POST dialup/dial {Action: 1} (conectar ahora). */
     suspend fun dialUpDial()
     /** GET net/register (estado de registro del operador). */
@@ -114,6 +118,7 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     private val net = NetApi(session)
     private val monitoring = MonitoringApi(session)
     private val dialUp = DialUpApi(session)
+    private val dhcp = DhcpApi(session)
     private val sms = SmsApi(session)
     private val wlan = WlanApi(session)
     private val onlineUpdate = OnlineUpdateApi(session)
@@ -263,6 +268,11 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     override suspend fun dialUpConnection(): Map<String, Any?> = dialUp.connection()
     override suspend fun setDialUpConnection(settings: DialUpConnectionSettings) {
         dialUp.setConnectionSettings(settings)
+    }
+
+    override suspend fun dhcpSettings(): Map<String, Any?> = dhcp.settings()
+    override suspend fun setDhcpSettings(settings: DhcpSettings) {
+        dhcp.setSettings(settings)
     }
 
     override suspend fun dialUpDial() {
@@ -516,6 +526,16 @@ interface RouterDataSource {
      */
     suspend fun dialUpConnection(): DialUpConnectionSettings
     suspend fun setDialUpConnection(settings: DialUpConnectionSettings): DialUpConnectionSettings?
+    /**
+     * Ajustes DHCP (`dhcp/settings`). La escritura devuelve los
+     * ajustes releídos o null si el POST pasó pero la relectura
+     * no llegó (null NO es un error, es «enviado sin confirmar»;
+     * la pantalla lo dice así y no finge éxito). Cambiar la IP
+     * del router desconecta la sesión: la relectura contra la IP
+     * vieja fallará casi seguro y ese null es esperado.
+     */
+    suspend fun dhcpSettings(): DhcpSettings
+    suspend fun setDhcpSettings(settings: DhcpSettings): DhcpSettings?
     suspend fun dialUpDial()
     /** Estado de registro (`net/register`, solo lectura). */
     suspend fun registerState(): RegisterState
@@ -1358,6 +1378,35 @@ class RouterSession(
     ): DialUpConnectionSettings? = mutex.withLock {
         requireClient().setDialUpConnection(settings)
         rereadDialUpConnectionLocked()
+    }
+
+    // ---- ajustes DHCP ----
+
+    override suspend fun dhcpSettings(): DhcpSettings = mutex.withLock {
+        parseDhcpSettings(requireClient().dhcpSettings())
+    }
+
+    /**
+     * Relectura tras una escritura de `dhcp/settings` (hasta 5
+     * intentos, 2 s entre ellos, patrón Wi-Fi): cambiar la IP o
+     * el rango puede desconectar al teléfono unos segundos. Si
+     * cambió la IP del router, la relectura contra la IP vieja
+     * fallará casi seguro: null es esperado, no un error.
+     */
+    private suspend fun rereadDhcpSettingsLocked(): DhcpSettings? {
+        repeat(5) {
+            delay(2000)
+            runCatching { parseDhcpSettings(requireClient().dhcpSettings()) }
+                .onSuccess { return it }
+        }
+        return null
+    }
+
+    override suspend fun setDhcpSettings(
+        settings: DhcpSettings
+    ): DhcpSettings? = mutex.withLock {
+        requireClient().setDhcpSettings(settings)
+        rereadDhcpSettingsLocked()
     }
 
     /**

@@ -448,6 +448,33 @@ class DialUpApi(private val session: HuaweiSession) {
 }
 
 /**
+ * Ajustes DHCP (huawei-lte-api 2.0.1, api/Dhcp.py): SOLO
+ * `dhcp/settings` en v1. `dhcp/feature-switch`,
+ * `dhcp/dhcp-host-info` y `dhcp/static-addr-info` son solo GET
+ * con campos de respuesta desconocidos (docstring: «found by
+ * reverse engineering B310s-22 firmware, unknown usage»): no se
+ * implementan.
+ */
+class DhcpApi(private val session: HuaweiSession) {
+    /** GET dhcp/settings (IP del router, máscara, rango, concesión, DNS). */
+    suspend fun settings(): Map<String, Any?> = session.get("dhcp/settings")
+
+    /**
+     * POST dhcp/settings (TEXTO PLANO, sin cifrar): envía
+     * SIEMPRE los diez campos, en este orden (misma carga que
+     * `Dhcp.set_settings`, Dhcp.py:68-132): DhcpIPAddress,
+     * DhcpLanNetmask, DhcpStatus (1/0), DhcpStartIPAddress,
+     * DhcpEndIPAddress, DhcpLeaseTime (segundos; 86400 = 24 h),
+     * DnsStatus (1/0), PrimaryDns, SecondaryDns, ShowDnsSetting.
+     * La WebUI envía además `<accessipaddress>` (vacío) y
+     * `<homeurl>hi.link</homeurl>`: se desconoce si el firmware
+     * los exige; v1 no los envía.
+     */
+    suspend fun setSettings(settings: DhcpSettings): String =
+        session.post("dhcp/settings", settings.toPostMap())
+}
+
+/**
  * Usuario (api/User.py): el cambio de contraseña no existe en
  * huawei-lte-api 2.0.1; [HuaweiSession.changePassword] lo implementa
  * con la carga útil del panel web («Modify Password»).

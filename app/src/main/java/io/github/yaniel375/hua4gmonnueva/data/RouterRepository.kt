@@ -403,6 +403,12 @@ class RouterRepository(
         settings: DialUpConnectionSettings
     ): DialUpConnectionSettings? = dataSource.setDialUpConnection(settings)
 
+    /** Ajustes DHCP (`dhcp/settings`). */
+    suspend fun dhcpSettings(): DhcpSettings = dataSource.dhcpSettings()
+
+    suspend fun setDhcpSettings(settings: DhcpSettings): DhcpSettings? =
+        dataSource.setDhcpSettings(settings)
+
     suspend fun dialUpDial() = dataSource.dialUpDial()
 
     suspend fun registerState(): RegisterState = dataSource.registerState()
@@ -626,6 +632,11 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
     suspend fun setDialUpConnection(
         settings: DialUpConnectionSettings
     ): DialUpConnectionSettings? = repository.setDialUpConnection(settings)
+
+    suspend fun dhcpSettings(): DhcpSettings = repository.dhcpSettings()
+
+    suspend fun setDhcpSettings(settings: DhcpSettings): DhcpSettings? =
+        repository.setDhcpSettings(settings)
 
     suspend fun dialUpDial() = repository.dialUpDial()
 

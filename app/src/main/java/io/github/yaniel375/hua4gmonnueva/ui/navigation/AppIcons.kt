@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Home
@@ -84,6 +85,8 @@ object AppIcons {
     val ShieldCheck: ImageVector = Icons.Outlined.VerifiedUser
     val Autorenew: ImageVector = Icons.Outlined.Autorenew
     val Router: ImageVector = Icons.Outlined.Router
+    /** Servidor DNS de la fila «DHCP» del Menú (iconos de red). */
+    val Dhcp: ImageVector = Icons.Outlined.Dns
     /** Chevron de la fila «Escáner» y check de la opción elegida en la hoja Tema (Menú). */
     val ChevronLeft: ImageVector = Icons.Outlined.ChevronLeft
     val ChevronRight: ImageVector = Icons.Outlined.ChevronRight

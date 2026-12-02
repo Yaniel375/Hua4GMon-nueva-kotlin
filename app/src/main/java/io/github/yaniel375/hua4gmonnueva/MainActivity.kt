@@ -58,6 +58,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.navigation.NavDestination
 import io.github.yaniel375.hua4gmonnueva.ui.screens.ApnScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.BandsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.ConnectionScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.DhcpScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.DialUpScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.HomeScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.InfoScreen
@@ -246,6 +247,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Tras cambiar la IP LAN del router en DHCP, Conexión queda
+     * con la IP nueva prellenada (patrón Quick Setup con la
+     * contraseña, [updateStoredPassword]): la sesión actual
+     * apunta a la IP vieja y hay que volver a entrar con la
+     * nueva. No toca usuario ni contraseña.
+     */
+    fun updateStoredHost(newHost: String) {
+        settings.updateHost(newHost)
+    }
+
     /** Usar el modo DEMO (datos simulados, sin router). */
     fun connectDemo() {
         isDemo = true
@@ -295,12 +307,13 @@ fun Hua4GMonApp(activity: MainActivity) {
     val barVariant = if (current == NavDestination.Home ||
         current == NavDestination.Bands || current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
-    // Wi-Fi, Filtro MAC, APN, Configuración rápida y Conexión
-    // móvil no son ítem de ninguna barra (como SMS): ningún ítem queda activo.
+    // Wi-Fi, Filtro MAC, APN, Configuración rápida, Conexión
+    // móvil y DHCP no son ítem de ninguna barra (como SMS): ningún ítem queda activo.
     val barCurrent: NavDestination? =
         if (current == NavDestination.Sms || current == NavDestination.Wifi ||
             current == NavDestination.MacFilter || current == NavDestination.Apn ||
-            current == NavDestination.QuickSetup || current == NavDestination.DialUp
+            current == NavDestination.QuickSetup || current == NavDestination.DialUp ||
+            current == NavDestination.Dhcp
         ) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
@@ -429,6 +442,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onNavigateToDialUp = {
                             navController.navigate(NavDestination.DialUp.route) { launchSingleTop = true }
                         },
+                        onNavigateToDhcp = {
+                            navController.navigate(NavDestination.Dhcp.route) { launchSingleTop = true }
+                        },
                         onRestored = {
                             doDisconnect(
                                 "El router se está restaurando · " +
@@ -488,6 +504,27 @@ fun Hua4GMonApp(activity: MainActivity) {
                         },
                         onNavigateToPin = {
                             navController.navigate(NavDestination.Pin.route) { launchSingleTop = true }
+                        },
+                        onNavigateToDhcp = {
+                            navController.navigate(NavDestination.Dhcp.route) { launchSingleTop = true }
+                        }
+                    )
+                }
+                composable(NavDestination.Dhcp.route) {
+                    DhcpScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() },
+                        onIpChanged = { newIp ->
+                            // La IP cambió: la sesión actual apunta
+                            // a la IP vieja, así que se desconecta
+                            // y Conexión arranca con la IP nueva
+                            // prellenada (patrón Quick Setup).
+                            activity.updateStoredHost(newIp)
+                            doDisconnect(
+                                "La IP del router cambió a $newIp · " +
+                                    "conéctate de nuevo con la IP nueva"
+                            )
                         }
                     )
                 }

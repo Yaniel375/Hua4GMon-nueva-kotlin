@@ -174,6 +174,7 @@ fun MenuScreen(
     onNavigateToQuickSetup: () -> Unit,
     onNavigateToPin: () -> Unit,
     onNavigateToDialUp: () -> Unit,
+    onNavigateToDhcp: () -> Unit,
     onRestored: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
@@ -298,6 +299,14 @@ fun MenuScreen(
                 sub = "Modo, roaming, operador y reconexión",
                 chevron = true,
                 onClick = onNavigateToDialUp
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Dhcp,
+                title = "DHCP",
+                sub = "IP del router, rango y DNS",
+                chevron = true,
+                onClick = onNavigateToDhcp
             )
         }
         MenuGroup(title = "Seguridad y conexión", index = 3) {

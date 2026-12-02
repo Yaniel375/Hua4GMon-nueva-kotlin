@@ -70,4 +70,14 @@ class AppSettings(context: Context) {
             .putBoolean("password_saved", passwordSaved)
             .apply()
     }
+
+    /**
+     * Actualiza solo la IP/host guardada (al cambiar la IP LAN del
+     * router en DHCP): la próxima Conexión la trae prellenada.
+     * No toca usuario ni contraseña.
+     */
+    fun updateHost(newHost: String) {
+        host = newHost
+        prefs.edit().putString("host", newHost).apply()
+    }
 }

@@ -148,7 +148,8 @@ fun DialUpScreen(
     isDemo: Boolean,
     onBack: () -> Unit,
     onNavigateToApn: () -> Unit,
-    onNavigateToPin: () -> Unit
+    onNavigateToPin: () -> Unit,
+    onNavigateToDhcp: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val toastHost = LocalToastHost.current
@@ -792,11 +793,17 @@ fun DialUpScreen(
                 onClick = onNavigateToPin,
                 modifier = Modifier.fillMaxWidth().staggeredEnter(4 + operators.size)
             )
+            DialUpNavRow(
+                title = "DHCP",
+                sub = "IP del router, rango y DNS",
+                onClick = onNavigateToDhcp,
+                modifier = Modifier.fillMaxWidth().staggeredEnter(5 + operators.size)
+            )
             CrystalButton(
                 text = "Actualizar",
                 onClick = ::load,
                 enabled = !busy && !scanning,
-                modifier = Modifier.fillMaxWidth().staggeredEnter(5 + operators.size)
+                modifier = Modifier.fillMaxWidth().staggeredEnter(6 + operators.size)
             )
         }
     }

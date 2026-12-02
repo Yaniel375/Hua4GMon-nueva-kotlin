@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.math.min
 import kotlin.math.pow
 
@@ -83,9 +84,18 @@ class RouterRepository(
     val originalNetMode: NetModeSettings? get() = dataSource.originalNetMode
 
     private var job: Job? = null
+    /**
+     * Jobs cancelados que aún no terminaron (G-R04): `stop()` no
+     * puede hacer `join()` (no es suspend y lo llaman desde la
+     * UI), así que el job viejo se encola aquí y el bucle nuevo
+     * lo espera antes de entrar (ver `runLoop`). Sin esto, un
+     * cambio de fuente durante la entrada dejaba dos logins en
+     * vuelo: el viejo (OkHttp bloqueante, no interrumpible por
+     * la cancelación) podía completarse después de empezar el
+     * nuevo.
+     */
+    private val stoppingJobs = ConcurrentLinkedQueue<Job>()
     private val paused = MutableStateFlow(false)
-
-    val isRunning: Boolean get() = job?.isActive == true
 
     fun start() {
         if (job?.isActive == true) return
@@ -93,6 +103,12 @@ class RouterRepository(
     }
 
     fun stop() {
+        // Se encola el job para que el próximo bucle lo espere
+        // (G-R04); la cancelación sola no basta: el login viejo
+        // sigue en su OkHttp.execute() bloqueante hasta 4 s por
+        // petición. `disconnect()`/`onCleared()` no arrancan un
+        // bucle nuevo, así que ahí basta con cancelar.
+        job?.let { stoppingJobs.add(it) }
         job?.cancel()
         job = null
     }
@@ -144,6 +160,19 @@ class RouterRepository(
     }
 
     private suspend fun runLoop() {
+        // G-R04: esperar a que termine la entrada anterior antes
+        // de abrir la nueva (dos logins en vuelo si no). Va ANTES
+        // de poner Connecting: el `finally` del bucle viejo
+        // (que cierra SU sesión y deja Idle si no hubo fatal)
+        // ya terminó cuando el `join()` vuelve, así que no pisa
+        // el estado nuevo. Sin interbloqueo: el bucle viejo no
+        // espera a este (su `finally` solo cierra su sesión, y
+        // esta aún no tomó el Mutex de la sesión nueva).
+        var oldJob = stoppingJobs.poll()
+        while (oldJob != null) {
+            oldJob.join()
+            oldJob = stoppingJobs.poll()
+        }
         var fatal: Throwable? = null
         // La fuente que posee ESTE bucle: swapDataSource() cambia el
         // campo tras cancelar el job, pero el finally del bucle viejo
@@ -296,6 +325,10 @@ class RouterRepository(
 
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean =
         dataSource.reattach(pauseSeconds)
+
+    /** Como [reattach], con el detalle del fallo (B-F05). */
+    suspend fun reattachDetailed(pauseSeconds: Double = 3.0): ReattachResult =
+        dataSource.reattachDetailed(pauseSeconds)
 
     /** Plan mensual de datos del módem (límite y umbral de aviso). */
     suspend fun startDate(): DataPlan = dataSource.startDate()
@@ -531,6 +564,10 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
     }
     suspend fun reattach(pauseSeconds: Double = 3.0): Boolean =
         repository.reattach(pauseSeconds)
+
+    /** Como [reattach], con el detalle del fallo (B-F05). */
+    suspend fun reattachDetailed(pauseSeconds: Double = 3.0): ReattachResult =
+        repository.reattachDetailed(pauseSeconds)
 
     suspend fun startDate(): DataPlan = repository.startDate()
 

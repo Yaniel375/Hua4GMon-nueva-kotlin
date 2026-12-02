@@ -503,7 +503,9 @@ class PinApi(private val session: HuaweiSession) {
      * (cifrado). OperateType: 0 verificar, 1 activar, 2 desactivar,
      * 3 cambiar PIN, 4 usar PUK. Los campos que no aplican van a
      * null y se serializan como elementos vacíos, igual que la
-     * librería pasa None (xmltodict.unparse).
+     * librería pasa None (xmltodict.unparse). Sin reintento ante
+     * 125002 (E-L02): un segundo POST gastaría otro intento del
+     * PIN en la SIM; la garantía «un solo POST» vive aquí.
      */
     suspend fun operate(
         type: PinOperateType,
@@ -518,7 +520,8 @@ class PinApi(private val session: HuaweiSession) {
             "NewPin" to newPin,
             "PukCode" to pukCode
         ),
-        encrypted = true
+        encrypted = true,
+        allowCsrfRetry = false
     )
 }
 

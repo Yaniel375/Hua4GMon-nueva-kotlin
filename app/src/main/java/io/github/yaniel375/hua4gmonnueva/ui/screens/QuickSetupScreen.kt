@@ -26,7 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.RouterApiException
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.WifiSettings
@@ -213,7 +212,12 @@ fun QuickSetupScreen(
                     loadedAutoUpdate != null && autoUpdate != loadedAutoUpdate
                 autoUpdateChanged = autoChanged
                 autoUpdateConfirmed = if (autoChanged) {
+                    // B-F04: confirmado solo si lo leído es lo
+                    // pedido (la relectura puede traer el valor
+                    // viejo); si difiere, null («sin confirmar»),
+                    // como si no hubiera llegado.
                     viewModel.setAutoupdateConfig(autoUpdate)
+                        ?.takeIf { it == autoUpdate }
                 } else {
                     null
                 }

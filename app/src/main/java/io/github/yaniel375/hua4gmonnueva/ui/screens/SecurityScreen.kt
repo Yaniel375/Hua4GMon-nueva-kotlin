@@ -281,14 +281,31 @@ fun SecurityScreen(
     /**
      * Aplica lo releído de una sección, o el ámbar «sin
      * confirmar» si es null. `onRead` actualiza el estado con
-     * lo releído (y resincroniza el formulario).
+     * lo releído (y resincroniza el formulario). `confirmed`
+     * compara lo leído con lo pedido (B-F04): sin ella, cualquier
+     * relectura que llegue —también con el valor viejo— se daría
+     * por éxito. Cortafuegos y DMZ no la pasan (su relectura
+     * espera 2 s antes del primer intento).
      */
-    fun <T> applyResult(result: T?, onRead: (T) -> Unit, okText: String) {
-        if (result != null) {
+    fun <T> applyResult(
+        result: T?,
+        onRead: (T) -> Unit,
+        okText: String,
+        confirmed: (T) -> Boolean = { true }
+    ) {
+        if (result != null && confirmed(result)) {
             onRead(result)
             statusText = okText
             statusColor = Emerald
             toast(okText)
+        } else if (result != null) {
+            // Llegó con el valor viejo: se aplica lo leído (la
+            // pantalla muestra el estado real) sin afirmar éxito.
+            onRead(result)
+            statusText = "Cambio enviado, sin confirmar: lo leído aún no " +
+                "refleja el cambio. Pulsa «Actualizar» para verlo."
+            statusColor = Amber
+            toast("Cambio enviado · pulsa Actualizar para confirmarlo")
         } else {
             statusText = "Cambio enviado, sin confirmar: pulsa «Actualizar» para verlo."
             statusColor = Amber
@@ -428,13 +445,14 @@ fun SecurityScreen(
         scope.launch {
             try {
                 val result = viewModel.setUpnpSettings(next)
+                // B-F04: confirmado solo si el estado leído es el pedido.
                 applyResult(result, { read ->
                     settings?.let { current ->
                         val updated = current.copy(upnp = read)
                         settings = updated
                         syncForm(updated)
                     }
-                }, "UPnP aplicado.")
+                }, "UPnP aplicado.", confirmed = { it.status == next.status })
             } catch (e: Exception) {
                 statusText = "Error: ${humanizeError(e)}"
                 statusColor = Red
@@ -471,13 +489,16 @@ fun SecurityScreen(
         scope.launch {
             try {
                 val result = viewModel.setSipSettings(next)
+                // B-F04: confirmado solo si el estado y el puerto
+                // leídos son los pedidos.
                 applyResult(result, { read ->
                     settings?.let { current ->
                         val updated = current.copy(sip = read)
                         settings = updated
                         syncForm(updated)
                     }
-                }, "SIP ALG aplicado.")
+                }, "SIP ALG aplicado.",
+                    confirmed = { it.status == next.status && it.port == next.port })
             } catch (e: Exception) {
                 statusText = "Error: ${humanizeError(e)}"
                 statusColor = Red
@@ -651,7 +672,10 @@ fun SecurityScreen(
                         text = "Aplicar cortafuegos",
                         onClick = { confirmApplyFirewall = true },
                         style = ButtonStyle.Primary,
-                        enabled = !busy,
+                        // B-F10: sin los 5 interruptores leídos no se
+                        // aplica (el diálogo prometería lo que luego
+                        // se niega).
+                        enabled = !busy && settings?.firewall?.allKnown == true,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -668,6 +692,16 @@ fun SecurityScreen(
                         active = dmzEnabled,
                         enabled = !busy && settings?.dmz?.enabled != null,
                         onToggle = { dmzEnabled = !dmzEnabled; formError = null }
+                    )
+                    // B-F11: como el cortafuegos y UPnP: sin lectura,
+                    // «Sin datos» en vez de parecer apagada.
+                    KvRow(
+                        label = "Estado leído",
+                        value = when (settings?.dmz?.enabled) {
+                            true -> "Encendido"
+                            false -> "Apagado"
+                            null -> "Sin datos"
+                        }
                     )
                     FieldLabel("IP del equipo DMZ")
                     CrystalTextField(
@@ -691,7 +725,8 @@ fun SecurityScreen(
                         text = "Aplicar DMZ",
                         onClick = { confirmApplyDmz = true },
                         style = ButtonStyle.Primary,
-                        enabled = !busy,
+                        // B-F10: sin el estado de la DMZ leído no se aplica.
+                        enabled = !busy && settings?.dmz?.status != null,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -721,7 +756,8 @@ fun SecurityScreen(
                         text = "Aplicar UPnP",
                         onClick = { confirmApplyUpnp = true },
                         style = ButtonStyle.Primary,
-                        enabled = !busy,
+                        // B-F10: sin el estado de UPnP leído no se aplica.
+                        enabled = !busy && settings?.upnp?.status != null,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -738,6 +774,16 @@ fun SecurityScreen(
                         active = sipEnabled,
                         enabled = !busy && settings?.sip?.enabled != null,
                         onToggle = { sipEnabled = !sipEnabled; formError = null }
+                    )
+                    // B-F11: como el cortafuegos y UPnP: sin lectura,
+                    // «Sin datos» en vez de parecer apagado.
+                    KvRow(
+                        label = "Estado leído",
+                        value = when (settings?.sip?.enabled) {
+                            true -> "Encendido"
+                            false -> "Apagado"
+                            null -> "Sin datos"
+                        }
                     )
                     FieldLabel("Puerto SIP")
                     CrystalTextField(
@@ -761,7 +807,8 @@ fun SecurityScreen(
                         text = "Aplicar SIP ALG",
                         onClick = { confirmApplySip = true },
                         style = ButtonStyle.Primary,
-                        enabled = !busy,
+                        // B-F10: sin el estado de SIP ALG leído no se aplica.
+                        enabled = !busy && settings?.sip?.status != null,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

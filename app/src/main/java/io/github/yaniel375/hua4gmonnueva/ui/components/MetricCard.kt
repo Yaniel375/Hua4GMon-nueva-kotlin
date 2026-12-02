@@ -44,6 +44,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseOutCubic
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
+import io.github.yaniel375.hua4gmonnueva.ui.theme.EmeraldDeep
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontChipSmall
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontLabel
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontUnit
@@ -95,7 +96,7 @@ fun ProgressBar(
 
 /** Degradado de las barras de métricas de Señal (vista v32). */
 val MetricBarGradient: List<Color> =
-    listOf(Color(0xFF0FA47A), Emerald, Cyan)
+    listOf(EmeraldDeep, Emerald, Cyan)
 
 /** Color de un degradado lineal en la posición 0..1. */
 private fun sampleGradient(stops: List<Color>, fraction: Float): Color {

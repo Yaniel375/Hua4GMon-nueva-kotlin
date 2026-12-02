@@ -39,12 +39,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.CellStats
+import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
 import io.github.yaniel375.hua4gmonnueva.data.LteBandTable
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.earfcnToBand
+import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.FieldLabel
 import io.github.yaniel375.hua4gmonnueva.ui.components.MetricCard
@@ -65,6 +68,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.ColorMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CountMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Cyan
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CyanDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.DividerHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseOutCubic
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
@@ -79,7 +83,9 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.FontSectionTitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlassBorder
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
+import io.github.yaniel375.hua4gmonnueva.ui.theme.HealthArcStart
 import io.github.yaniel375.hua4gmonnueva.ui.theme.HealthGaugeSize
+import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileBackground
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileIconSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.IconTileSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
@@ -87,15 +93,19 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityBad
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityBadDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityExcellent
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityFair
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityFairDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityGood
 import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityPoor
+import io.github.yaniel375.hua4gmonnueva.ui.theme.QualityPoorDark
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RingTrackAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceCardGap
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceM
+import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.TertiaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
@@ -170,10 +180,10 @@ private fun metricBarFraction(param: String, value: Double?): Float {
 /** Degradado de la barra de RSRP según su clase de calidad (vista v32). */
 private fun rsrpBarGradient(word: String): List<Color> = when (word) {
     "Excelente" -> listOf(EmeraldDark, Emerald)
-    "Buena" -> listOf(Color(0xFF0E9BB5), Cyan)
-    "Regular" -> listOf(Color(0xFFD98A3D), QualityFair)
-    "Débil" -> listOf(Color(0xFFD97A2E), QualityPoor)
-    else -> listOf(Color(0xFFD94F4F), QualityBad)
+    "Buena" -> listOf(CyanDark, Cyan)
+    "Regular" -> listOf(QualityFairDark, QualityFair)
+    "Débil" -> listOf(QualityPoorDark, QualityPoor)
+    else -> listOf(QualityBadDark, QualityBad)
 }
 
 /** B/s → «42,6» (Mbps, como la vista; sin dato → «—»). */
@@ -188,6 +198,10 @@ fun SignalScreen(
     isDemo: Boolean
 ) {
     val snap by viewModel.snapshot.collectAsState()
+    // G-R01 (auditoría integral): Señal no observaba el estado de
+    // conexión y mostraba datos obsoletos sin avisar mientras el
+    // router estaba caído (solo Información y Conexión lo hacían).
+    val status by viewModel.status.collectAsState()
     val signalState = viewModel.signalState
     val topCells = signalState.topCells(3)
 
@@ -227,6 +241,50 @@ fun SignalScreen(
             }
         }
     ) {
+        // G-R01 (auditoría integral): si la sesión murió o está
+        // reconectando DESPUÉS del primer dato, el snapshot
+        // conserva el último valor y las tarjetas seguirían
+        // mostrando datos obsoletos sin avisar. Mismo patrón
+        // visual que Información (tarjeta compacta, rojo +
+        // explicación) y sin inventar textos nuevos: el título de
+        // Fatal y su explicación son los de Información, y
+        // «Reconectando…» ya existe en Dial-Up. Solo cuando hay
+        // snapshot que avisar (sin dato aún, la pantalla ya
+        // muestra sus estados de carga).
+        val staleStatus = status
+        if (snap != null && (staleStatus is ConnectionStatus.Reconnecting ||
+                staleStatus is ConnectionStatus.Fatal)) {
+            CrystalCard(
+                compact = true,
+                modifier = Modifier.fillMaxWidth().staggeredEnter(0)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                    Text(
+                        text = if (staleStatus is ConnectionStatus.Fatal) {
+                            "Error: ${humanizeError(staleStatus.error)}"
+                        } else {
+                            "Reconectando…"
+                        },
+                        color = Red,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = FontBody,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (staleStatus is ConnectionStatus.Fatal) {
+                            "La sesión se cerró: los datos de abajo pueden estar desactualizados. Vuelve a conectar para actualizarlos."
+                        } else {
+                            "Los datos de abajo pueden estar desactualizados."
+                        },
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontBody
+                    )
+                }
+            }
+        }
         // Tarjeta de salud con el instrumento.
         CrystalCard(modifier = Modifier.fillMaxWidth().staggeredEnter(0)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -395,7 +453,14 @@ fun SignalScreen(
                                 if (peak != null && live != null && peak - live >= 1.0) {
                                     Text(
                                         text = "· mejor ${fmtNum(peak)}",
-                                        color = TertiaryText,
+                                        // A-V03 (auditoría integral):
+                                        // `TertiaryText` (4,43:1, bajo
+                                        // AA) → `SecondaryText` (8,63:1,
+                                        // el de los datos vecinos): el
+                                        // «· mejor» es un dato, no
+                                        // decoración. Los separadores
+                                        // «·» siguen en `TertiaryText`.
+                                        color = SecondaryText,
                                         fontFamily = JetBrainsMono,
                                         fontSize = FontCaption,
                                         maxLines = 1
@@ -470,7 +535,7 @@ private fun CardHeader(
             modifier = Modifier
                 .size(IconTileSize)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0x17B2BCCB), RoundedCornerShape(12.dp))
+                .background(IconTileBackground, RoundedCornerShape(12.dp))
                 .border(BorderWidth, GlassBorder, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
@@ -691,7 +756,7 @@ private fun HealthGauge(percent: Int?, word: String, color: Color) {
                 val sweep = 360f * arcFraction
                 val arcBrush = Brush.linearGradient(
                     colorStops = arrayOf(
-                        0f to Color(0xFF12B981),
+                        0f to HealthArcStart,
                         0.55f to Emerald,
                         1f to Cyan
                     ),

@@ -127,6 +127,36 @@ fun ApnScreen(
         }
     }
 
+    /**
+     * B-F04: aplica la lista releída; éxito solo si `confirmed`
+     * (lo leído coincide con lo pedido: la relectura no espera
+     * y el primer GET puede traer la lista vieja). Si llegó con
+     * la lista vieja, se aplica la lista (la pantalla muestra
+     * lo real) sin afirmar éxito.
+     */
+    fun applyChecked(
+        next: List<ApnProfile>?,
+        confirmed: Boolean,
+        okText: String,
+        okToast: String = okText
+    ) {
+        if (next == null) {
+            applyLoaded(null)
+        } else {
+            profiles = next
+            if (confirmed) {
+                statusText = okText
+                statusColor = Emerald
+                toast(okToast)
+            } else {
+                statusText = "Cambio enviado, sin confirmar: lo leído aún no " +
+                    "refleja el cambio. Pulsa «Actualizar» para verlo."
+                statusColor = Amber
+                toast("Cambio enviado · pulsa Actualizar para confirmarlo")
+            }
+        }
+    }
+
     fun load() {
         loading = true
         loadError = null
@@ -157,12 +187,16 @@ fun ApnScreen(
         scope.launch {
             try {
                 val result = viewModel.setDefaultApnProfile(profile.index)
-                applyLoaded(result)
-                if (result != null) {
-                    statusText = "«${profile.name}» es ahora el perfil predeterminado."
-                    statusColor = Emerald
-                    toast("Perfil predeterminado actualizado")
-                }
+                // B-F04: confirmado solo si el perfil pedido es
+                // ahora el predeterminado en la lista leída.
+                val confirmed = result?.any {
+                    it.index == profile.index && it.isDefault
+                } == true
+                applyChecked(
+                    result, confirmed,
+                    "«${profile.name}» es ahora el perfil predeterminado.",
+                    "Perfil predeterminado actualizado"
+                )
             } catch (e: Exception) {
                 statusText = "Error: ${humanizeError(e)}"
                 statusColor = Red
@@ -189,12 +223,14 @@ fun ApnScreen(
         scope.launch {
             try {
                 val result = viewModel.deleteApnProfile(profile.index)
-                applyLoaded(result)
-                if (result != null) {
-                    statusText = "Perfil «${profile.name}» eliminado."
-                    statusColor = Emerald
-                    toast("Perfil eliminado")
-                }
+                // B-F04: confirmado solo si el perfil ya no está
+                // en la lista leída.
+                val confirmed = result?.none { it.index == profile.index } == true
+                applyChecked(
+                    result, confirmed,
+                    "Perfil «${profile.name}» eliminado.",
+                    "Perfil eliminado"
+                )
             } catch (e: Exception) {
                 statusText = "Error: ${humanizeError(e)}"
                 statusColor = Red
@@ -347,14 +383,25 @@ fun ApnScreen(
         ApnProfileSheet(
             viewModel = viewModel,
             initial = editing,
-            onSaved = { next ->
+            onSaved = { next, submitted ->
                 val wasEditing = editing != null
-                applyLoaded(next)
-                if (next != null) {
-                    statusText = if (wasEditing) "Perfil actualizado." else "Perfil añadido."
-                    statusColor = Emerald
-                    toast(if (wasEditing) "Perfil actualizado" else "Perfil añadido")
+                // B-F04: confirmado solo si lo leído trae el perfil
+                // pedido (al crear, por nombre + APN: el índice lo
+                // asigna el módem; al editar, por índice + nombre + APN).
+                val confirmed = if (wasEditing) {
+                    next?.any {
+                        it.index == submitted.index && it.name == submitted.name &&
+                            it.apn == submitted.apn
+                    } == true
+                } else {
+                    next?.any {
+                        it.name == submitted.name && it.apn == submitted.apn
+                    } == true
                 }
+                applyChecked(
+                    next, confirmed,
+                    if (wasEditing) "Perfil actualizado." else "Perfil añadido."
+                )
                 showSheet = false
                 editing = null
             },
@@ -517,14 +564,14 @@ private fun ApnProfileCard(
  * número de marcación, «*99#» por defecto); el nombre y el APN son
  * obligatorios. La contraseña va oculta, con Mostrar/Ocultar como
  * la clave Wi-Fi. Al guardar, la hoja llama al ViewModel y devuelve
- * la lista releída (o null si no llegó) a `onSaved`; la pantalla
- * decide el estado, sin fingir éxito.
+ * la lista releída (o null si no llegó) y el perfil enviado a
+ * `onSaved`; la pantalla decide el estado, sin fingir éxito.
  */
 @Composable
 private fun ApnProfileSheet(
     viewModel: RouterViewModel,
     initial: ApnProfile?,
-    onSaved: (List<ApnProfile>?) -> Unit,
+    onSaved: (List<ApnProfile>?, ApnProfile) -> Unit,
     onDismiss: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -574,7 +621,9 @@ private fun ApnProfileSheet(
                 } else {
                     viewModel.updateApnProfile(profile)
                 }
-                onSaved(result)
+                // B-F04: se devuelve también el perfil enviado,
+                // para que la pantalla compare lo leído con lo pedido.
+                onSaved(result, profile)
             } catch (e: Exception) {
                 formError = humanizeError(e)
             } finally {

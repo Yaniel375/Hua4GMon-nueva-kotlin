@@ -29,6 +29,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenScaffold
 import io.github.yaniel375.hua4gmonnueva.ui.components.ScreenTitle
 import io.github.yaniel375.hua4gmonnueva.ui.components.staggeredEnter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.FontBody
+import io.github.yaniel375.hua4gmonnueva.ui.theme.FontHeaderSubtitle
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
@@ -134,11 +135,16 @@ fun BandsScreen(
                 )
             }
             Text(
+                // A-V01 (auditoría integral): el subtítulo era el
+                // único en 14 sp Regular (`FontBody`); ahora sigue
+                // el patrón de las otras 13 cabeceras (Medium
+                // 13,5 sp, `FontHeaderSubtitle`).
                 text = "Fija una o varias bandas LTE. El módem dejará de saltar " +
                     "entre bandas y se quedará en las marcadas.",
                 color = SecondaryText,
                 fontFamily = Inter,
-                fontSize = FontBody
+                fontWeight = FontWeight.Medium,
+                fontSize = FontHeaderSubtitle
             )
         }
     ) {

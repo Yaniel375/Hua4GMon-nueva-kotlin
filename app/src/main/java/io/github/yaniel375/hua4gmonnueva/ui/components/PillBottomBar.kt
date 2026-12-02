@@ -1,7 +1,13 @@
 package io.github.yaniel375.hua4gmonnueva.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -148,13 +154,22 @@ fun PillBottomBar(
                 animationSpec = motionSpec(UiMs, CssEase, reduced),
                 label = "barBorder"
             )
+            // C-A05 (auditoría integral): la sombra del activo
+            // saltaba de 0 a 6 dp sin transición; ahora anima en
+            // 280 ms con `CssEase`, como el fondo, el tinte y el
+            // borde del ítem.
+            val itemElevation by animateDpAsState(
+                targetValue = if (active) 6.dp else 0.dp,
+                animationSpec = motionSpec(UiMs, CssEase, reduced),
+                label = "barElevation"
+            )
             Row(
                 modifier = Modifier
                     // Sombra del activo (.nav-item.active: 0 6px 16px
                     // esmeralda 20 %); el brillo interior superior ya
                     // lo aporta el cristal de la barra.
                     .shadow(
-                        elevation = if (active) 6.dp else 0.dp,
+                        elevation = itemElevation,
                         shape = PillShape,
                         ambientColor = Emerald.copy(alpha = 0.20f),
                         spotColor = Emerald.copy(alpha = 0.20f)
@@ -177,7 +192,18 @@ fun PillBottomBar(
                     modifier = Modifier.size(23.dp),
                     tint = iconTint
                 )
-                if (active && hasLabel) {
+                // C-A05 (auditoría integral): la etiqueta del activo
+                // se montaba/desmontaba sin animación y el ancho del
+                // ítem saltaba, recolocando a los vecinos de golpe.
+                // Ahora entra/sale con anchura + fundido en 280 ms
+                // (`CssEase`), como el resto de la barra.
+                AnimatedVisibility(
+                    visible = active && hasLabel,
+                    enter = fadeIn(animationSpec = motionSpec(UiMs, CssEase, reduced)) +
+                        expandHorizontally(animationSpec = motionSpec(UiMs, CssEase, reduced)),
+                    exit = fadeOut(animationSpec = motionSpec(UiMs, CssEase, reduced)) +
+                        shrinkHorizontally(animationSpec = motionSpec(UiMs, CssEase, reduced))
+                ) {
                     Text(
                         text = destination.label,
                         modifier = Modifier.padding(start = TabLabelGap),

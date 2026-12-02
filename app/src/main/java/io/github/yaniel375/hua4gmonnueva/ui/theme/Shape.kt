@@ -11,16 +11,12 @@ import androidx.compose.ui.unit.dp
  * Botones y chips son píldora (radio = alto / 2).
  */
 val CardRadius = 24.dp
-val HeroRadius = 24.dp
-val SectionRadius = 24.dp
 val FieldRadius = 16.dp
 val PopupRadius = 24.dp
 
 /** Botones y chips son píldora. */
 val PillShape = CircleShape
-val CardShape = RoundedCornerShape(CardRadius)
 val FieldShape = RoundedCornerShape(FieldRadius)
-val PopupShape = RoundedCornerShape(PopupRadius)
 
 val Hua4GMonShapes = Shapes(
     extraSmall = RoundedCornerShape(FieldRadius),

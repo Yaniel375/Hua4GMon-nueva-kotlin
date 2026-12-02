@@ -25,8 +25,7 @@ data class CellKey(
 /** Una portadora LTE explícita del campo «band» del router. */
 data class LteCarrier(
     val band: Int,
-    val earfcn: Int,
-    val bandwidth: Double
+    val earfcn: Int
 )
 
 // =========================================================
@@ -153,13 +152,6 @@ data class Snapshot(
         "nr_rsrq" -> nrRsrq
         else -> null
     }
-
-    /** 'n78' — banda NR en la notación habitual ('' si el router no la dio). */
-    val nrBandLabel: String
-        get() {
-            val band = nrBand.trim()
-            return if (band.all { it.isDigit() } && band.isNotEmpty()) "n$band" else band
-        }
 
     /** 'B3+B1' — compacto, sin cirílico (para CSV y registros). */
     val bandsCompact: String

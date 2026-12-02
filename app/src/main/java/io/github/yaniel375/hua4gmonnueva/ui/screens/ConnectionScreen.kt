@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -232,6 +231,12 @@ fun ConnectionScreen(
         centerContent = true,
         // Sin barra inferior en Conexión: no se reserva su zona.
         reserveBarSpace = false,
+        // C-A06 (auditoría integral): con el teclado abierto, el
+        // área con scroll se encoge para que «Conectar» no quede
+        // tapado (los campos host/usuario/contraseña están arriba
+        // y el botón abajo, en un contenido corto sin recorrido
+        // de scroll).
+        imePadding = true,
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {

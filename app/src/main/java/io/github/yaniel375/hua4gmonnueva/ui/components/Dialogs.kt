@@ -178,7 +178,17 @@ fun CrystalSheet(
                                     onDismiss()
                                 } else {
                                     scope.launch {
-                                        dragOffset.animateTo(0f, spring())
+                                        // C-A07 (auditoría integral):
+                                        // el muelle de retorno
+                                        // ignoraba «reducir
+                                        // movimiento»; con el ajuste
+                                        // activo vuelve al instante,
+                                        // como el resto de la hoja.
+                                        if (reduced) {
+                                            dragOffset.snapTo(0f)
+                                        } else {
+                                            dragOffset.animateTo(0f, spring())
+                                        }
                                     }
                                 }
                             },

@@ -186,7 +186,6 @@ const val WlCheckTimeoutSeconds: Double = 2.5
 // =========================================================
 
 const val GraphHistory: Int = 120
-const val JitterWindow: Int = 5
 const val SessionLogMax: Int = 10800 // ~3 horas a 1 tick/s
 const val ReconnectDelayInitialSeconds: Double = 1.0
 const val ReconnectDelayMaxSeconds: Double = 8.0
@@ -195,8 +194,6 @@ const val DirectionLookback: Int = 3
 const val TrendEmaAlpha: Double = 0.4
 const val TrendEnterDb: Double = 1.0
 const val TrendExitDb: Double = 0.5
-const val StaleFactor: Double = 2.5
-const val StaleMinSeconds: Double = 3.0
 const val CellEventsMax: Int = 20
 const val BestCellsShown: Int = 5
 /** Las celdas sin avistamiento en 10 minutos salen de «Mejores celdas». */

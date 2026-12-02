@@ -17,6 +17,10 @@ val Emerald = Color(0xFF34F5A5)
 /** Esmeralda oscuro (extremo oscuro de degradados esmeralda). */
 val EmeraldDark = Color(0xFF1FBF86)
 
+/** Esmeralda profundo: primera parada del degradado de las barras
+ * de métricas de Señal (`MetricBarGradient`, vista v32). */
+val EmeraldDeep = Color(0xFF0FA47A)
+
 /** Texto oscuro sobre la píldora técnica esmeralda (`.tech-pill`
  * de la vista: #06281A). */
 val PillDarkText = Color(0xFF06281A)
@@ -29,6 +33,14 @@ val ChipPositiveText = Color(0xFFB9FFDD)
 
 /** Cian: solo detalle de señal y gráficos, nunca selección. */
 val Cyan = Color(0xFF22D3EE)
+
+/** Cian oscuro: primera parada del degradado de la barra RSRP,
+ * clase «Buena» (vista v32). */
+val CyanDark = Color(0xFF0E9BB5)
+
+/** Primera parada del degradado del arco de salud de Señal
+ * (vista v32): verde vivo entre `Emerald` y `Cyan`. */
+val HealthArcStart = Color(0xFF12B981)
 
 /** Único color de texto secundario en toda la app: blanco al 65 %
  * (`--txt-65` de la vista viva; antes #99A0A5, ligeramente más
@@ -67,6 +79,12 @@ val QualityGood = Cyan
 val QualityFair = Color(0xFFFFB86B)
 val QualityPoor = Color(0xFFFF8A3D)
 val QualityBad = Red
+
+/** Primeras paradas (oscuras) de los degradados de barra RSRP por
+ * clase de calidad (vista v32): cada una empareja con su token claro. */
+val QualityFairDark = Color(0xFFD98A3D)
+val QualityPoorDark = Color(0xFFD97A2E)
+val QualityBadDark = Color(0xFFD94F4F)
 
 /**
  * Cristal: degradado gris de 3 paradas (referencia v32 §2 y §5)
@@ -140,3 +158,8 @@ val SheetSecondaryText = Color(0xFFA7B2AB)
 
 /** Fondo de los campos de Conexión: `rgba(178,188,203,.07)` (vista viva, CSS :770-777). */
 val ConnectionFieldBackground = Color(0x12B2BCCB)
+
+/** Fondo de la baldosa de icono de `CardHeader` (Señal):
+ * mismo RGB que `ConnectionFieldBackground` pero alfa 0x17 (~9 %)
+ * en vez de 0x12 (~7 %); no reutilizar el otro sin decidir el cambio. */
+val IconTileBackground = Color(0x17B2BCCB)

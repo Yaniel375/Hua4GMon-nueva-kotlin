@@ -27,7 +27,8 @@ data class ConnectedDevice(
     val ip: String,
     /** Dirección MAC (normalizada, AA:BB:CC:DD:EE:FF). */
     val mac: String,
-    /** true si la MAC está en la lista negra del filtro MAC. */
+    /** true si el equipo está bloqueado por el filtro MAC: en la
+     * lista negra (modo 2) o FUERA de la lista blanca (modo 1). */
     val blocked: Boolean = false,
     /** Consumo del mes en bytes; null si el módem no lo entrega. */
     val monthBytes: Long? = null
@@ -110,14 +111,27 @@ fun buildMacFilterSettings(status: String, entries: List<Pair<String, String>>):
     return mapOf("Ssids" to mapOf("Ssid" to listOf(ssid)))
 }
 
-/** Marca como bloqueados los equipos cuya MAC está en la lista negra. */
+/**
+ * Marca como bloqueados los equipos que el filtro MAC deja sin
+ * Wi-Fi útil (B-F01, residuo de M-01: antes solo se marcaba en
+ * lista negra y un equipo fuera de la lista blanca se mostraba
+ * como no bloqueado, con el toggle en rojo y sin atenuar):
+ * - Lista negra (2): bloqueado = dentro de la lista.
+ * - Lista blanca (1): bloqueado = FUERA de la lista (el router
+ *   no le da Wi-Fi útil aunque esté conectado).
+ * - Apagado (0) u otro modo: sin marcar (no hay bloqueo).
+ * El toggle y el contador de bloqueados leen este mismo campo
+ * (`device.blocked`, HomeScreen), así que quedan coherentes.
+ */
 fun markBlocked(
     devices: List<ConnectedDevice>,
     settings: MacFilterSettings
 ): List<ConnectedDevice> {
-    if (settings.status != "2") return devices
-    val blockedMacs = settings.entries.map { normalizeMac(it.first) }.toSet()
+    if (settings.status != "2" && settings.status != "1") return devices
+    val listedMacs = settings.entries.map { normalizeMac(it.first) }.toSet()
     return devices.map { device ->
-        if (normalizeMac(device.mac) in blockedMacs) device.copy(blocked = true) else device
+        val listed = normalizeMac(device.mac) in listedMacs
+        val blocked = if (settings.status == "1") !listed else listed
+        if (blocked) device.copy(blocked = true) else device
     }
 }

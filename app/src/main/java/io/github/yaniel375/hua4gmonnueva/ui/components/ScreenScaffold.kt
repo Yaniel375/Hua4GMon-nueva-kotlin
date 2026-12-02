@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BottomBarOffset
@@ -37,6 +39,12 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 
 /**
  * Título de pantalla (24 sp, blanco, negrita).
+ *
+ * A-V02 (auditoría integral): con `maxLines = 1` + elipsis. Sin
+ * tope, con la fuente del sistema a ~1,15× el título más largo
+ * («Configuración rápida») empujaba el botón Atrás y se recortaba
+ * por el borde (Compose no envuelve un `Text` sin `maxLines`
+ * dentro de un `Row` sin `weight`). Tamaño y peso intactos.
  */
 @Composable
 fun ScreenTitle(
@@ -49,7 +57,9 @@ fun ScreenTitle(
         color = White,
         fontFamily = Inter,
         fontWeight = FontWeight.Bold,
-        fontSize = FontTitle
+        fontSize = FontTitle,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
     )
 }
 
@@ -135,6 +145,17 @@ fun StatusText(
  * elemento antes del contenido, así que sigue desplazándose con
  * el contenido, como antes (salvo en las pantallas que no la
  * llevan en la vista: Información, `showDemoPill = false`).
+ *
+ * `imePadding` (C-A06, auditoría integral): solo lo pasan las
+ * pantallas completas con campos de texto y botones abajo
+ * (Conexión: host/usuario/contraseña + «Conectar»); el área con
+ * scroll se encoge con el teclado abierto para que el botón no
+ * quede tapado sin recorrido de scroll. Las hojas con campos ya
+ * llevan su propio `imePadding` (PIN, APN, Límite de datos).
+ *
+ * El `footer` también lleva `imePadding` siempre: su único uso
+ * es el campo de respuesta de SMS (con «Enviar» abajo), que
+ * quedaba tapado por el teclado (O-08/P-C13).
  */
 @Composable
 fun ScreenScaffold(
@@ -144,6 +165,7 @@ fun ScreenScaffold(
     glowAlpha: Float = 0f,
     centerContent: Boolean = false,
     reserveBarSpace: Boolean = true,
+    imePadding: Boolean = false,
     scrollState: ScrollState? = null,
     modifier: Modifier = Modifier,
     header: @Composable ColumnScope.() -> Unit = {},
@@ -187,6 +209,7 @@ fun ScreenScaffold(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .then(if (imePadding) Modifier.imePadding() else Modifier)
                     .verticalScroll(scrollState ?: rememberScrollState())
                     .padding(bottom = ScreenBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(
@@ -200,7 +223,11 @@ fun ScreenScaffold(
                 content()
             }
             if (footer != null) {
-                Column(modifier = Modifier.padding(bottom = ScreenBottomPadding)) {
+                Column(
+                    modifier = Modifier
+                        .imePadding()
+                        .padding(bottom = ScreenBottomPadding)
+                ) {
                     footer()
                 }
             }

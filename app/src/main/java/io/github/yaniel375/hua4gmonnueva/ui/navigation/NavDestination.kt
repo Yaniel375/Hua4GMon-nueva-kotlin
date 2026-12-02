@@ -13,25 +13,24 @@ import androidx.compose.ui.graphics.vector.ImageVector
 enum class NavDestination(
     val route: String,
     val label: String,
-    val icon: ImageVector,
-    val showInBottomBar: Boolean
+    val icon: ImageVector
 ) {
-    Home("inicio", "Inicio", AppIcons.Home, true),
-    Signal("senal", "Señal", AppIcons.Signal, true),
-    Info("info", "Información", AppIcons.Info, true),
-    Network("red", "Red", AppIcons.Network, true),
-    Menu("menu", "Menú", AppIcons.Menu, true),
-    Bands("bandas", "Bandas", AppIcons.Signal, false),
-    Sms("sms", "Mensajes SMS", AppIcons.Sms, false),
-    Wifi("wifi", "Wi-Fi", AppIcons.Wifi, false),
-    MacFilter("filtro-mac", "Filtro MAC", AppIcons.ShieldCheck, false),
-    Apn("apn", "APN", AppIcons.SimCard, false),
-    QuickSetup("configuracion-rapida", "Configuración rápida", AppIcons.Bolt, false),
-    Pin("pin", "PIN de la SIM", AppIcons.Lock, false),
-    DialUp("dial-up", "Conexión móvil", AppIcons.CellTower, false),
-    Dhcp("dhcp", "DHCP", AppIcons.Dhcp, false),
-    Security("seguridad", "Seguridad", AppIcons.Shield, false),
-    Connection("conexion", "Conexión", AppIcons.Wifi, false);
+    Home("inicio", "Inicio", AppIcons.Home),
+    Signal("senal", "Señal", AppIcons.Signal),
+    Info("info", "Información", AppIcons.Info),
+    Network("red", "Red", AppIcons.Network),
+    Menu("menu", "Menú", AppIcons.Menu),
+    Bands("bandas", "Bandas", AppIcons.Signal),
+    Sms("sms", "Mensajes SMS", AppIcons.Sms),
+    Wifi("wifi", "Wi-Fi", AppIcons.Wifi),
+    MacFilter("filtro-mac", "Filtro MAC", AppIcons.ShieldCheck),
+    Apn("apn", "APN", AppIcons.SimCard),
+    QuickSetup("configuracion-rapida", "Configuración rápida", AppIcons.Bolt),
+    Pin("pin", "PIN de la SIM", AppIcons.Lock),
+    DialUp("dial-up", "Conexión móvil", AppIcons.CellTower),
+    Dhcp("dhcp", "DHCP", AppIcons.Dhcp),
+    Security("seguridad", "Seguridad", AppIcons.Shield),
+    Connection("conexion", "Conexión", AppIcons.Wifi);
 
     companion object {
         fun fromRoute(route: String?): NavDestination =

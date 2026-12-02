@@ -315,24 +315,6 @@ class RouterSocketBinder(context: Context) {
         }
     }
 
-    /** Crea un socket TCP ya amarrado (para los sondeos de descubrimiento). */
-    fun createBoundSocket(host: String, port: Int, timeoutMs: Int): Socket? {
-        val socket = Socket()
-        return try {
-            socket.soTimeout = timeoutMs
-            val bound = bindSocket(socket, host)
-            if (!bound) {
-                socket.close()
-                return null
-            }
-            socket.connect(java.net.InetSocketAddress(host, port), timeoutMs)
-            socket
-        } catch (_: Exception) {
-            runCatching { socket.close() }
-            null
-        }
-    }
-
     companion object {
         /** Tiempo máximo esperando a que el sistema traiga la Wi-Fi. */
         private const val REQUEST_TIMEOUT_MS = 5000L

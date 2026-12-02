@@ -90,9 +90,6 @@ val BandRowHeight = 40.dp
 /** Fila de banda compacta de Red (tanda 2, vista §12): 34 dp. */
 val BandRowHeightCompact = 34.dp
 
-/** Botones con ancho fijo. */
-val BackButtonWidth = 120.dp
-
 /** Resplandor radial detrás de las tarjetas (halo). */
 val GlowSize = 440.dp
 val GlowTopOffset = (-430).dp

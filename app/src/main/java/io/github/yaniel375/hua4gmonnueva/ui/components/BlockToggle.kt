@@ -3,6 +3,7 @@ package io.github.yaniel375.hua4gmonnueva.ui.components
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -24,11 +25,13 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleThumbInset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleThumbSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleWidth
+import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SwitchMs
+import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
@@ -57,12 +60,15 @@ private val BlockToggleIconSize = 16.dp
  * 60 dp, proporción 2,67:1 (la referencia mide ~2,57:1).
  * La cápsula es color sólido: funciona igual en tema oscuro.
  *
- * Animaciones (todo en 300 ms, `SwitchMs`, con la curva del
- * token `EaseToken`, igual que `ToggleSwitch`): el pomo desliza
- * (`animateDpAsState`), la pista cambia de color
- * (`animateColorAsState`, en fase con el deslizamiento, sin
- * retraso) y el candado cambia con `Crossfade` sin salto.
- * Al pulsar, escala .97 con el `pressEffect` existente
+ * Animaciones: el pomo desliza en 300 ms (`SwitchMs`, curva
+ * `EaseToken`, como `ToggleSwitch`) y el candado cambia con
+ * `Crossfade` en la misma especificación, en fase con el
+ * deslizamiento. La pista cambia de color en 280 ms (`UiMs`,
+ * `CssEase`), igual que la pista de `ToggleSwitch` (F-U12: antes
+ * era 300 ms/`EaseToken`); el deslizamiento del pomo no se tocó
+ * (los 300 ms ya aprobados). La atenuación en `busy` y el cambio
+ * candado↔spinner también van en 280 ms/`CssEase`, como el resto
+ * de la app. Al pulsar, escala .97 con el `pressEffect` existente
  * (brillo .12). Con «reducir movimiento» todo es instantáneo
  * (`motionSpec`).
  *
@@ -76,10 +82,12 @@ private val BlockToggleIconSize = 16.dp
  * existe. Si la operación falla, `blocked` no cambia y el
  * toggle conserva el estado real anterior.
  *
- * `busy` (operación en curso): el candado se sustituye por un
- * spinner negro dentro del pomo, los toques quedan bloqueados
+ * `busy` (operación en curso): el candado funde al spinner negro
+ * dentro del pomo (`Crossfade` 280 ms) y vuelve con fundido al
+ * terminar, los toques quedan bloqueados
  * (`pressEffect(enabled = false)`) y el control se atenúa a
- * alfa 0,45, como el resto de botones de la app.
+ * alfa 0,45 con fundido de 280 ms (`CssEase`), como
+ * `ToggleSwitch` (antes el salto a 0,45 era instantáneo).
  *
  * UNIFICACIÓN: este es el ÚNICO control de bloqueo/desbloqueo
  * por dispositivo de la app (verificado 2026-12-02). La
@@ -107,8 +115,21 @@ fun BlockToggle(
     )
     val trackColor by animateColorAsState(
         targetValue = if (blocked) Emerald else BlockRed,
-        animationSpec = motionSpec(SwitchMs, EaseToken, reduced),
+        // F-U12 (auditoría integral): la pista animaba en 300 ms
+        // con `EaseToken`; ahora va en 280 ms con `CssEase`, igual
+        // que la pista de `ToggleSwitch`. El pomo sigue en
+        // 300 ms/`EaseToken` (también igual que `ToggleSwitch`).
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
         label = "blockTrack"
+    )
+    // C-A02 (auditoría integral): la atenuación en `busy` era
+    // instantánea (`.alpha(if (busy) 0.45f …)`); ahora anima
+    // como `ToggleSwitch.disabledAlpha` (mismo valor 0,45, misma
+    // especificación 280 ms/`CssEase`).
+    val busyAlpha by animateFloatAsState(
+        targetValue = if (busy) 0.45f else 1f,
+        animationSpec = motionSpec(UiMs, CssEase, reduced),
+        label = "busyAlpha"
     )
     Box(
         modifier = modifier
@@ -122,7 +143,7 @@ fun BlockToggle(
                 enabled = !busy,
                 onClick = onClick
             )
-            .alpha(if (busy) 0.45f else 1f),
+            .alpha(busyAlpha),
         contentAlignment = Alignment.CenterStart
     ) {
         Box(
@@ -133,24 +154,37 @@ fun BlockToggle(
                 .background(White, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            if (busy) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(BlockToggleIconSize),
-                    color = Black,
-                    strokeWidth = 2.dp
-                )
-            } else {
-                Crossfade(
-                    targetState = blocked,
-                    animationSpec = motionSpec(SwitchMs, EaseToken, reduced),
-                    label = "blockLock"
-                ) { isBlocked ->
-                    Icon(
-                        imageVector = if (isBlocked) ViewIcons.LockOpen else ViewIcons.Lock,
-                        contentDescription = if (isBlocked) "Desbloquear" else "Bloquear",
+            // C-A03 (auditoría integral): el cambio candado↔spinner
+            // era una rama `if (busy)` sin fundido (el `Crossfade`
+            // solo suavizaba bloqueado↔desbloqueado en reposo).
+            // Ahora el cambio de `busy` también pasa por `Crossfade`
+            // (280 ms/`CssEase`, como la atenuación): al pulsar, el
+            // candado funde al spinner y al terminar vuelve con
+            // fundido, sin parpadeo.
+            Crossfade(
+                targetState = busy,
+                animationSpec = motionSpec(UiMs, CssEase, reduced),
+                label = "blockBusy"
+            ) { isBusy ->
+                if (isBusy) {
+                    CircularProgressIndicator(
                         modifier = Modifier.size(BlockToggleIconSize),
-                        tint = Black
+                        color = Black,
+                        strokeWidth = 2.dp
                     )
+                } else {
+                    Crossfade(
+                        targetState = blocked,
+                        animationSpec = motionSpec(SwitchMs, EaseToken, reduced),
+                        label = "blockLock"
+                    ) { isBlocked ->
+                        Icon(
+                            imageVector = if (isBlocked) ViewIcons.LockOpen else ViewIcons.Lock,
+                            contentDescription = if (isBlocked) "Desbloquear" else "Bloquear",
+                            modifier = Modifier.size(BlockToggleIconSize),
+                            tint = Black
+                        )
+                    }
                 }
             }
         }

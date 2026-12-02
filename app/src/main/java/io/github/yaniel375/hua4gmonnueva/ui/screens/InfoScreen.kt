@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
 import io.github.yaniel375.hua4gmonnueva.data.DeviceInfo
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
+import io.github.yaniel375.hua4gmonnueva.data.formatModulation
 import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalCard
 import io.github.yaniel375.hua4gmonnueva.ui.components.KvRow
@@ -80,46 +81,15 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * Los datos son los de la sesión viva del router; nada se inventa
  * (sin dato → «—»). Roaming no lo entrega ninguna fuente del núcleo
  * (tampoco la app Python): siempre «—» hasta que exista el dato.
- * La modulación muestra solo su nombre («64QAM»), sin el sufijo
- * MCS de la app Python (I-M6). La
+ * La modulación DL usa la función pública de `Parsers.kt`
+ * (`formatModulation`, F-U05: antes había una copia privada que
+ * devolvía solo el nombre sin nº MCS y solo bajada; la pública
+ * devuelve «256QAM (MCS 27)» y admite subida). La
  * matriz MIMO del núcleo («2x2») se muestra con «×», como la vista.
  * RRC «1» es conectado y «0» inactivo (la app Python mostraba el
  * valor crudo). La píldora dice «LTE» como la vista (ratLabelEs
  * diría «4G LTE»).
  */
-
-/**
- * Modulación DL compacta, port de core/parsers.py `format_modulation`.
- * Devuelve solo el nombre de la modulación («64QAM»), sin el sufijo
- * MCS: así lo muestra la vista (I-M6). Si no se puede deducir una
- * modulación, null y el llamador muestra el valor crudo.
- */
-private fun formatModulation(raw: String?): String? {
-    if (raw.isNullOrBlank()) return null
-    val s = raw.trim()
-    val pairs = Regex("""(\d+)@(QPSK|\w*QAM)""", RegexOption.IGNORE_CASE).findAll(s).toList()
-    if (pairs.isNotEmpty()) {
-        return pairs.map { it.groupValues[2].uppercase() }.distinct().joinToString(" + ")
-    }
-    val codes = Regex(""":\s*(\d+)""").findAll(s).map { it.groupValues[1].toInt() }.toSortedSet()
-    if (codes.isNotEmpty()) {
-        val mods = codes.mapNotNull { mcsToModulation(it) }.distinct()
-        if (mods.isNotEmpty()) return mods.joinToString(" + ")
-        return null
-    }
-    return mcsToModulation(Regex("""\d+""").find(s)?.value?.toIntOrNull())
-}
-
-/** Índice MCS → modulación, tabla 64QAM de bajada (3GPP TS 36.213). */
-private fun mcsToModulation(n: Int?): String? {
-    if (n == null || n < 0) return null
-    return when {
-        n <= 9 -> "QPSK"
-        n <= 16 -> "16QAM"
-        n <= 28 -> "64QAM"
-        else -> null
-    }
-}
 
 /** Estado RRC: «1» conectado, «0» inactivo; otro valor se muestra tal cual. */
 private fun rrcLabel(rrc: String?): String = when (rrc?.trim()) {

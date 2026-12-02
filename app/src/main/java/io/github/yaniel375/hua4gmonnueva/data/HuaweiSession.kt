@@ -28,8 +28,16 @@ import javax.net.SocketFactory
  *     GET api/webserver/token (o api/webserver/SesTokInfo → TokInfo).
  *  2. Cada petición lleva __RequestVerificationToken; las respuestas
  *     devuelven tokens nuevos en __RequestVerificationToken(one|two).
- *     Con más de un token, cada POST gasta el primero (rotación).
- *     Un error 125002 (CSRF) recarga la sesión y reintenta una vez.
+ *     Con más de un token, cada POST gasta el primero (rotación) y
+ *     cada GET lleva el primero (G-R02: antes los GET solo lo
+ *     llevaban con exactamente un token). La lista se recorta a
+ *     los últimos tokens (tope, G-R02: el sondeo añade 1-2 por
+ *     GET y solo los POST consumen uno).
+ *     Un error 125002 (CSRF) recarga la sesión y reintenta una vez,
+ *     SALVO en `pin/operate` (E-L02: un segundo POST gastaría otro
+ *     intento del PIN). El reintento 125002 es un añadido Kotlin:
+ *     huawei-lte-api 2.0.1 NO lo hace (su `Session._post` no
+ *     reintenta; 125002 solo existe como enum ERROR_SYSTEM_CSRF).
  *  3. Login: GET api/user/state-login (State 0 = dentro, -1 = fuera,
  *     password_type 0 = base64, 4 = SHA256). La contraseña se cifra:
  *     base64(contraseña) o, con SHA256, base64(sha256(usuario +
@@ -75,6 +83,17 @@ class HuaweiSession(
 
     private val csrfTokens = mutableListOf<String>()
     private var encryptionKey: Map<String, Any?>? = null
+
+    companion object {
+        /**
+         * Tope de tokens CSRF guardados (G-R02): cada GET del
+         * sondeo añade 1-2 y solo los POST consumen uno, así que
+         * sin tope la lista crecía ~2-3 tokens/s toda la sesión.
+         * Con 8 sobra (login y cada POST usan uno) y los más
+         * viejos se descartan primero, como los gasta el POST.
+         */
+        private const val MaxCsrfTokens = 8
+    }
 
     // ---- inicialización de sesión y tokens ----
 
@@ -188,10 +207,15 @@ class HuaweiSession(
      * endpoint es `user/password_scram` con las contraseñas en
      * texto plano (`username` / `currentpassword` /
      * `newpassword`); se detecta por la respuesta de
-     * `state-login`. Si la variante A falla con 100002 o 108002
-     * se prueba la variante B (`Username` / `CurrentPassword` /
-     * `NewPassword`, mismo cifrado), documentada en la tabla de
-     * endpoints de la misma herramienta.
+     * `state-login`. Si la variante A falla con 100002 (no
+     * soportado) se prueba la variante B (`Username` /
+     * `CurrentPassword` / `NewPassword`, mismo cifrado),
+     * documentada en la tabla de endpoints de la misma
+     * herramienta. Con 108002 (contraseña actual incorrecta)
+     * NO se prueba la variante B: la contraseña ya se sabe
+     * incorrecta y reenviarla contaría doble hacia el bloqueo
+     * por demasiados intentos (108007) (E-L01: antes se
+     * reintentaba la B con la misma contraseña errónea).
      *
      * El router cierra la sesión al cambiar la contraseña (lo dice
      * la propia documentación de Huawei), así que el llamador debe
@@ -224,7 +248,13 @@ class HuaweiSession(
         try {
             return post("user/password", variantA) == "OK"
         } catch (e: RouterApiException) {
-            if (e.code != 100002 && e.code != 108002) throw e
+            // 108002 = la contraseña actual es incorrecta (ya
+            // sabida): probar la variante B con la misma
+            // contraseña solo gastaría otro intento hacia el
+            // bloqueo 108007. Solo 100002 (variante no
+            // soportada) justifica el fallback a la variante B.
+            if (e.code == 108002) throw e
+            if (e.code != 100002) throw e
             // Variante B: mismos campos con mayúscula inicial.
             val variantB = linkedMapOf<String, Any?>(
                 "Username" to username,
@@ -264,10 +294,12 @@ class HuaweiSession(
     // ---- GET / POST ----
 
     private fun tokenHeaders(): Map<String, String> {
-        if (csrfTokens.size == 1) {
-            return mapOf("__RequestVerificationToken" to csrfTokens[0])
-        }
-        return emptyMap()
+        // El GET lleva el primer token (el más viejo, el mismo
+        // que gastaría el POST): antes solo se enviaba con
+        // exactamente un token y, a los pocos segundos de
+        // sondeo, los GET dejaban de llevar cabecera CSRF.
+        val token = csrfTokens.firstOrNull() ?: return emptyMap()
+        return mapOf("__RequestVerificationToken" to token)
     }
 
     private fun collectResponseTokens(headers: okhttp3.Headers) {
@@ -280,6 +312,8 @@ class HuaweiSession(
         } else if (single != null) {
             csrfTokens.add(single)
         }
+        // Tope (G-R02): se conservan solo los últimos.
+        while (csrfTokens.size > MaxCsrfTokens) csrfTokens.removeAt(0)
     }
 
     private fun buildUrl(endpoint: String): String = baseUrl + "api/" + endpoint.trimStart('/')
@@ -300,9 +334,17 @@ class HuaweiSession(
                 if (!response.isSuccessful) {
                     // La librería Python no hace raise_for_status en GET:
                     // parsea el cuerpo y deja que el <error> del XML mande.
+                    // E-L06: un <error><code>100005</code> del router
+                    // (ERROR_FORMAT_ERROR) se lanza con su código, no
+                    // como HTTP genérico. La única excepción es el
+                    // 100005 sintético del parser («Request format
+                    // error», cuerpo sin raíz XML: no es un error del
+                    // router y cae al HttpStatusException de abajo).
                     when (val parsed = parseHuaweiXml(body)) {
                         is HuaweiResponse.ApiError ->
-                            if (parsed.code != 100005) throw RouterApiException(parsed.code, parsed.message)
+                            if (!(parsed.code == 100005 &&
+                                parsed.message == "Request format error")
+                            ) throw RouterApiException(parsed.code, parsed.message)
                         is HuaweiResponse.Ok -> { /* cuerpo válido pese al estado HTTP */ }
                     }
                     throw HttpStatusException(response.code, "HTTP ${response.code}")
@@ -316,16 +358,25 @@ class HuaweiSession(
         }
     }
 
-    /** POST api/{endpoint} con cuerpo XML <request>. Devuelve "OK" o el texto. */
+    /**
+     * POST api/{endpoint} con cuerpo XML <request>. Devuelve "OK" o el texto.
+     * `allowCsrfRetry = false` desactiva el reintento ante 125002
+     * (E-L02): lo usa `pin/operate`, donde un segundo POST
+     * gastaría otro intento del PIN en la SIM.
+     */
     suspend fun post(
         endpoint: String,
         data: Map<String, Any?>? = null,
         refreshCsrf: Boolean = false,
         encrypted: Boolean = false,
-        timeoutSeconds: Double? = null
+        timeoutSeconds: Double? = null,
+        allowCsrfRetry: Boolean = true
     ): String {
         return when (
-            val parsed = postInternal(endpoint, data, refreshCsrf, encrypted, timeoutSeconds, retried = false)
+            val parsed = postInternal(
+                endpoint, data, refreshCsrf, encrypted, timeoutSeconds,
+                retried = false, allowCsrfRetry = allowCsrfRetry
+            )
         ) {
             is HuaweiResponse.Ok -> "OK"
             is HuaweiResponse.ApiError -> throw RouterApiException(parsed.code, parsed.message)
@@ -342,10 +393,14 @@ class HuaweiSession(
         data: Map<String, Any?>? = null,
         refreshCsrf: Boolean = false,
         encrypted: Boolean = false,
-        timeoutSeconds: Double? = null
+        timeoutSeconds: Double? = null,
+        allowCsrfRetry: Boolean = true
     ): Map<String, Any?> {
         return when (
-            val parsed = postInternal(endpoint, data, refreshCsrf, encrypted, timeoutSeconds, retried = false)
+            val parsed = postInternal(
+                endpoint, data, refreshCsrf, encrypted, timeoutSeconds,
+                retried = false, allowCsrfRetry = allowCsrfRetry
+            )
         ) {
             is HuaweiResponse.Ok -> parsed.data
             is HuaweiResponse.ApiError -> throw RouterApiException(parsed.code, parsed.message)
@@ -358,7 +413,8 @@ class HuaweiSession(
         refreshCsrf: Boolean,
         encrypted: Boolean,
         timeoutSeconds: Double?,
-        retried: Boolean
+        retried: Boolean,
+        allowCsrfRetry: Boolean
     ): HuaweiResponse {
         return withContext(Dispatchers.IO) {
             val client = if (timeoutSeconds != null) {
@@ -398,9 +454,18 @@ class HuaweiSession(
                 result = parseHuaweiXml(body)
             }
             if (result is HuaweiResponse.ApiError && result.code == 125002 && !retried) {
-                // Error CSRF: recargar la sesión y reintentar una vez (como la librería).
+                // Error CSRF: recargar la sesión y reintentar una vez.
+                // Añadido Kotlin: huawei-lte-api 2.0.1 NO reintenta
+                // 125002 (no es «como la librería»). Con
+                // allowCsrfRetry = false (pin/operate) no se
+                // reintenta: un segundo POST gastaría otro intento
+                // del PIN en la SIM (E-L02).
+                if (!allowCsrfRetry) return@withContext result
                 reload()
-                return@withContext postInternal(endpoint, data, refreshCsrf, encrypted, timeoutSeconds, retried = true)
+                return@withContext postInternal(
+                    endpoint, data, refreshCsrf, encrypted, timeoutSeconds,
+                    retried = true, allowCsrfRetry = allowCsrfRetry
+                )
             }
             result
         }
@@ -414,9 +479,15 @@ class HuaweiSession(
             shortTimeoutClient.newCall(builder.build()).execute().use { response ->
                 val body = response.body?.bytes() ?: ByteArray(0)
                 if (!response.isSuccessful) {
+                    // Como en get(): el <error> del XML manda, con
+                    // su código (E-L06: también el 100005 real del
+                    // router; solo el 100005 sintético del parser
+                    // —cuerpo sin raíz XML— cae al HTTP genérico).
                     when (val parsed = parseHuaweiXml(body)) {
                         is HuaweiResponse.ApiError ->
-                            if (parsed.code != 100005) throw RouterApiException(parsed.code, parsed.message)
+                            if (!(parsed.code == 100005 &&
+                                parsed.message == "Request format error")
+                            ) throw RouterApiException(parsed.code, parsed.message)
                         is HuaweiResponse.Ok -> { /* cuerpo válido pese al estado HTTP */ }
                     }
                     throw HttpStatusException(response.code, "HTTP ${response.code}")

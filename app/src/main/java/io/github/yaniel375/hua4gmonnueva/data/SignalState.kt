@@ -4,14 +4,12 @@ import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
 
 /**
  * Estado acumulado de la sesión de monitoreo, portado de core/state.py.
  * Recibe snapshots y calcula lo necesario para orientar la antena:
- * picos y «Δ hasta el pico», historia para gráficos, flecha de
- * tendencia con suavizado e histéresis, jitter, eventos de cambio de
- * celda, tabla de mejores celdas, registro de sesión y obsolescencia.
+ * picos, historia para gráficos, flecha de tendencia con suavizado
+ * e histéresis, eventos de cambio de celda y tabla de mejores celdas.
  *
  * No es seguro para hilos a propósito: lo llama solo el bucle de
  * sondeo (un hilo/corutina).
@@ -47,15 +45,12 @@ class TrendTracker(
     private var ema: Double? = null
     var state: String = TrendCollecting
         private set
-    var delta: Double? = null
-        private set
 
     fun reset() {
         raw.clear()
         smooth.clear()
         ema = null
         state = TrendCollecting
-        delta = null
     }
 
     fun push(value: Double): String {
@@ -67,11 +62,9 @@ class TrendTracker(
         smooth.addLast(ema!!)
         if (smooth.size <= lookback) {
             state = TrendCollecting
-            delta = null
             return state
         }
         val d = smooth.last() - smooth.first()
-        delta = d
         state = when (state) {
             TrendUp -> if (d < exit) {
                 if (d <= -enter) TrendDown else TrendFlat
@@ -93,9 +86,7 @@ class TrendTracker(
 data class CellChange(
     val at: String, // hora HH:MM:SS
     val old: CellKey,
-    val new: CellKey,
-    val oldLabel: String,
-    val newLabel: String
+    val new: CellKey
 )
 
 /** Mejores valores vistos en una celda de un operador durante la sesión. */
@@ -150,13 +141,6 @@ class CellStats(
         }
     }
 
-    /** 'MegaFon (25002)', '25002' o '-', si el router no dio PLMN. */
-    val operatorLabel: String
-        get() = when {
-            operator.isNotEmpty() && plmn.isNotEmpty() -> "$operator ($plmn)"
-            else -> operator.ifEmpty { plmn.ifEmpty { "-" } }
-        }
-
     /** Fusiona las muestras de otra estadística de la misma celda
      * (al aparecer la identidad de una celda que antes no la tenía). */
     fun absorb(other: CellStats) {
@@ -173,21 +157,6 @@ class CellStats(
             bestSinr = other.bestSinr
         }
     }
-
-    fun isCurrent(snap: Snapshot?): Boolean =
-        snap != null && snap.registered && snap.cell == key && snap.plmn == plmn
-}
-
-/** 'B3 · PCI 287' — etiqueta corta de la celda.
- * El PLMN va separado por «·»: pegado al ECI con un espacio, la línea
- * de eventos lo partía entre los dos números. */
-fun cellLabel(snap: Snapshot): String {
-    val band = if (snap.bands.isNotEmpty()) "B${snap.bands[0]}" else "?"
-    val pci = snap.pci ?: "?"
-    val key = snap.cell
-    val identity = if (key.identity != null) " · ${if (key.nr) "NCI" else "ECI"} ${key.identity}" else ""
-    val label = "${if (key.nr) snap.nrBand else band} · PCI ${if (key.nr) key.pci else pci}$identity"
-    return if (snap.plmn.isNotEmpty()) "$label · ${snap.plmn}" else label
 }
 
 private fun <T> ArrayDeque<T>.addBounded(value: T, maxSize: Int) {
@@ -224,7 +193,6 @@ class SignalState(
         private set
     private var cell: CellKey? = null
     private var cellPlmn: String = ""
-    private var cellLabelText: String = ""
     private var rsrpInCell: Int = 0
 
     init {
@@ -246,19 +214,7 @@ class SignalState(
         lastOk = null
         cell = null
         cellPlmn = ""
-        cellLabelText = ""
         rsrpInCell = 0
-    }
-
-    fun setTrendParam(param: String) {
-        if (param != trendParam) {
-            trendParam = param
-            tracker.reset()
-        }
-    }
-
-    fun resetPeaks() {
-        peaks = TrackedParams.associateWith { null as Double? }.toMutableMap()
     }
 
     /** Reinicio completo (nueva conexión). La métrica de tendencia se conserva. */
@@ -348,17 +304,15 @@ class SignalState(
         }
         stats.update(snap, now)
 
-        val label = cellLabel(snap)
         var change: CellChange? = null
         if (cell != null && (effectiveKey != cell || snap.plmn != cellPlmn)) {
-            change = CellChange(timeFormat.format(wall), cell!!, effectiveKey, cellLabelText, label)
+            change = CellChange(timeFormat.format(wall), cell!!, effectiveKey)
             events.addBounded(change, CellEventsMax)
             // Comparar el nivel de dos celdas distintas no tiene sentido: tendencia de nuevo.
             tracker.reset()
         }
         cell = effectiveKey
         cellPlmn = snap.plmn
-        cellLabelText = label
         return change
     }
 
@@ -406,10 +360,6 @@ class SignalState(
         }
     }
 
-    fun isCurrentCell(stats: CellStats): Boolean =
-        last != null && last!!.registered && last!!.cell.known &&
-            stats.key == cell && stats.plmn == cellPlmn
-
     private fun appendLog(snap: Snapshot, wall: Date) {
         log.addBounded(
             mapOf<String, Any?>(
@@ -432,40 +382,7 @@ class SignalState(
 
     // ---- valores calculados ----
 
-    fun historyOf(param: String): List<Double> = history[param]?.toList() ?: emptyList()
-    fun historyTimesOf(param: String): List<Double> = historyTimes[param]?.toList() ?: emptyList()
-    fun logRows(): List<Map<String, Any?>> = log.toList()
-    fun cellEvents(): List<CellChange> = events.toList()
     fun observedBands(): Set<Int> = observedBands.toSet()
-
-    fun current(param: String): Double? =
-        if (last != null && last!!.registered) last!!.metric(param) else null
-
-    /** Cuántos dB faltan hasta el mejor valor de la sesión (≤ 0). */
-    fun deltaToPeak(param: String): Double? {
-        val cur = current(param) ?: return null
-        val peak = peaks[param] ?: return null
-        return ((cur - peak) * 10).let { kotlin.math.round(it) / 10.0 }
-    }
-
-    /** Recorrido del RSRP en los últimos JITTER_WINDOW ticks en la celda actual. */
-    fun jitter(): Double? {
-        val hist = history["rsrp"] ?: return null
-        if (minOf(hist.size, rsrpInCell) < JitterWindow) return null
-        val recent = hist.toList().takeLast(JitterWindow)
-        if (!recent.all { it.isFinite() }) return null
-        return recent.max() - recent.min()
-    }
-
-    val trend: String
-        get() = tracker.state
-
-    fun age(now: Double): Double? = lastOk?.let { now - it }
-
-    fun isStale(now: Double, interval: Double): Boolean {
-        val ok = lastOk ?: return true
-        return now - ok > maxOf(StaleMinSeconds, StaleFactor * interval)
-    }
 
     /** Mejores celdas por nivel VIVO (RSRP, luego SINR); el pico de
      * sesión ya no ordena ni se muestra como nivel actual. */

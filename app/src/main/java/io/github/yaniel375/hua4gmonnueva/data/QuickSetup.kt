@@ -39,7 +39,9 @@ package io.github.yaniel375.hua4gmonnueva.data
 data class GuideApplyResult(
     /** Wi-Fi releída tras aplicar, o null si no llegó la relectura. */
     val wifi: WifiSettings?,
-    /** La sesión se reabrió con la contraseña nueva (o no cambió). */
+    /** La sesión se reabrió con la contraseña nueva; false si la
+     * contraseña no cambió (no se reentró, O-06) o si la
+     * reentrada falló. */
     val passwordReconnected: Boolean,
     /** Se pidió cambio de contraseña (paso no saltado). */
     val passwordChanged: Boolean

@@ -408,9 +408,23 @@ class SharedPreferencesDataOffPersistence(context: Context) : DataOffPersistence
     }
 }
 
+/** Resultado del reattach (B-F05): un fallo al reencender deja
+ * los datos móviles posiblemente apagados, y la pantalla debe
+ * advertirlo en vez de decir solo «sin confirmar». */
+data class ReattachResult(
+    /** Los datos se apagaron y volvieron a encenderse. */
+    val success: Boolean,
+    /**
+     * true si el reencendido falló: los datos pueden seguir
+     * apagados (el flag persistido reintentará encenderlos en
+     * el próximo open()/close(), pero hasta entonces no hay
+     * garantía). Solo puede ser true con `success == false`.
+     */
+    val dataMayStillBeOff: Boolean
+)
+
 /** Contrato que consumen el repositorio y las pantallas. */
 interface RouterDataSource {
-    val isOpen: Boolean
     val supports5g: Boolean
     val locksLteOnly: Boolean
     val deviceInfo: Map<String, Any?>
@@ -441,7 +455,24 @@ interface RouterDataSource {
      * configuración; el router vuelve a arrancar de fábrica.
      */
     suspend fun restoreDefaults()
-    suspend fun reattach(pauseSeconds: Double = 3.0): Boolean
+    /**
+     * Reconectar los datos móviles sin reiniciar el router
+     * (apaga y vuelve a encender los datos). Devuelve false si
+     * no se pudo volver a encenderlos: B-F05 — un false NO es
+     * solo «sin confirmar»: los datos pueden seguir apagados
+     * (el flag persistido hace que el próximo open()/close()
+     * lo reintente, pero hasta entonces el teléfono puede estar
+     * sin datos). La pantalla debe advertirlo; [reattachDetailed]
+     * lo dice explícito en [ReattachResult.dataMayStillBeOff].
+     */
+    suspend fun reattach(pauseSeconds: Double = 3.0): Boolean =
+        reattachDetailed(pauseSeconds).success
+    /**
+     * Como [reattach], con el detalle del fallo: si el
+     * reencendido falla, `dataMayStillBeOff = true` (los datos
+     * pueden seguir apagados: comprobar Inicio o reintentar).
+     */
+    suspend fun reattachDetailed(pauseSeconds: Double = 3.0): ReattachResult
     /**
      * Interruptor real de datos móviles del ROUTER
      * (`dialup/mobile-dataswitch`): lo enciende o apaga y lo
@@ -648,7 +679,7 @@ class RouterSession(
     private var client: RouterClient? = null
     private val persistence = dataOffPersistence
     private var dataOffPending: Boolean = dataOffPersistence?.isDataOffPending() ?: false
-    /** La sesión llegó a abrirse: solo entonces se libera el amarre al cerrar. */
+    /** La sesión llegó a abrirse (se resetea al cerrar, G-R03). */
     private var wasOpened = false
 
     override var surveyEnabled: Boolean = false
@@ -668,8 +699,6 @@ class RouterSession(
         private set
     override var originalNetMode: NetModeSettings? = null
         private set
-
-    override val isOpen: Boolean get() = client != null
 
     override val supports5g: Boolean get() = modemSupports5g(accessModes)
 
@@ -726,10 +755,16 @@ class RouterSession(
 
     override suspend fun close() = mutex.withLock {
         closeLocked()
-        // Solo si la sesión llegó a abrirse: si close() corre por la
-        // cancelación de un Conectar anterior (cambio de fuente), la
-        // sesión nueva aún no abrió y su amarre no se toca.
-        if (wasOpened) wifiBinder?.releaseWifiRequest()
+        // G-R03: el amarre se libera SIEMPRE al cerrar, no solo
+        // si la sesión llegó a abrirse. Antes, una entrada
+        // fallida (contraseña incorrecta, router apagado) dejaba
+        // el NetworkCallback registrado en el ConnectivityManager
+        // reteniendo su RouterSocketBinder, porque `wasOpened`
+        // seguía en false. El binder es propio de ESTA sesión
+        // (uno nuevo por createRealSession): liberarlo aquí no
+        // toca el amarre de ninguna sesión nueva.
+        wifiBinder?.releaseWifiRequest()
+        wasOpened = false
     }
 
     /** No dejar los datos móviles apagados después de un reattach. */
@@ -843,7 +878,13 @@ class RouterSession(
         val fields = listOf(
             "ServiceStatus", "ConnectionStatus", "SimStatus", "CurrentNetworkTypeEx"
         )
-        var uncertain = before.isEmpty() || after.isEmpty() ||
+        // E-L04: si `monitoring/status` no existe en este firmware
+        // (100002 → en `unsupported`), sus mapas vacíos NO son
+        // incertidumbre: no hay «sin servicio», hay «sin datos de
+        // red». Sin este matiz, `uncertain` quedaba en true siempre
+        // y el registro nunca podía salir de «unknown».
+        val statusUnsupported = "status" in unsupported
+        var uncertain = (!statusUnsupported && (before.isEmpty() || after.isEmpty())) ||
             fields.any { before[it] != after[it] }
         val radioPlmn = (signal["plmn"] as? String)?.trim().orEmpty()
         val networkPlmn = (cache["plmn"]?.get("Numeric") as? String)?.trim().orEmpty()
@@ -853,6 +894,10 @@ class RouterSession(
         val merged = mutableMapOf<String, Any?>()
         merged.putAll(signal)
         merged["_network_uncertain"] = uncertain
+        // E-L04: el consumidor distingue «endpoint no soportado»
+        // de «sin servicio»: con el flag, un registro «unknown»
+        // es falta de datos, no falta de red.
+        merged["_network_status_unsupported"] = statusUnsupported
         if (uncertain) merged["_observed_plmn"] = radioPlmn
         for (name in listOf("plmn", "status", "traffic", "month", "dataswitch")) {
             cache[name]?.let { merged.putAll(it) }
@@ -1283,16 +1328,22 @@ class RouterSession(
 
     /**
      * Relectura de la descarga automática tras escribirla (hasta 3
-     * intentos, 1 s entre ellos): el POST no desconecta nada, así
-     * que si no llega es que algo falló en la sesión; se devuelve
-     * null («enviado sin confirmar»), no un error.
+     * intentos, 1 s entre ellos, con 1 s de espera ANTES del
+     * primer intento): el POST no desconecta nada, así que si no
+     * llega es que algo falló en la sesión; se devuelve null
+     * («enviado sin confirmar»), no un error. B-F04: solo se
+     * devuelve el valor si COINCIDE con lo pedido; la relectura
+     * inmediata devolvía el valor ANTERIOR y se declaraba éxito.
      */
     override suspend fun setAutoupdateConfig(enabled: Boolean): Boolean? =
         mutex.withLock {
             requireClient().setAutoupdateConfig(enabled)
+            delay(1000)
             repeat(3) {
-                runCatching { parseAutoupdateConfig(requireClient().autoupdateConfig()) }
-                    .onSuccess { return it }
+                val read = runCatching {
+                    parseAutoupdateConfig(requireClient().autoupdateConfig())
+                }.getOrNull()
+                if (read == enabled) return read
                 delay(1000)
             }
             null
@@ -1322,10 +1373,14 @@ class RouterSession(
         // Mutex (open() lo toma). Si el SSID cambió, el teléfono
         // ya no está conectado y la reentrada falla: el llamador
         // desconecta a Conexión con la nueva prellenada.
+        // O-06: sin cambio de contraseña NO se reentra, así que
+        // `reconnected` es false (antes se afirmaba true sin
+        // comprobar nada); el único consumidor solo lo usa si
+        // cambió la contraseña (QuickSetupScreen).
         val reconnected = if (passwordChanged) {
             runCatching { open() }.isSuccess
         } else {
-            true
+            false
         }
         val wifi = mutex.withLock { rereadWifiLocked() }
         return GuideApplyResult(wifi, reconnected, passwordChanged)
@@ -1339,14 +1394,22 @@ class RouterSession(
 
     /**
      * Relectura tras una escritura de perfiles (hasta 3 intentos,
-     * 1 s entre ellos): el cambio de perfil puede tardar un
-     * momento en aplicarse en el módem. Si no llega, se devuelve
-     * null («enviado sin confirmar»), no un error.
+     * 1 s entre ellos, con 1 s de espera ANTES del primer
+     * intento): el cambio de perfil puede tardar un momento en
+     * aplicarse en el módem. B-F04: solo se devuelve la lista si
+     * `expected` la confirma (el perfil pedido está —o ya no
+     * está—); la relectura inmediata devolvía la lista ANTERIOR
+     * y se declaraba éxito. Si no llega o no coincide, null
+     * («enviado sin confirmar»), no un error.
      */
-    private suspend fun rereadApnProfilesLocked(): List<ApnProfile>? {
+    private suspend fun rereadApnProfilesLocked(
+        expected: (List<ApnProfile>) -> Boolean
+    ): List<ApnProfile>? {
+        delay(1000)
         repeat(3) {
-            runCatching { parseApnProfiles(requireClient().apnProfiles()) }
-                .onSuccess { return it }
+            val read = runCatching { parseApnProfiles(requireClient().apnProfiles()) }
+                .getOrNull()
+            if (read != null && expected(read)) return read
             delay(1000)
         }
         return null
@@ -1355,25 +1418,39 @@ class RouterSession(
     override suspend fun setDefaultApnProfile(index: Int): List<ApnProfile>? =
         mutex.withLock {
             requireClient().setDefaultApnProfile(index)
-            rereadApnProfilesLocked()
+            rereadApnProfilesLocked { profiles ->
+                profiles.any { it.index == index && it.isDefault }
+            }
         }
 
     override suspend fun deleteApnProfile(index: Int): List<ApnProfile>? =
         mutex.withLock {
             requireClient().deleteApnProfile(index)
-            rereadApnProfilesLocked()
+            rereadApnProfilesLocked { profiles ->
+                profiles.none { it.index == index }
+            }
         }
 
     override suspend fun createApnProfile(profile: ApnProfile): List<ApnProfile>? =
         mutex.withLock {
             requireClient().createApnProfile(profile)
-            rereadApnProfilesLocked()
+            // El índice lo asigna el módem: se busca por nombre +
+            // APN (el perfil nuevo puede quedar predeterminado
+            // aunque no se pida; eso no invalida la confirmación).
+            rereadApnProfilesLocked { profiles ->
+                profiles.any { it.name == profile.name && it.apn == profile.apn }
+            }
         }
 
     override suspend fun updateApnProfile(profile: ApnProfile): List<ApnProfile>? =
         mutex.withLock {
             requireClient().updateApnProfile(profile)
-            rereadApnProfilesLocked()
+            rereadApnProfilesLocked { profiles ->
+                profiles.any {
+                    it.index == profile.index && it.name == profile.name &&
+                        it.apn == profile.apn
+                }
+            }
         }
 
     /**
@@ -1409,9 +1486,19 @@ class RouterSession(
 
     /**
      * Una sola llamada al POST (un intento = un intento gastado en
-     * la SIM) y relectura del estado hasta 3 veces (500 ms entre
-     * lecturas): la relectura es un GET, así que reintentarla no
-     * gasta intentos. Si no llega, null («enviado sin confirmar»).
+     * la SIM; `PinApi.operate` además no reintenta ante 125002,
+     * E-L02) y relectura del estado con 500 ms de espera ANTES
+     * del primer intento y hasta 3 lecturas (500 ms entre ellas):
+     * la relectura es un GET, así que reintentarla no gasta
+     * intentos. B-F04: solo se devuelve el estado si COINCIDE
+     * con lo que la operación debía dejar (verificar → ya no
+     * pide PIN; activar/desactivar → verificación activada o
+     * no; PUK → ya no pide PUK); la relectura inmediata
+     * devolvía el estado ANTERIOR y la pantalla declaraba éxito
+     * con el estado viejo. Cambiar el PIN no deja huella
+     * observable en `pin/status`: ahí basta con que la lectura
+     * llegue. Si no llega o no coincide, null («enviado sin
+     * confirmar»).
      */
     override suspend fun pinOperate(
         type: PinOperateType,
@@ -1421,12 +1508,32 @@ class RouterSession(
     ): PinStatus? = mutex.withLock {
         val c = requireClient()
         c.pinOperate(type, currentPin, newPin, pukCode)
+        delay(500)
         repeat(3) {
-            runCatching { parsePinStatus(c.pinStatus()) }.onSuccess { return it }
+            val read = runCatching { parsePinStatus(c.pinStatus()) }.getOrNull()
+            if (read != null && pinMatchesExpected(read, type)) return read
             delay(500)
         }
         null
     }
+
+    /**
+     * Estado esperado tras una operación PIN (B-F04). Los campos
+     * en null no confirman nada: si `pin/status` no trae el
+     * campo, la operación queda «sin confirmar» en vez de
+     * declararse éxito con un estado desconocido.
+     */
+    private fun pinMatchesExpected(read: PinStatus, type: PinOperateType): Boolean =
+        when (type) {
+            PinOperateType.Verify -> read.pinState != null && !read.pinRequired
+            PinOperateType.Enable ->
+                read.simLockEnable != null && read.pinVerificationEnabled
+            PinOperateType.Disable ->
+                read.simLockEnable != null && !read.pinVerificationEnabled
+            // Cambiar el PIN no cambia ningún campo de pin/status.
+            PinOperateType.Change -> true
+            PinOperateType.Puk -> read.pukState != null && !read.pukRequired
+        }
 
     // ---- conexión móvil (Dial-Up) ----
 
@@ -1436,24 +1543,49 @@ class RouterSession(
 
     /**
      * Relectura tras una escritura de `dialup/connection` (hasta
-     * 3 intentos, 1 s entre ellos, como los perfiles APN): el
-     * cambio puede tardar un momento en aplicarse en el módem.
-     * Si no llega, null («enviado sin confirmar»), no un error.
+     * 3 intentos, 1 s entre ellos, con 1 s de espera ANTES del
+     * primer intento, como los perfiles APN): el cambio puede
+     * tardar un momento en aplicarse en el módem. B-F04: solo
+     * se devuelve si TODOS los campos pedidos coinciden con lo
+     * leído (los campos en null en lo pedido no se comparan:
+     * son «sin datos», no un valor a confirmar). Si no llega o
+     * difiere, null («enviado sin confirmar»), no un error.
      */
-    private suspend fun rereadDialUpConnectionLocked(): DialUpConnectionSettings? {
+    private suspend fun rereadDialUpConnectionLocked(
+        wanted: DialUpConnectionSettings
+    ): DialUpConnectionSettings? {
+        delay(1000)
         repeat(3) {
-            runCatching { parseDialUpConnection(requireClient().dialUpConnection()) }
-                .onSuccess { return it }
+            val read = runCatching {
+                parseDialUpConnection(requireClient().dialUpConnection())
+            }.getOrNull()
+            if (read != null && dialUpMatches(read, wanted)) return read
             delay(1000)
         }
         return null
+    }
+
+    /** Lo leído coincide con lo pedido en cada campo no null. */
+    private fun dialUpMatches(
+        read: DialUpConnectionSettings,
+        wanted: DialUpConnectionSettings
+    ): Boolean {
+        if (wanted.roamAutoConnectEnable != null &&
+            read.roamAutoConnectEnable != wanted.roamAutoConnectEnable
+        ) return false
+        if (wanted.maxIdleTime != null && read.maxIdleTime != wanted.maxIdleTime) return false
+        if (wanted.connectMode != null && read.connectMode != wanted.connectMode) return false
+        if (wanted.mtu != null && read.mtu != wanted.mtu) return false
+        if (wanted.autoDialSwitch != null && read.autoDialSwitch != wanted.autoDialSwitch) return false
+        if (wanted.pdpAlwaysOn != null && read.pdpAlwaysOn != wanted.pdpAlwaysOn) return false
+        return true
     }
 
     override suspend fun setDialUpConnection(
         settings: DialUpConnectionSettings
     ): DialUpConnectionSettings? = mutex.withLock {
         requireClient().setDialUpConnection(settings)
-        rereadDialUpConnectionLocked()
+        rereadDialUpConnectionLocked(settings)
     }
 
     // ---- ajustes DHCP ----
@@ -1583,13 +1715,19 @@ class RouterSession(
 
     /**
      * Relectura tras una escritura de `security/upnp` (hasta 3
-     * intentos, 1 s entre ellos, patrón Dial-Up): el cambio no
-     * corta el acceso.
+     * intentos, 1 s entre ellos, con 1 s de espera ANTES del
+     * primer intento, patrón Dial-Up): el cambio no corta el
+     * acceso. B-F04: solo se devuelve si el estado leído
+     * coincide con lo pedido. Si no llega o difiere, null
+     * («enviado sin confirmar»), no un error.
      */
-    private suspend fun rereadUpnpLocked(): UpnpSettings? {
+    private suspend fun rereadUpnpLocked(wanted: UpnpSettings): UpnpSettings? {
+        delay(1000)
         repeat(3) {
-            runCatching { parseUpnp(requireClient().upnpSettings()) }
-                .onSuccess { return it }
+            val read = runCatching { parseUpnp(requireClient().upnpSettings()) }.getOrNull()
+            if (read != null && (wanted.status == null || read.status == wanted.status)) {
+                return read
+            }
             delay(1000)
         }
         return null
@@ -1599,18 +1737,27 @@ class RouterSession(
         settings: UpnpSettings
     ): UpnpSettings? = mutex.withLock {
         requireClient().setUpnpSettings(settings)
-        rereadUpnpLocked()
+        rereadUpnpLocked(settings)
     }
 
     /**
      * Relectura tras una escritura de `security/sip` (hasta 3
-     * intentos, 1 s entre ellos, patrón Dial-Up): el cambio no
-     * corta el acceso.
+     * intentos, 1 s entre ellos, con 1 s de espera ANTES del
+     * primer intento, patrón Dial-Up): el cambio no corta el
+     * acceso. B-F04: solo se devuelve si el estado y el puerto
+     * leídos coinciden con lo pedido. Si no llega o difiere,
+     * null («enviado sin confirmar»), no un error.
      */
-    private suspend fun rereadSipLocked(): SipSettings? {
+    private suspend fun rereadSipLocked(wanted: SipSettings): SipSettings? {
+        delay(1000)
         repeat(3) {
-            runCatching { parseSip(requireClient().sipSettings()) }
-                .onSuccess { return it }
+            val read = runCatching { parseSip(requireClient().sipSettings()) }.getOrNull()
+            if (read != null &&
+                (wanted.status == null || read.status == wanted.status) &&
+                (wanted.port == null || read.port == wanted.port)
+            ) {
+                return read
+            }
             delay(1000)
         }
         return null
@@ -1620,7 +1767,7 @@ class RouterSession(
         settings: SipSettings
     ): SipSettings? = mutex.withLock {
         requireClient().setSipSettings(settings)
-        rereadSipLocked()
+        rereadSipLocked(settings)
     }
 
     /**
@@ -1681,10 +1828,12 @@ class RouterSession(
      * El cambio de celda y la mejora de señal no están garantizados.
      * El encendido se reintenta hasta tres veces; el flag persistido
      * garantiza que close() encienda los datos aunque la app se cierre
-     * en la pausa.
+     * en la pausa. Si los tres reintentos fallan, `success = false`
+     * y `dataMayStillBeOff = true` (B-F05): los datos pueden seguir
+     * apagados y hay que comprobarlo en Inicio o reintentar.
      * Hardware validation required.
      */
-    override suspend fun reattach(pauseSeconds: Double): Boolean {
+    override suspend fun reattachDetailed(pauseSeconds: Double): ReattachResult {
         mutex.withLock {
             val c = requireClient()
             // Flag ANTES de la petición: si el router apagó los datos y
@@ -1707,12 +1856,12 @@ class RouterSession(
                     requireClient().setMobileDataswitch(1)
                     setDataOffPending(false)
                 }
-                return true
+                return ReattachResult(success = true, dataMayStillBeOff = false)
             } catch (_: Exception) {
                 delay(1000)
             }
         }
-        return false
+        return ReattachResult(success = false, dataMayStillBeOff = true)
     }
 
     /**

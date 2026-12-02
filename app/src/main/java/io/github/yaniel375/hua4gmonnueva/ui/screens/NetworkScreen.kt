@@ -70,7 +70,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.qualityColor
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Amber
-import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CardPaddingCompact
@@ -237,11 +236,15 @@ fun NetworkScreen(
         screenStatusColor = SecondaryText
         scope.launch {
             try {
-                val ok = viewModel.reattach()
-                if (ok) {
+                val result = viewModel.reattachDetailed()
+                if (result.success) {
                     screenStatus = "Enlace reconectado."
                     screenStatusColor = Emerald
                     toast("Enlace reconectado.")
+                } else if (result.dataMayStillBeOff) {
+                    screenStatus = "Reconectar enviado, sin confirmar: " +
+                        "los datos móviles pueden seguir apagados."
+                    screenStatusColor = Amber
                 } else {
                     screenStatus = "Reconectar enviado, sin confirmar."
                     screenStatusColor = Amber

@@ -36,7 +36,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.BandFreqMap
 import io.github.yaniel375.hua4gmonnueva.data.BandLockPlan
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig

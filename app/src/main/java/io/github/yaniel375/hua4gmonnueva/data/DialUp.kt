@@ -66,9 +66,6 @@ data class DialUpConnectionSettings(
     /** Modo como enum, o null si el valor no es 0 ni 1. */
     val connectModeEnum: DialUpConnectMode? get() = DialUpConnectMode.fromApi(connectMode)
 
-    /** Etiqueta del modo, o «Sin datos» si el valor no es 0 ni 1. */
-    val modeLabel: String get() = connectModeEnum?.labelEs ?: "Sin datos"
-
     /** Roaming automático como Boolean, o null si no se leyó. */
     val roamAutoConnect: Boolean? get() = roamAutoConnectEnable?.let { it != 0 }
 

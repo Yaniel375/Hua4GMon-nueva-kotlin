@@ -33,13 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.SmsMessage
 import io.github.yaniel375.hua4gmonnueva.data.SmsStore
@@ -82,6 +81,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.GlowLavender
 import io.github.yaniel375.hua4gmonnueva.ui.theme.GridLineAlpha
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Inter
 import io.github.yaniel375.hua4gmonnueva.ui.theme.JetBrainsMono
+import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LabelTracking
 import io.github.yaniel375.hua4gmonnueva.ui.theme.RowHighlightRadius
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
@@ -208,6 +208,13 @@ fun SmsScreen(
     // posición de la otra al cambiar entre bandeja e hilo.
     val inboxScrollState = rememberScrollState()
     val threadScrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val reduced = LocalReducedMotion.current
+    // C-A08 (auditoría integral): el umbral «cerca del final» era
+    // 400 px fijos; a densidad ~2,6-3 del S21+ son ~133-154 dp y
+    // variaba con la densidad. Ahora se mide en dp (150 dp ≈
+    // 390-450 px en el S21+).
+    val threadNearEndPx = with(density) { 150.dp.toPx() }
 
     // O-02: al abrir un hilo, bajar al último mensaje. maxValue solo
     // existe tras medir el contenido; se espera hasta 2 s a que haya
@@ -221,12 +228,21 @@ fun SmsScreen(
         }
     }
     // O-02: al llegar un mensaje nuevo, seguirlo solo si ya se estaba
-    // al final (o cerca, 400 px); si el usuario subió a leer mensajes
+    // al final (o cerca, 150 dp); si el usuario subió a leer mensajes
     // viejos, no se le arrastra abajo.
     LaunchedEffect(threadItems.size) {
         if (threadPhone == null) return@LaunchedEffect
-        if (threadScrollState.value + 400 >= threadScrollState.maxValue) {
-            threadScrollState.animateScrollTo(threadScrollState.maxValue)
+        if (threadScrollState.value + threadNearEndPx >= threadScrollState.maxValue) {
+            // C-A08 (auditoría integral): el auto-scroll usaba la
+            // animación por defecto aunque el usuario tuviera
+            // «reducir movimiento»; con el ajuste activo la bajada
+            // es instantánea, como la bajada inicial al abrir el
+            // hilo (`scrollTo` de arriba).
+            if (reduced) {
+                threadScrollState.scrollTo(threadScrollState.maxValue)
+            } else {
+                threadScrollState.animateScrollTo(threadScrollState.maxValue)
+            }
         }
     }
 

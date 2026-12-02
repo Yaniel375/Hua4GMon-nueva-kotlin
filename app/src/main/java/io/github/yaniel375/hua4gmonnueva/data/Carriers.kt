@@ -17,7 +17,7 @@ fun parseLteCarriers(raw: String): List<LteCarrier> {
             earfcnToBand(channel) != band
         ) return emptyList()
         if (result.any { it.earfcn == channel }) return emptyList()
-        result.add(LteCarrier(band, channel, width))
+        result.add(LteCarrier(band, channel))
     }
     return result
 }

@@ -56,8 +56,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaniel375.hua4gmonnueva.data.ConnectedDevice
+import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
 import io.github.yaniel375.hua4gmonnueva.data.DataPlan
 import io.github.yaniel375.hua4gmonnueva.data.earfcnToBand
+import io.github.yaniel375.hua4gmonnueva.data.humanizeError
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.ui.components.bandShortLabel
@@ -125,7 +127,6 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.SecondaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpaceXS
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SpinMs
-import io.github.yaniel375.hua4gmonnueva.ui.theme.TertiaryText
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 import kotlinx.coroutines.launch
@@ -186,6 +187,10 @@ fun HomeScreen(
     var refreshTick by remember { mutableStateOf(0) }
     // La sesión viva para las filas del hero (banda y eNb:CID).
     val snap by viewModel.snapshot.collectAsState()
+    // G-R01 (auditoría integral): Inicio no observaba el estado de
+    // conexión y mostraba datos obsoletos sin avisar mientras el
+    // router estaba caído (solo Información y Conexión lo hacían).
+    val status by viewModel.status.collectAsState()
 
     fun loadConfig(announce: Boolean = false) {
         scope.launch {
@@ -299,6 +304,50 @@ fun HomeScreen(
             }
         }
     ) {
+        // G-R01 (auditoría integral): si la sesión murió o está
+        // reconectando DESPUÉS del primer dato, el snapshot
+        // conserva el último valor y las tarjetas seguirían
+        // mostrando datos obsoletos sin avisar. Mismo patrón
+        // visual que Información (tarjeta compacta, rojo +
+        // explicación) y sin inventar textos nuevos: el título de
+        // Fatal y su explicación son los de Información, y
+        // «Reconectando…» ya existe en Dial-Up. Solo cuando hay
+        // snapshot que avisar (sin dato aún, la pantalla ya
+        // muestra sus estados de carga).
+        val staleStatus = status
+        if (snap != null && (staleStatus is ConnectionStatus.Reconnecting ||
+                staleStatus is ConnectionStatus.Fatal)) {
+            CrystalCard(
+                compact = true,
+                modifier = Modifier.fillMaxWidth().staggeredEnter(0)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(SpaceXS)) {
+                    Text(
+                        text = if (staleStatus is ConnectionStatus.Fatal) {
+                            "Error: ${humanizeError(staleStatus.error)}"
+                        } else {
+                            "Reconectando…"
+                        },
+                        color = Red,
+                        fontFamily = Inter,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = FontBody,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (staleStatus is ConnectionStatus.Fatal) {
+                            "La sesión se cerró: los datos de abajo pueden estar desactualizados. Vuelve a conectar para actualizarlos."
+                        } else {
+                            "Los datos de abajo pueden estar desactualizados."
+                        },
+                        color = SecondaryText,
+                        fontFamily = Inter,
+                        fontSize = FontBody
+                    )
+                }
+            }
+        }
         // Hero: fijación y cobertura de la SIM (tanda 2, vista viva §9):
         // sin etiqueta «Estado de fijación», sin «Libre» ni baldosa de
         // candado; el control de cobertura ocupa todo el ancho y la
@@ -1288,7 +1337,15 @@ private fun DevicesCard(
     val toastHost = LocalToastHost.current
     var devices by remember { mutableStateOf<List<ConnectedDevice>?>(null) }
     var loadError by remember { mutableStateOf(false) }
-    var busyMac by remember { mutableStateOf<String?>(null) }
+    // B-F02 (auditoría integral): las MAC con un bloqueo en curso
+    // son un CONJUNTO, no una sola variable. Antes `busyMac` era
+    // un `String?`: un segundo bloqueo sustituía al primero y la
+    // primera fila perdía su spinner mientras seguía en curso.
+    // Ahora cada fila muestra su propio spinner y no se puede
+    // lanzar otro bloqueo sobre una MAC ya en curso (el toggle
+    // queda deshabilitado en `busy` y `onConfirm` lo vuelve a
+    // comprobar).
+    var busyMacs by remember { mutableStateOf<Set<String>>(emptySet()) }
     var confirmTarget by remember { mutableStateOf<ConnectedDevice?>(null) }
 
     fun loadDevices() {
@@ -1393,7 +1450,7 @@ private fun DevicesCard(
                         DeviceRow(
                             device = device,
                             isDemo = isDemo,
-                            busy = busyMac == device.mac,
+                            busy = device.mac in busyMacs,
                             onToggleBlock = { confirmTarget = device },
                             modifier = Modifier.padding(
                                 top = if (index == 0) 2.dp else 5.dp,
@@ -1423,25 +1480,30 @@ private fun DevicesCard(
             confirmDanger = !target.blocked,
             onConfirm = {
                 confirmTarget = null
-                busyMac = target.mac
-                scope.launch {
-                    runCatching { viewModel.setDeviceBlocked(target, !target.blocked) }
-                        .onSuccess { ok ->
-                            if (ok) {
-                                toastHost.show(
-                                    if (target.blocked) {
-                                        "${target.name} desbloqueado"
-                                    } else {
-                                        "${target.name} bloqueado · sin conexión"
-                                    }
-                                )
-                                loadDevices()
-                            } else {
-                                toastHost.show("No se pudo aplicar el bloqueo")
+                // B-F02: no lanzar otro bloqueo sobre una MAC ya en
+                // curso (el toggle ya lo impide al estar `busy`,
+                // pero el diálogo podría haberse abierto antes).
+                if (target.mac !in busyMacs) {
+                    busyMacs = busyMacs + target.mac
+                    scope.launch {
+                        runCatching { viewModel.setDeviceBlocked(target, !target.blocked) }
+                            .onSuccess { ok ->
+                                if (ok) {
+                                    toastHost.show(
+                                        if (target.blocked) {
+                                            "${target.name} desbloqueado"
+                                        } else {
+                                            "${target.name} bloqueado · sin conexión"
+                                        }
+                                    )
+                                    loadDevices()
+                                } else {
+                                    toastHost.show("No se pudo aplicar el bloqueo")
+                                }
                             }
-                        }
-                        .onFailure { toastHost.show("No se pudo aplicar el bloqueo") }
-                    busyMac = null
+                            .onFailure { toastHost.show("No se pudo aplicar el bloqueo") }
+                        busyMacs = busyMacs - target.mac
+                    }
                 }
             },
             onDismiss = { confirmTarget = null }

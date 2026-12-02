@@ -13,7 +13,7 @@ modifica. Este proyecto es solo la reescritura.
 ## Diseño «negro cristalino» (desde el inicio, sin el desorden de Python)
 
 - Fondo negro puro `#000000`, acento menta `#34F5A5`, lavanda `#B9A7FF`.
-- Tipografía Inter (4 pesos, en `app/src/main/res/font/`).
+- Tipografía Inter (5 pesos) + JetBrains Mono (2 pesos) en `app/src/main/res/font/`; las 3 fuentes que faltan en el repo (`inter_extrabold`, `jetbrains_mono_regular`, `jetbrains_mono_semibold`) las genera el workflow de CI con fonttools antes de compilar.
 - Tarjetas de cristal con radio 32 dp, botones en píldora, campos a 16 dp.
 - **Un solo color de texto secundario** (`#99A0A5`) y **una sola familia
   de iconos** (Material Icons de Compose, en `ui/navigation/AppIcons.kt`).

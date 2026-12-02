@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.AppIcons
-import io.github.yaniel375.hua4gmonnueva.ui.theme.BackButtonWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BorderWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.ButtonHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
@@ -187,20 +186,6 @@ fun CrystalButton(
             )
         }
     }
-}
-
-/** Botón «Atrás» de ancho fijo, igual en todas las pantallas. */
-@Composable
-fun BackButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    CrystalButton(
-        text = "Atrás",
-        onClick = onClick,
-        height = ButtonHeight,
-        modifier = modifier.width(BackButtonWidth)
-    )
 }
 
 /**

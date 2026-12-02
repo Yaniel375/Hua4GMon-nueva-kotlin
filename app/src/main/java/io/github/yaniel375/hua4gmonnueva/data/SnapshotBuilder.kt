@@ -77,7 +77,12 @@ fun buildSnapshot(raw: Map<String, Any?>, knownBands: Iterable<Int>? = null): Sn
     } else if (service == 2 || (service == null && connection == 901)) {
         registration = "registered"
     }
-    if (data["_network_uncertain"] == true) {
+    // E-L04: la incertidumbre anula el registro, SALVO cuando el
+    // endpoint `monitoring/status` no existe en este firmware
+    // (`_network_status_unsupported`): entonces «unknown» es falta
+    // de datos, no «sin servicio», y no se pisa un registro que
+    // haya llegado por otra fuente (p. ej. `device/signal`).
+    if (data["_network_uncertain"] == true && data["_network_status_unsupported"] != true) {
         registration = "unknown"
         if ("_observed_plmn" in data) {
             plmn = data["_observed_plmn"].toString()

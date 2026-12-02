@@ -287,12 +287,24 @@ fun Hua4GMonApp(activity: MainActivity) {
     val toastHostState = remember { ToastHostState() }
     var enterKey by remember { mutableIntStateOf(0) }
     DisposableEffect(navController) {
+        // C-A04 (auditoría integral, G-P13 confirmado): al
+        // registrarse, `addOnDestinationChangedListener` envía el
+        // destino actual de inmediato y ese envío incrementaba
+        // `enterKey`, reiniciando la entrada escalonada de
+        // Conexión nada más arrancar. Se ignora solo esa primera
+        // emisión; los cambios de destino reales siguen
+        // incrementando `enterKey`.
+        var firstEvent = true
         val listener = object : NavController.OnDestinationChangedListener {
             override fun onDestinationChanged(
                 controller: NavController,
                 destination: androidx.navigation.NavDestination,
                 arguments: Bundle?
             ) {
+                if (firstEvent) {
+                    firstEvent = false
+                    return
+                }
                 enterKey++
             }
         }

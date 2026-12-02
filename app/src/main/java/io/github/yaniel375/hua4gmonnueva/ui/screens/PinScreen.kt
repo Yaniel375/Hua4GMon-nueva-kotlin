@@ -205,6 +205,24 @@ fun PinScreen(
         return base + remainText
     }
 
+    /**
+     * B-F04: el estado releído confirma la operación solo si
+     * refleja lo pedido, no el estado viejo (la relectura no
+     * espera: el primer GET puede traer el estado anterior).
+     * Los campos tienen que venir conocidos (null = sin datos,
+     * no «ya no pide nada»). «Cambiar el PIN» no tiene estado
+     * observable distinto (antes y después la SIM está usable):
+     * ahí la relectura solo comprueba que la SIM sigue sin
+     * pedir código, no que el PIN nuevo quedó.
+     */
+    fun PinStatus.confirms(request: PinOpRequest): Boolean = when (request.type) {
+        PinOperateType.Verify, PinOperateType.Change, PinOperateType.Puk ->
+            pinState != null && pukState != null && !pinRequired && !pukRequired
+        PinOperateType.Enable -> pinVerificationEnabled
+        PinOperateType.Disable ->
+            simLockEnable != null && !pinVerificationEnabled
+    }
+
     fun doOperate(request: PinOpRequest) {
         if (busy) return
         busy = true
@@ -218,14 +236,18 @@ fun PinScreen(
                     request.newPin.ifEmpty { null },
                     request.pukCode.ifEmpty { null }
                 )
-                if (result != null) {
+                if (result != null && result.confirms(request)) {
                     applyLoaded(result, savePinEnabled)
                     statusText = request.type.successMessage()
                     statusColor = Emerald
                     toast(request.type.successMessage())
                 } else {
-                    statusText = "Cambio enviado, sin confirmar: pulsa «Actualizar» " +
-                        "para verlo."
+                    // B-F04: si la relectura llegó con el estado
+                    // viejo, se aplica lo leído (la pantalla
+                    // muestra el estado real) sin afirmar éxito.
+                    if (result != null) applyLoaded(result, savePinEnabled)
+                    statusText = "Cambio enviado, sin confirmar: el estado leído " +
+                        "aún no refleja el cambio. Pulsa «Actualizar» para verlo."
                     statusColor = Amber
                     toast("Cambio enviado · pulsa Actualizar para confirmarlo")
                 }

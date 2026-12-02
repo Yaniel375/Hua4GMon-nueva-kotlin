@@ -356,11 +356,29 @@ fun DialUpScreen(
         scope.launch {
             try {
                 val result = viewModel.setDialUpConnection(next)
-                applyLoaded(result)
-                if (result != null) {
+                // B-F04: éxito solo si lo leído coincide con lo
+                // pedido (la relectura no espera: el primer GET
+                // puede traer los valores viejos). Si llegó con
+                // los valores viejos, se aplica lo leído (la
+                // pantalla muestra lo real) sin afirmar éxito.
+                val confirmed = result != null &&
+                    result.connectMode == next.connectMode &&
+                    result.roamAutoConnectEnable == next.roamAutoConnectEnable &&
+                    result.maxIdleTime == next.maxIdleTime &&
+                    result.mtu == next.mtu
+                if (result == null) {
+                    applyLoaded(null)
+                } else if (confirmed) {
+                    applyLoaded(result)
                     statusText = "Ajustes de conexión aplicados."
                     statusColor = Emerald
                     toast("Ajustes de conexión aplicados")
+                } else {
+                    applyLoaded(result)
+                    statusText = "Cambio enviado, sin confirmar: lo leído aún no " +
+                        "refleja el cambio. Pulsa «Actualizar» para verlo."
+                    statusColor = Amber
+                    toast("Cambio enviado · pulsa Actualizar para confirmarlo")
                 }
             } catch (e: Exception) {
                 statusText = "Error: ${humanizeError(e)}"

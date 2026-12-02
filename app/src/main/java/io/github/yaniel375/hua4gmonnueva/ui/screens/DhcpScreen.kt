@@ -145,7 +145,10 @@ fun DhcpScreen(
     var statusText by remember { mutableStateOf("Sin datos") }
     var statusColor by remember { mutableStateOf(SecondaryText) }
 
-    var dhcpEnabled by remember { mutableStateOf(true) }
+    // B-F03: el estado del servidor es null hasta leerlo: si el
+    // GET no trae `DhcpStatus`, el interruptor queda bloqueado y
+    // no se aplica nada (nunca se asume encendido).
+    var dhcpEnabled by remember { mutableStateOf<Boolean?>(null) }
     var ipText by remember { mutableStateOf("") }
     var netmaskText by remember { mutableStateOf("") }
     var startIpText by remember { mutableStateOf("") }
@@ -165,7 +168,9 @@ fun DhcpScreen(
 
     /** Copia los ajustes leídos a los campos del formulario. */
     fun syncForm(next: DhcpSettings) {
-        dhcpEnabled = next.enabled ?: true
+        // B-F03: sin estado leído, null (desconocido), no `true`:
+        // asumir encendido re-encendería un DHCP apagado al aplicar.
+        dhcpEnabled = next.enabled
         ipText = next.ipAddress ?: ""
         netmaskText = next.lanNetmask ?: ""
         startIpText = next.startIpAddress ?: ""
@@ -212,9 +217,11 @@ fun DhcpScreen(
 
     /** Apagar pide confirmación explícita; encender va directo. */
     fun toggleDhcp() {
-        if (dhcpEnabled) {
+        // B-F03: sin estado leído el interruptor está bloqueado
+        // y este toque no llega; si llegara, no se hace nada.
+        if (dhcpEnabled == true) {
             confirmDisable = true
-        } else {
+        } else if (dhcpEnabled == false) {
             dhcpEnabled = true
             formError = null
         }
@@ -224,6 +231,8 @@ fun DhcpScreen(
     fun doApply() {
         if (busy) return
         val base = settings
+        // B-F03: el estado es el de la pantalla (null = sin leer).
+        val enabled = dhcpEnabled
         val ip = ipText.trim()
         val netmask = netmaskText.trim()
         val startIp = startIpText.trim()
@@ -235,6 +244,10 @@ fun DhcpScreen(
         val endLast = endIp.split(".").lastOrNull()?.toIntOrNull()
         val error = when {
             base == null -> "Primero hay que leer los ajustes DHCP del router."
+            // B-F03: sin estado leído no se aplica: el POST
+            // llevaría un estado inventado.
+            enabled == null -> "El estado del servidor DHCP no se pudo leer: " +
+                "pulsa «Actualizar» antes de aplicar."
             !isValidIpv4(ip) -> "La IP del router no es una IPv4 válida (p. ej. 192.168.8.1)."
             !isValidNetmask(netmask) ->
                 "La máscara no es válida: usa una máscara contigua (p. ej. 255.255.255.0)."
@@ -273,7 +286,7 @@ fun DhcpScreen(
         val next = base!!.copy(
             ipAddress = ip,
             lanNetmask = netmask,
-            status = if (dhcpEnabled) 1 else 0,
+            status = if (enabled == true) 1 else 0,
             startIpAddress = startIp,
             endIpAddress = endIp,
             leaseTime = lease!!,
@@ -333,7 +346,7 @@ fun DhcpScreen(
     val rangeChanged = loaded != null &&
         (startIpText.trim() != loaded.startIpAddress ||
             endIpText.trim() != loaded.endIpAddress)
-    val disabling = loaded?.enabled == true && !dhcpEnabled
+    val disabling = loaded?.enabled == true && dhcpEnabled == false
     val applyDanger = ipChanged || rangeChanged || disabling
 
     ScreenScaffold(
@@ -441,9 +454,10 @@ fun DhcpScreen(
                                 fontSize = FontBody
                             )
                             Text(
-                                text = when {
-                                    dhcpEnabled -> "Encendido · reparte IPs automáticamente"
-                                    else -> "Apagado · sin IPs automáticas"
+                                text = when (dhcpEnabled) {
+                                    true -> "Encendido · reparte IPs automáticamente"
+                                    false -> "Apagado · sin IPs automáticas"
+                                    null -> "Sin datos · no se pudo leer el estado"
                                 },
                                 color = SecondaryText,
                                 fontFamily = Inter,
@@ -451,9 +465,10 @@ fun DhcpScreen(
                             )
                         }
                         ToggleSwitch(
-                            active = dhcpEnabled,
+                            active = dhcpEnabled == true,
                             onToggle = ::toggleDhcp,
-                            enabled = !busy
+                            // B-F03: sin estado leído, bloqueado.
+                            enabled = !busy && dhcpEnabled != null
                         )
                     }
                     KvRow(
@@ -464,7 +479,7 @@ fun DhcpScreen(
                             null -> "Sin datos"
                         }
                     )
-                    if (!dhcpEnabled) {
+                    if (dhcpEnabled == false) {
                         Text(
                             text = "Apagado: los equipos nuevos no recibirán IP " +
                                 "automática; los que ya están conectados seguirán " +

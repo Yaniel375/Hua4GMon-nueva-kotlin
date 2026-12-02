@@ -309,13 +309,22 @@ fun SheetTitle(text: String) {
     )
 }
 
-/** Mensaje de hoja, con scroll si es largo (14 sp, gris claro). */
+/** Mensaje de hoja, con scroll si es largo (14 sp, gris claro).
+ * 2026-12-01: el tope de altura va ANTES del scroll (heightIn
+ * primero, verticalScroll después): con el orden inverso, el
+ * nodo de scroll recibía las restricciones infinitas del
+ * contenedor con scroll que lo envuelve (la hoja de PIN) y la
+ * app se cerraba con IllegalStateException («vertically
+ * scrollable component was measured with an infinity maximum
+ * height»). Con este orden el tope acota la medida del scroll
+ * y el texto rueda dentro de SheetMaxHeight. Es el mismo orden
+ * que ya usa SmsScreen para el contenido del mensaje. */
 @Composable
 fun SheetMessage(text: String) {
     Column(
         Modifier
-            .verticalScroll(rememberScrollState())
             .heightIn(max = SheetMaxHeight)
+            .verticalScroll(rememberScrollState())
     ) {
         Text(
             text = text,

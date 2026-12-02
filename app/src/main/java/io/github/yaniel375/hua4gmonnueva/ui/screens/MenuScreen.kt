@@ -640,8 +640,8 @@ private fun ScannerSheet(
                 Spacer(Modifier.height(SpaceS))
                 Column(
                     modifier = Modifier
-                        .verticalScroll(rememberScrollState())
                         .heightIn(max = SheetMaxHeight)
+                        .verticalScroll(rememberScrollState())
                 ) {
                     for ((index, row) in cells.withIndex()) {
                         if (index > 0) {

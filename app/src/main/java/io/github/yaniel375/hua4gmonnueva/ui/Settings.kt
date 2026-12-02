@@ -110,37 +110,37 @@ class AppSettings(context: Context) {
     )
         private set
 
-    fun setMonitorEnabled(value: Boolean) {
+    fun updateMonitorEnabled(value: Boolean) {
         monitorEnabled = value
         prefs.edit().putBoolean("notifications_enabled", value).apply()
     }
 
-    fun setSmsEnabled(value: Boolean) {
+    fun updateSmsEnabled(value: Boolean) {
         smsEnabled = value
         prefs.edit().putBoolean("notify_sms", value).apply()
     }
 
-    fun setInternetEnabled(value: Boolean) {
+    fun updateInternetEnabled(value: Boolean) {
         internetEnabled = value
         prefs.edit().putBoolean("notify_internet", value).apply()
     }
 
-    fun setDisconnectEnabled(value: Boolean) {
+    fun updateDisconnectEnabled(value: Boolean) {
         disconnectEnabled = value
         prefs.edit().putBoolean("notify_disconnect", value).apply()
     }
 
-    fun setSoundEnabled(value: Boolean) {
+    fun updateSoundEnabled(value: Boolean) {
         soundEnabled = value
         prefs.edit().putBoolean("notify_sound", value).apply()
     }
 
-    fun setVibrationEnabled(value: Boolean) {
+    fun updateVibrationEnabled(value: Boolean) {
         vibrationEnabled = value
         prefs.edit().putBoolean("notify_vibration", value).apply()
     }
 
-    fun setShowSmsContent(value: Boolean) {
+    fun updateShowSmsContent(value: Boolean) {
         showSmsContent = value
         prefs.edit().putBoolean("notify_show_sms_content", value).apply()
     }

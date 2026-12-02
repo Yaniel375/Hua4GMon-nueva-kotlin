@@ -134,37 +134,37 @@ class NotificationPrefs(context: Context) {
             null
         }
 
-    fun setMonitorEnabled(value: Boolean) {
+    fun updateMonitorEnabled(value: Boolean) {
         monitorEnabled = value
         prefs.edit().putBoolean(KeyMonitorEnabled, value).apply()
     }
 
-    fun setSmsEnabled(value: Boolean) {
+    fun updateSmsEnabled(value: Boolean) {
         smsEnabled = value
         prefs.edit().putBoolean(KeyNotifySms, value).apply()
     }
 
-    fun setInternetEnabled(value: Boolean) {
+    fun updateInternetEnabled(value: Boolean) {
         internetEnabled = value
         prefs.edit().putBoolean(KeyNotifyInternet, value).apply()
     }
 
-    fun setDisconnectEnabled(value: Boolean) {
+    fun updateDisconnectEnabled(value: Boolean) {
         disconnectEnabled = value
         prefs.edit().putBoolean(KeyNotifyDisconnect, value).apply()
     }
 
-    fun setSoundEnabled(value: Boolean) {
+    fun updateSoundEnabled(value: Boolean) {
         soundEnabled = value
         prefs.edit().putBoolean(KeyNotifySound, value).apply()
     }
 
-    fun setVibrationEnabled(value: Boolean) {
+    fun updateVibrationEnabled(value: Boolean) {
         vibrationEnabled = value
         prefs.edit().putBoolean(KeyNotifyVibration, value).apply()
     }
 
-    fun setShowSmsContent(value: Boolean) {
+    fun updateShowSmsContent(value: Boolean) {
         showSmsContent = value
         prefs.edit().putBoolean(KeyShowSmsContent, value).apply()
     }
@@ -426,7 +426,7 @@ fun NotificationsScreen(
                         enabled = true,
                         onToggle = {
                             val next = !prefs.monitorEnabled
-                            prefs.setMonitorEnabled(next)
+                            prefs.updateMonitorEnabled(next)
                             onMonitorEnabledChange(next)
                             refreshServiceState()
                         }
@@ -437,7 +437,7 @@ fun NotificationsScreen(
                         sub = "Avisa cuando llega un SMS al módem",
                         active = prefs.smsEnabled,
                         enabled = prefs.monitorEnabled,
-                        onToggle = { prefs.setSmsEnabled(!prefs.smsEnabled) }
+                        onToggle = { prefs.updateSmsEnabled(!prefs.smsEnabled) }
                     )
                     NotifDivider()
                     NotificationsToggleRow(
@@ -446,7 +446,7 @@ fun NotificationsScreen(
                         active = prefs.internetEnabled,
                         enabled = prefs.monitorEnabled,
                         onToggle = {
-                            prefs.setInternetEnabled(!prefs.internetEnabled)
+                            prefs.updateInternetEnabled(!prefs.internetEnabled)
                         }
                     )
                     NotifDivider()
@@ -456,7 +456,7 @@ fun NotificationsScreen(
                         active = prefs.disconnectEnabled,
                         enabled = prefs.monitorEnabled,
                         onToggle = {
-                            prefs.setDisconnectEnabled(!prefs.disconnectEnabled)
+                            prefs.updateDisconnectEnabled(!prefs.disconnectEnabled)
                         }
                     )
                 }
@@ -474,7 +474,7 @@ fun NotificationsScreen(
                         sub = "Reproduce el sonido del sistema con cada aviso",
                         active = prefs.soundEnabled,
                         enabled = prefs.monitorEnabled,
-                        onToggle = { prefs.setSoundEnabled(!prefs.soundEnabled) }
+                        onToggle = { prefs.updateSoundEnabled(!prefs.soundEnabled) }
                     )
                     NotifDivider()
                     NotificationsToggleRow(
@@ -483,7 +483,7 @@ fun NotificationsScreen(
                         active = prefs.vibrationEnabled,
                         enabled = prefs.monitorEnabled,
                         onToggle = {
-                            prefs.setVibrationEnabled(!prefs.vibrationEnabled)
+                            prefs.updateVibrationEnabled(!prefs.vibrationEnabled)
                         }
                     )
                 }
@@ -503,7 +503,7 @@ fun NotificationsScreen(
                         active = prefs.showSmsContent,
                         enabled = prefs.monitorEnabled && prefs.smsEnabled,
                         onToggle = {
-                            prefs.setShowSmsContent(!prefs.showSmsContent)
+                            prefs.updateShowSmsContent(!prefs.showSmsContent)
                         }
                     )
                 }

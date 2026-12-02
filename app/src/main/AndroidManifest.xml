@@ -8,6 +8,18 @@
          se concede al instalar, sin diálogo. -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
 
+    <!-- Supervisión en segundo plano (notificaciones, 2026-12-02):
+         POST_NOTIFICATIONS es runtime (API 33+, se pide al activar
+         la supervisión); FOREGROUND_SERVICE + DATA_SYNC son
+         normales; RECEIVE_BOOT_COMPLETED, para relanzar el servicio
+         tras reiniciar. NO se pide REQUEST_IGNORE_BATTERY_
+         OPTIMIZATIONS (informe §3a): un FGS en marcha ya está
+         exento de Doze. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -19,12 +31,27 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Supervisión en segundo plano (notificaciones, 2026-12-02):
+             tipo dataSync (sondeo de datos del router); no exportado. -->
+        <service
+            android:name=".service.MonitorService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <!-- Relanza la supervisión tras reiniciar, solo si estaba habilitada. -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

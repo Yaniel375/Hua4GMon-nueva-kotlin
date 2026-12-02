@@ -1,9 +1,13 @@
 package io.github.yaniel375.hua4gmonnueva
 
+import android.Manifest
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.ContextThemeWrapper
@@ -43,11 +47,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import io.github.yaniel375.hua4gmonnueva.data.ConnectionStatus
 import io.github.yaniel375.hua4gmonnueva.data.RouterRepository
 import io.github.yaniel375.hua4gmonnueva.data.RouterRepositoryProvider
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModelFactory
 import io.github.yaniel375.hua4gmonnueva.data.SmsStore
+import io.github.yaniel375.hua4gmonnueva.service.MonitorService
+import io.github.yaniel375.hua4gmonnueva.service.NotificationHelper
 import io.github.yaniel375.hua4gmonnueva.ui.AppSettings
 import io.github.yaniel375.hua4gmonnueva.ui.components.BandLockUiState
 import io.github.yaniel375.hua4gmonnueva.ui.components.BottomBarVariant
@@ -69,6 +76,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.MacFilterScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.MenuScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.PinScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.NetworkScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.NotificationsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.QuickSetupScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SecurityScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.SignalScreen
@@ -129,12 +137,117 @@ class MainActivity : ComponentActivity() {
         return prefill
     }
 
+    /**
+     * Destino pendiente del deep link de una notificación (patrón
+     * `passwordPrefill`, informe §3d): el toque en un aviso de SMS
+     * trae el extra `hua4gmon.destination = "sms"`. Si el ViewModel
+     * ya está conectado se navega directo; si no, se guarda aquí y
+     * se consume en `ConnectionScreen.onConnected` (que si hay
+     * pendiente navega a SMS en vez de a Inicio).
+     */
+    var pendingDestination: String? by mutableStateOf(null)
+        private set
+
+    /** Devuelve el destino pendiente y lo borra (un solo uso). */
+    fun consumePendingDestination(): String? {
+        val destination = pendingDestination
+        pendingDestination = null
+        return destination
+    }
+
+    /**
+     * NavController raíz, asignado por `Hua4GMonApp` al componer:
+     * `onNewIntent` lo necesita para navegar a SMS cuando la app
+     * ya está abierta y conectada.
+     */
+    var rootNavController: NavController? = null
+
+    /**
+     * Permiso de notificaciones (API 33+): se pide al activar la
+     * supervisión. Sin él, el servicio corre pero los avisos no se
+     * ven; el centro de notificaciones lo dice (N-8) en vez de
+     * fingir que funcionan.
+     */
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        // Sin acción: el centro relee el permiso al entrar y muestra
+        // el motivo si sigue denegado.
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /**
+     * Arranca o para el servicio de supervisión (gancho del centro
+     * de notificaciones: la pantalla ya guardó la preferencia
+     * antes de llamar). El modo (DEMO o real) viaja en el intent;
+     * el servicio lo persiste para sobrevivir a reinicios.
+     */
+    fun setMonitorEnabled(enabled: Boolean) {
+        if (enabled) {
+            requestNotificationPermissionIfNeeded()
+            val intent = Intent(this, MonitorService::class.java).apply {
+                action = MonitorService.ACTION_START
+                putExtra(MonitorService.EXTRA_DEMO, isDemo)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } else {
+            stopService(Intent(this, MonitorService::class.java))
+        }
+    }
+
+    /** Lee el destino del deep link de una notificación (si lo trae). */
+    private fun handleNotificationIntent(intent: Intent?) {
+        val destination = intent?.getStringExtra(NotificationHelper.EXTRA_DESTINATION)
+            ?: return
+        if (destination != NotificationHelper.DESTINATION_SMS) return
+        val connected = currentViewModel?.status?.value == ConnectionStatus.Connected
+        val nav = rootNavController
+        if (connected && nav != null) {
+            nav.navigate(NavDestination.Sms.route) { launchSingleTop = true }
+        } else {
+            // Sin conectar (o sin NavController todavía): queda
+            // pendiente hasta conectar (o hasta el próximo onResume).
+            pendingDestination = destination
+        }
+    }
+
+    /** Si hay destino pendiente y ya se puede navegar, se navega (un solo uso). */
+    private fun consumePendingDestinationIfReady() {
+        if (pendingDestination != NotificationHelper.DESTINATION_SMS) return
+        if (currentViewModel?.status?.value != ConnectionStatus.Connected) return
+        val nav = rootNavController ?: return
+        pendingDestination = null
+        nav.navigate(NavDestination.Sms.route) { launchSingleTop = true }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashHandler()
         showSavedCrashIfAny()
         settings = AppSettings(this)
         smsStore = SmsStore(this)
+        // Canales de notificación (los crea también el servicio en
+        // su onCreate): existen antes de que el usuario toque nada.
+        NotificationHelper.createChannels(this)
+        // Si la app se abrió desde una notificación, el intent trae
+        // el destino: queda pendiente hasta conectar.
+        handleNotificationIntent(intent)
         // Sin sesión al arrancar: primero sale Conexión para elegir
         // el router real o el modo DEMO; nada entra solo en DEMO.
         isDemo = false
@@ -166,6 +279,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         currentViewModel?.resumePolling()
+        // El toque en una notificación que llegó antes de que la
+        // composición terminara queda pendiente: si ya se puede
+        // navegar, se navega ahora.
+        consumePendingDestinationIfReady()
     }
 
     /**
@@ -280,6 +397,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Hua4GMonApp(activity: MainActivity) {
     val navController = rememberNavController()
+    DisposableEffect(navController) {
+        // El onNewIntent de la actividad navega a SMS cuando la app
+        // ya está abierta: necesita el NavController raíz.
+        activity.rootNavController = navController
+        onDispose { activity.rootNavController = null }
+    }
     // Animaciones (Etapa 3, vista viva): movimiento reducido se lee
     // una sola vez al arrancar; el estado del toast es único para
     // toda la app; enterKey se incrementa en cada cambio de destino
@@ -324,13 +447,14 @@ fun Hua4GMonApp(activity: MainActivity) {
         current == NavDestination.Bands || current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
     // Wi-Fi, Filtro MAC, APN, Configuración rápida, Conexión
-    // móvil, DHCP, Seguridad y Diagnóstico no son ítem de ninguna barra (como SMS): ningún ítem queda activo.
+    // móvil, DHCP, Seguridad, Diagnóstico y Notificaciones no son ítem de ninguna barra (como SMS): ningún ítem queda activo.
     val barCurrent: NavDestination? =
         if (current == NavDestination.Sms || current == NavDestination.Wifi ||
             current == NavDestination.MacFilter || current == NavDestination.Apn ||
             current == NavDestination.QuickSetup || current == NavDestination.DialUp ||
             current == NavDestination.Dhcp || current == NavDestination.Security ||
-            current == NavDestination.Diagnosis
+            current == NavDestination.Diagnosis ||
+            current == NavDestination.Notifications
         ) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
@@ -499,6 +623,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onNavigateToDiagnosis = {
                             navController.navigate(NavDestination.Diagnosis.route) { launchSingleTop = true }
                         },
+                        onNavigateToNotifications = {
+                            navController.navigate(NavDestination.Notifications.route) { launchSingleTop = true }
+                        },
                         onRestored = {
                             doDisconnect(
                                 "El router se está restaurando · " +
@@ -604,6 +731,15 @@ fun Hua4GMonApp(activity: MainActivity) {
                         }
                     )
                 }
+                composable(NavDestination.Notifications.route) {
+                    NotificationsScreen(
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() },
+                        onMonitorEnabledChange = { enabled ->
+                            activity.setMonitorEnabled(enabled)
+                        }
+                    )
+                }
                 composable(NavDestination.Bands.route) {
                     BandsScreen(
                         viewModel = viewModel,
@@ -635,8 +771,20 @@ fun Hua4GMonApp(activity: MainActivity) {
                         },
                         onUseDemo = { activity.connectDemo() },
                         onConnected = {
-                            navController.navigate(NavDestination.Home.route) {
-                                popUpTo(NavDestination.Connection.route) { inclusive = true }
+                            // Deep link de una notificación: si hay
+                            // destino pendiente (SMS), se entra ahí
+                            // en vez de a Inicio (un solo uso).
+                            if (activity.consumePendingDestination() ==
+                                NotificationHelper.DESTINATION_SMS
+                            ) {
+                                navController.navigate(NavDestination.Sms.route) {
+                                    popUpTo(NavDestination.Connection.route) { inclusive = true }
+                                    launchSingleTop = true
+                                }
+                            } else {
+                                navController.navigate(NavDestination.Home.route) {
+                                    popUpTo(NavDestination.Connection.route) { inclusive = true }
+                                }
                             }
                         }
                     )

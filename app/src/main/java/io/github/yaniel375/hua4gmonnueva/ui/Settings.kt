@@ -80,4 +80,89 @@ class AppSettings(context: Context) {
         host = newHost
         prefs.edit().putString("host", newHost).apply()
     }
+
+    // =========================================================
+    // Notificaciones en segundo plano (2026-12-02)
+    // =========================================================
+    // Las claves EXACTAS las define `NotificationPrefs` (centro de
+    // notificaciones, `ui/screens/NotificationsScreen.kt`): se usan
+    // tal cual aquí y en el servicio (`service/MonitorService.kt`)
+    // para no duplicar nombres que puedan derivar. Los valores por
+    // defecto son los del centro: principal apagado, resto
+    // encendidos.
+
+    var monitorEnabled by mutableStateOf(
+        prefs.getBoolean("notifications_enabled", false)
+    )
+        private set
+    var smsEnabled by mutableStateOf(prefs.getBoolean("notify_sms", true))
+        private set
+    var internetEnabled by mutableStateOf(prefs.getBoolean("notify_internet", true))
+        private set
+    var disconnectEnabled by mutableStateOf(prefs.getBoolean("notify_disconnect", true))
+        private set
+    var soundEnabled by mutableStateOf(prefs.getBoolean("notify_sound", true))
+        private set
+    var vibrationEnabled by mutableStateOf(prefs.getBoolean("notify_vibration", true))
+        private set
+    var showSmsContent by mutableStateOf(
+        prefs.getBoolean("notify_show_sms_content", true)
+    )
+        private set
+
+    fun setMonitorEnabled(value: Boolean) {
+        monitorEnabled = value
+        prefs.edit().putBoolean("notifications_enabled", value).apply()
+    }
+
+    fun setSmsEnabled(value: Boolean) {
+        smsEnabled = value
+        prefs.edit().putBoolean("notify_sms", value).apply()
+    }
+
+    fun setInternetEnabled(value: Boolean) {
+        internetEnabled = value
+        prefs.edit().putBoolean("notify_internet", value).apply()
+    }
+
+    fun setDisconnectEnabled(value: Boolean) {
+        disconnectEnabled = value
+        prefs.edit().putBoolean("notify_disconnect", value).apply()
+    }
+
+    fun setSoundEnabled(value: Boolean) {
+        soundEnabled = value
+        prefs.edit().putBoolean("notify_sound", value).apply()
+    }
+
+    fun setVibrationEnabled(value: Boolean) {
+        vibrationEnabled = value
+        prefs.edit().putBoolean("notify_vibration", value).apply()
+    }
+
+    fun setShowSmsContent(value: Boolean) {
+        showSmsContent = value
+        prefs.edit().putBoolean("notify_show_sms_content", value).apply()
+    }
+
+    /**
+     * Último estado WAN guardado por el servicio (solo lo escribe
+     * él; la pantalla solo lo lee). null si el servicio nunca
+     * corrió. No se cachea en memoria: el servicio lo escribe en
+     * cualquier momento y esta instancia se quedaría obsoleta.
+     */
+    val lastWanConnected: Boolean?
+        get() = if (prefs.contains("notif_last_wan_connected")) {
+            prefs.getBoolean("notif_last_wan_connected", false)
+        } else {
+            null
+        }
+
+    /** Guarda el último estado WAN visto (lo escribe EL SERVICIO). */
+    fun setLastWan(connected: Boolean, atMs: Long) {
+        prefs.edit()
+            .putBoolean("notif_last_wan_connected", connected)
+            .putLong("notif_last_wan_at_ms", atMs)
+            .apply()
+    }
 }

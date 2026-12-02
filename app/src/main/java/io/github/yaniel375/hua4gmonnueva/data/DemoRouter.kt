@@ -253,13 +253,71 @@ class DemoModem(
         planThreshold = monthThreshold
     }
 
-    /** El simulador no tiene SIM con mensajes: bandeja vacía, sin inventar. */
+    /**
+     * SMS demo inyectables (sistema de notificaciones, 2026-12-02):
+     * la bandeja demo NO tiene SIM con mensajes, así que sin
+     * inyección está vacía, sin inventar nada. La lista es
+     * COMPARTIDA por todas las sesiones DEMO (companion): cada
+     * `createDemoSession()` crea su propio `DemoModem`, así que una
+     * lista por instancia sería invisible para la sesión del
+     * servicio de supervisión, que es justo la que hay que probar.
+     * SIN generación automática: solo se añade lo que `addDemoSms`
+     * recibe por una acción explícita de prueba (el botón del centro
+     * de notificaciones en DEMO); nunca un temporizador.
+     */
+    companion object {
+        val demoSms = mutableListOf<SmsMessage>()
+
+        /**
+         * Inyecta un SMS demo fijo en la bandeja (acción explícita
+         * de prueba). El índice es el siguiente libre y la fecha es
+         * la actual en UTC, como la entrega el módem.
+         */
+        fun addDemoSms(phone: String, content: String) {
+            val nextIndex = (demoSms.maxOfOrNull { it.index } ?: 0) + 1
+            demoSms.add(
+                SmsMessage(
+                    index = nextIndex,
+                    phone = phone,
+                    content = content,
+                    date = utcNowString(),
+                    isRead = false
+                )
+            )
+        }
+
+        /** Borra los SMS demo inyectados (vuelve a la bandeja vacía). */
+        fun clearDemoSms() {
+            demoSms.clear()
+        }
+    }
+
+    /** Bandeja demo: solo los SMS inyectados con `addDemoSms`. */
     fun smsCount(): Map<String, Any?> = mapOf(
-        "LocalInbox" to "0",
-        "LocalUnread" to "0"
+        "LocalInbox" to demoSms.size.toString(),
+        "LocalUnread" to demoSms.count { !it.isRead }.toString()
     )
 
+    /** Buzón demo: los inyectados, más recientes primero (como el módem). */
     fun smsList(): Map<String, Any?> = mapOf(
+        "Count" to demoSms.size.toString(),
+        "Messages" to mapOf(
+            "Message" to demoSms
+                .sortedByDescending { it.index }
+                .map { sms ->
+                    mapOf<String, Any?>(
+                        "Index" to sms.index.toString(),
+                        "Smstat" to if (sms.isRead) "1" else "0",
+                        "Phone" to sms.phone,
+                        "Content" to sms.content,
+                        "Date" to sms.date
+                    )
+                }
+        )
+    )
+
+    /** Buzón de enviados demo: vacío (los SMS inyectados son recibidos). */
+    fun smsListSent(): Map<String, Any?> = mapOf(
         "Count" to "0",
         "Messages" to mapOf("Message" to emptyList<Any?>())
     )
@@ -1028,10 +1086,17 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
 
     override suspend fun setSmsRead(index: Int) {
         check()
+        // Marcar leído en DEMO: el SMS inyectado deja de contar
+        // como sin leer (si no, `LocalUnread` no bajaría nunca al
+        // abrirlo en la pantalla de SMS).
+        DemoModem.demoSms.replaceAll {
+            if (it.index == index) it.copy(isRead = true) else it
+        }
     }
 
     override suspend fun deleteSms(index: Int) {
         check()
+        DemoModem.demoSms.removeAll { it.index == index }
     }
 
     override suspend fun sendSms(phone: String, message: String) {
@@ -1041,7 +1106,7 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
     }
 
     override suspend fun smsListSent(page: Int, readCount: Int): Map<String, Any?> =
-        check().smsList()
+        check().smsListSent()
 
     override suspend fun sendStatus(): Map<String, Any?> {
         check()

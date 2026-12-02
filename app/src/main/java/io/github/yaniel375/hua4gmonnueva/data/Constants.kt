@@ -231,3 +231,26 @@ const val DiagnosisMaxConsecutiveFailures: Int = 3
 const val DiagnosisPingPollAttempts: Int = 15
 /** Traceroute: 90 intentos × 2 s = 180 s (cubre 30 saltos × 4000 ms). */
 const val DiagnosisTracePollAttempts: Int = 90
+
+// =========================================================
+// Supervisión en segundo plano (notificaciones, 2026-12-02)
+// =========================================================
+// Intervalo del servicio de supervisión (informe §3c): 30 s es el
+// punto razonable entre avisar rápido y no quemar batería ni
+// saturar el módem (120 ciclos/hora con 2 GET por ciclo). 60 s
+// sería la alternativa si la prueba de batería en vivo lo pide;
+// 15 s no aporta nada y duplica el coste.
+/** Intervalo de sondeo del servicio de supervisión. */
+const val MonitorPollIntervalMs: Long = 30_000L
+/** Fallos de comunicación seguidos antes de avisar «Sin conexión al router». */
+const val MonitorDisconnectAfterFailures: Int = 2
+/**
+ * Un SMS con menos de 10 s no se avisa aún (misma espera que
+ * huawei-lte-api para los multipartes: el ciclo siguiente lo ve
+ * completo). N-10.
+ */
+const val MonitorSmsMinAgeMs: Long = 10_000L
+/** Tamaño de página al releer un buzón completo (como `SmsScreen`). */
+const val MonitorSmsPageSize: Int = 20
+/** Páginas máximas al releer un buzón completo (LocalMax 500). */
+const val MonitorSmsMaxPages: Int = 25

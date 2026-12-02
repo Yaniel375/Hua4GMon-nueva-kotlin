@@ -135,7 +135,9 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * y la lista de equipos permitidos/bloqueados; Seguridad, pantalla
  * con el cortafuegos, la DMZ, UPnP, SIP ALG y el filtro URL;
  * Diagnóstico, pantalla con el ping, el traceroute, el chequeo de
- * un toque y la copia de seguridad;
+ * un toque y la copia de seguridad; Notificaciones, centro con los
+ * interruptores de avisos de SMS e Internet y el estado del servicio
+ * de supervisión;
  * Estado de conexión: modelo Huawei E8372h-153, estado y host;
  * Desconectar, fila roja compacta, SIN confirmación: va directo a
  * Conexión con el aviso «Sesión cerrada · inicia sesión de nuevo»;
@@ -180,6 +182,7 @@ fun MenuScreen(
     onNavigateToDhcp: () -> Unit,
     onNavigateToSecurity: () -> Unit,
     onNavigateToDiagnosis: () -> Unit,
+    onNavigateToNotifications: () -> Unit,
     onRestored: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
@@ -353,6 +356,14 @@ fun MenuScreen(
                 sub = "Verificación, cambio y desbloqueo con PUK",
                 chevron = true,
                 onClick = onNavigateToPin
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Sms,
+                title = "Notificaciones",
+                sub = "Avisos de SMS e Internet en segundo plano",
+                chevron = true,
+                onClick = onNavigateToNotifications
             )
             MenuDivider()
             MenuRow(

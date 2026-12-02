@@ -20,38 +20,43 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import io.github.yaniel375.hua4gmonnueva.ui.navigation.ViewIcons
 import io.github.yaniel375.hua4gmonnueva.ui.theme.Black
-import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockGreen
-import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockRed
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleHeight
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleThumbInset
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleThumbSize
 import io.github.yaniel375.hua4gmonnueva.ui.theme.BlockToggleWidth
 import io.github.yaniel375.hua4gmonnueva.ui.theme.CssEase
 import io.github.yaniel375.hua4gmonnueva.ui.theme.EaseToken
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Emerald
 import io.github.yaniel375.hua4gmonnueva.ui.theme.LocalReducedMotion
 import io.github.yaniel375.hua4gmonnueva.ui.theme.PillShape
+import io.github.yaniel375.hua4gmonnueva.ui.theme.Red
 import io.github.yaniel375.hua4gmonnueva.ui.theme.SwitchMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.UiMs
 import io.github.yaniel375.hua4gmonnueva.ui.theme.White
 import io.github.yaniel375.hua4gmonnueva.ui.theme.motionSpec
 
-/** Icono/spinner dentro del pomo (16 dp sobre pomo de 24 dp). */
-private val BlockToggleIconSize = 16.dp
+/** Icono/spinner dentro del pomo (14 dp sobre pomo de 24 dp). */
+private val BlockToggleIconSize = 14.dp
 
 /**
  * Toggle cápsula premium Bloquear/Desbloquear (2026-12-02,
- * sustituye al `BlockButton` de tinte de 108 dp). Referencia
- * visual: imagen del usuario, respetada EXACTAMENTE (cápsula
- * verde con candado cerrado y círculo a la izquierda; cápsula
- * roja con candado abierto y círculo a la derecha).
+ * sustituye al `BlockButton` de tinte de 108 dp). Forma de la
+ * imagen de referencia (cápsula verde con candado cerrado y
+ * círculo a la izquierda; cápsula roja con candado abierto y
+ * círculo a la derecha), con los colores UNIFICADOS con la
+ * interfaz de la app (2026-12-02): los mismos tokens `Red` y
+ * `Emerald` del resto de la interfaz, no colores muestreados
+ * aparte.
  *
  * El color muestra el ESTADO actual, no la acción:
- * - DESBLOQUEADO → cápsula VERDE (`BlockGreen` #3EB750,
- *   muestreado de la referencia), candado CERRADO negro sobre
- *   círculo blanco, pomo a la IZQUIERDA. Tocar = bloquear.
- * - BLOQUEADO → cápsula ROJA intensa (`BlockRed` #C5282F,
- *   muestreado de la referencia), candado ABIERTO negro sobre
- *   círculo blanco, pomo a la DERECHA. Tocar = desbloquear.
+ * - DESBLOQUEADO → cápsula VERDE (`Emerald` #34F5A5, el verde
+ *   de la interfaz), candado CERRADO negro sobre círculo
+ *   blanco, pomo a la IZQUIERDA. Tocar = bloquear.
+ * - BLOQUEADO → cápsula ROJA (`Red` #FF6B6B, el rojo de la
+ *   interfaz, el mismo de la meta «Bloqueado · sin conexión»
+ *   y de Desconectar/Restaurar en el Menú), candado ABIERTO
+ *   negro sobre círculo blanco, pomo a la DERECHA.
+ *   Tocar = desbloquear.
  *
  * Medidas (tokens en `Dimens.kt`): 80×30 dp (compacto desde
  * 2026-12-02, antes 96×36), pomo 24 dp con inset 3 dp,
@@ -113,7 +118,7 @@ fun BlockToggle(
         label = "blockThumb"
     )
     val trackColor by animateColorAsState(
-        targetValue = if (blocked) BlockRed else BlockGreen,
+        targetValue = if (blocked) Red else Emerald,
         // F-U12 (auditoría integral): la pista animaba en 300 ms
         // con `EaseToken`; ahora va en 280 ms con `CssEase`, igual
         // que la pista de `ToggleSwitch`. El pomo sigue en

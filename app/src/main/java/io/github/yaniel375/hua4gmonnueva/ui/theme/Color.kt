@@ -57,26 +57,6 @@ val Amber = Color(0xFFFFB020)
 /** Peligro / calidad mala. */
 val Red = Color(0xFFFF6B6B)
 
-/**
- * Rojo intenso del toggle Bloquear (cápsula sólida, 2026-12-02):
- * muestreado del centro de la cápsula roja de la imagen de
- * referencia (#C5282F, tres puntos idénticos). El token `Red`
- * (#FF6B6B) queda rosado como fondo sólido y no sirve aquí;
- * `Red` sigue siendo el color de peligro/error de texto y de
- * la meta «Bloqueado · sin conexión».
- */
-val BlockRed = Color(0xFFC5282F)
-
-/**
- * Verde del toggle Bloquear/Desbloquear (`BlockToggle`,
- * 2026-12-02): estado DESBLOQUEADO. Muestreado del centro de
- * la cápsula verde de la imagen de referencia (#3EB750, tres
- * puntos idénticos), igual que `BlockRed`. El token `Emerald`
- * (#34F5A5, menta) es el color de selección de la app y no es
- * el verde de la referencia; aquí no se usa.
- */
-val BlockGreen = Color(0xFF3EB750)
-
 /** Texto sobre fondo de peligro. */
 val DangerText = Color(0xFFFFD7D7)
 

@@ -1500,10 +1500,12 @@ class RouterSession(
     override suspend fun securitySettings(): SecuritySettings = mutex.withLock {
         val c = requireClient()
         var firstError: Throwable? = null
-        fun <T> read(block: () -> T): T? =
-            runCatching(block).onFailure {
-                if (firstError == null) firstError = it
-            }.getOrNull()
+        suspend fun <T> read(block: suspend () -> T): T? = try {
+            block()
+        } catch (e: Throwable) {
+            if (firstError == null) firstError = e
+            null
+        }
         val firewall = read { parseFirewallSwitch(c.firewallSwitch()) }
         val dmz = read { parseDmz(c.dmzSettings()) }
         val upnp = read { parseUpnp(c.upnpSettings()) }

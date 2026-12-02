@@ -45,6 +45,16 @@ val Amber = Color(0xFFFFB020)
 /** Peligro / calidad mala. */
 val Red = Color(0xFFFF6B6B)
 
+/**
+ * Rojo intenso del toggle Bloquear (cápsula sólida, 2026-12-02):
+ * muestreado del centro de la cápsula roja de la imagen de
+ * referencia (#C5282F, tres puntos idénticos). El token `Red`
+ * (#FF6B6B) queda rosado como fondo sólido y no sirve aquí;
+ * `Red` sigue siendo el color de peligro/error de texto y de
+ * la meta «Bloqueado · sin conexión».
+ */
+val BlockRed = Color(0xFFC5282F)
+
 /** Texto sobre fondo de peligro. */
 val DangerText = Color(0xFFFFD7D7)
 

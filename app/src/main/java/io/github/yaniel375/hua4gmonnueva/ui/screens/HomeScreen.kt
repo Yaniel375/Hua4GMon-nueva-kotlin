@@ -37,7 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -62,6 +61,7 @@ import io.github.yaniel375.hua4gmonnueva.data.earfcnToBand
 import io.github.yaniel375.hua4gmonnueva.data.RouterConfig
 import io.github.yaniel375.hua4gmonnueva.data.RouterViewModel
 import io.github.yaniel375.hua4gmonnueva.ui.components.bandShortLabel
+import io.github.yaniel375.hua4gmonnueva.ui.components.BlockToggle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ButtonStyle
 import io.github.yaniel375.hua4gmonnueva.ui.components.ConfirmDialog
 import io.github.yaniel375.hua4gmonnueva.ui.components.CrystalButton
@@ -1451,11 +1451,12 @@ private fun DevicesCard(
 
 /**
  * Una fila de la tarjeta de dispositivos (2026-11-30): solo nombre,
- * IP y el botón de bloquear. Icono 26 px por tipo de equipo, nombre
+ * IP y el toggle de bloquear. Icono 26 px por tipo de equipo, nombre
  * 12,5 px, meta 11 px (IP; en DEMO el S21+ es «Este teléfono ·
- * IP»), botón compacto `BlockButton` de 36 px de alto y ancho fijo
- * (ver su KDoc). Bloqueado: nombre y meta atenuados, meta en rojo
- * («Bloqueado · sin conexión») y botón «Desbloquear».
+ * IP»), toggle cápsula `BlockToggle` de 36 dp de alto y 96 dp de
+ * ancho (ver su KDoc en ui/components/BlockToggle.kt). Bloqueado:
+ * nombre y meta atenuados, meta en rojo («Bloqueado · sin
+ * conexión») y cápsula verde con candado abierto.
  */
 @Composable
 private fun DeviceRow(
@@ -1512,84 +1513,10 @@ private fun DeviceRow(
                     fontSize = FontChipSmall
                 )
             }
-            BlockButton(
+            BlockToggle(
                 blocked = device.blocked,
                 busy = busy,
                 onClick = onToggleBlock
-            )
-        }
-    }
-}
-
-/**
- * Botón compacto «Bloquear» / «Desbloquear» de cada fila de
- * dispositivos (rediseño 2026-11-30, solo apariencia). Acción
- * secundaria, no el elemento dominante: 36 dp de alto, radio
- * moderado de 10 dp (no es píldora), texto 12 sp, icono 14 dp.
- *
- * ANCHO FIJO de 108 dp: «Bloquear» y «Desbloquear» miden lo mismo,
- * así el borde derecho queda alineado en todas las filas. Es el
- * ancho mínimo que cabe con las medidas pedidas: «Desbloquear» a
- * 12 sp mide ~72 dp + icono 14 dp + hueco 6 dp + relleno 2×8 dp =
- * 108 dp. Un ancho de 70-77 dp no cabe con texto 12 sp e icono:
- * solo el texto de «Desbloquear» ya mide ~72 dp. El ancho anterior
- * (128 dp) lo imponía el `CrystalButton` (relleno fijo de 18 dp por
- * lado + hueco de 8 dp); este botón local usa relleno de 8 dp.
- *
- * Colores (tokens existentes, sin tocar el tema): «Bloquear» con
- * fondo rojo oscuro discreto (`Red` al 14 %), borde rojo tenue
- * (`Red` al 35 %) y texto/icono en rojo rosado suave
- * (`DangerText`); «Desbloquear» conserva su identidad esmeralda
- * de antes (estilo Tinte: fondo esmeralda al 14 %, borde al 35 %,
- * texto blanco), para no confundir la acción de desbloquear con la
- * de bloquear. Deshabilitado (ocupado) → alfa 0,45 como el resto
- * de botones. Misma presión (.97 + brillo .12) y mismo `onClick`:
- * la función, el diálogo de confirmación y el estado no cambian.
- */
-@Composable
-private fun BlockButton(
-    blocked: Boolean,
-    busy: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val shape = RoundedCornerShape(10.dp)
-    val accent = if (blocked) Emerald else Red
-    val contentColor = if (blocked) White else DangerText
-    Box(
-        modifier = modifier
-            .width(108.dp)
-            .height(36.dp)
-            .shadow(6.dp, shape)
-            .background(accent.copy(alpha = 0.14f), shape)
-            .border(BorderWidth, accent.copy(alpha = 0.35f), shape)
-            .pressEffect(
-                scale = 0.97f,
-                brighten = 0.12f,
-                shape = shape,
-                enabled = !busy,
-                onClick = onClick
-            )
-            .alpha(if (busy) 0.45f else 1f),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = if (blocked) ViewIcons.LockOpen else ViewIcons.Ban,
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = contentColor
-            )
-            Text(
-                text = if (blocked) "Desbloquear" else "Bloquear",
-                color = contentColor,
-                fontFamily = Inter,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                maxLines = 1
             )
         }
     }

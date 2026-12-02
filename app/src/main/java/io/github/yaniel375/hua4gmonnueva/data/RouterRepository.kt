@@ -458,6 +458,29 @@ class RouterRepository(
     suspend fun setSipSettings(settings: SipSettings): SipSettings? =
         dataSource.setSipSettings(settings)
 
+    /** Diagnóstico (`diagnosis/diagnose_ping`, `diagnosis/diagnose_traceroute`, ...). */
+    suspend fun diagnosisReadOnly(): DiagnosisReadOnly = dataSource.diagnosisReadOnly()
+
+    suspend fun onekeyDiag(): OneKeyDiagResult = dataSource.onekeyDiag()
+
+    suspend fun diagnosePing(): PingResult = dataSource.diagnosePing()
+
+    suspend fun diagnoseTraceroute(): TracerouteResult = dataSource.diagnoseTraceroute()
+
+    suspend fun traceRouteResult(): TracerouteResult = dataSource.traceRouteResult()
+
+    suspend fun setDiagnosePing(host: String, timeoutMs: Int = 4000) =
+        dataSource.setDiagnosePing(host, timeoutMs)
+
+    suspend fun setDiagnoseTraceroute(
+        host: String,
+        maxHopCount: Int = 30,
+        timeoutMs: Int = 4000
+    ) = dataSource.setDiagnoseTraceroute(host, maxHopCount, timeoutMs)
+
+    /** Copia de seguridad de la configuración (POST Control 3 + descarga nvram.bak). */
+    suspend fun createConfigBackup(): ByteArray = dataSource.createConfigBackup()
+
     suspend fun dialUpDial() = dataSource.dialUpDial()
 
     suspend fun registerState(): RegisterState = dataSource.registerState()
@@ -497,6 +520,47 @@ class RouterRepository(
         neutral: List<Pair<String, Int>> = ControlHostsNeutral,
         timeoutSeconds: Double = WlCheckTimeoutSeconds
     ): WhitelistReport = runWhitelistCheck(white, neutral, timeoutSeconds)
+}
+
+/** Qué diagnóstico corre (ping o traceroute): un solo sondeo a la vez. */
+enum class DiagnosisKind { Ping, Traceroute }
+
+/**
+ * Estado del sondeo de ping/traceroute. Vive en el ViewModel, no
+ * en la pantalla: un traceroute puede durar ~3 min y al salir y
+ * volver el sondeo sigue. `Failed.message` ya viene humanizado
+ * ([humanizeError]). Al salir con un resultado visible, la
+ * pantalla lo vuelve a [Idle] (el resultado no se guarda).
+ */
+sealed interface DiagnosisRunState {
+    /** Sin diagnóstico en curso ni resultado visible. */
+    data object Idle : DiagnosisRunState
+
+    /** Sondeo en curso (GET cada 2 s); `partialHops` son los saltos obtenidos hasta ahora. */
+    data class Running(
+        val kind: DiagnosisKind,
+        val host: String,
+        val startedAtMs: Long,
+        val partialHops: List<TraceHop> = emptyList()
+    ) : DiagnosisRunState
+
+    /** Ping terminado con resultado. */
+    data class PingDone(val result: PingResult) : DiagnosisRunState
+
+    /** Traceroute terminado con resultado. */
+    data class TraceDone(val result: TracerouteResult) : DiagnosisRunState
+
+    /** Fallo (POST rechazado o 3 GET seguidos fallidos): mensaje ya humanizado. */
+    data class Failed(val message: String) : DiagnosisRunState
+
+    /** El router no devolvió el resultado a tiempo (30 s ping, 180 s traceroute). */
+    data class TimedOut(val kind: DiagnosisKind) : DiagnosisRunState
+
+    /** Cancelado por el usuario: el router puede seguir el diagnóstico hasta terminarlo. */
+    data class Cancelled(
+        val kind: DiagnosisKind,
+        val partialHops: List<TraceHop> = emptyList()
+    ) : DiagnosisRunState
 }
 
 /** ViewModel base que consumen las pantallas (Fase 2). */
@@ -706,6 +770,149 @@ class RouterViewModel(private val repository: RouterRepository) : ViewModel() {
 
     suspend fun setSipSettings(settings: SipSettings): SipSettings? =
         repository.setSipSettings(settings)
+
+    /** Diagnóstico (`diagnosis/diagnose_ping`, `diagnosis/diagnose_traceroute`, ...). */
+    suspend fun diagnosisReadOnly(): DiagnosisReadOnly = repository.diagnosisReadOnly()
+
+    suspend fun onekeyDiag(): OneKeyDiagResult = repository.onekeyDiag()
+
+    suspend fun createConfigBackup(): ByteArray = repository.createConfigBackup()
+
+    /**
+     * Sondeo de ping/traceroute (Diagnóstico): vive aquí, no en
+     * la pantalla, para que salir y volver no lo cancele. El
+     * POST solo dice «aceptado»; el GET se sondea cada 2 s
+     * (ping 15 intentos = 30 s, traceroute 90 intentos = 180 s;
+     * cubre 30 saltos × 4000 ms). Un GET fallido aislado no
+     * aborta; 3 seguidos → [DiagnosisRunState.Failed] (mensaje
+     * ya humanizado). En traceroute se lee también
+     * `tracerouteresult` cuando el primer GET trae pocos saltos
+     * o aún no terminó (H-DG-4: puede que uno traiga el estado
+     * y otro los saltos). Si ya hay un sondeo en curso, el nuevo
+     * lanzamiento no hace nada (la pantalla deshabilita los
+     * botones). NO EXISTE cancelación en el router (H-DG-13):
+     * [cancelDiagnosis] solo detiene el sondeo local.
+     */
+    private val _diagnosisRun = MutableStateFlow<DiagnosisRunState>(DiagnosisRunState.Idle)
+    val diagnosisRun: StateFlow<DiagnosisRunState> = _diagnosisRun.asStateFlow()
+    private var diagnosisJob: Job? = null
+
+    fun startPing(host: String) {
+        if (_diagnosisRun.value is DiagnosisRunState.Running) return
+        diagnosisJob?.cancel()
+        diagnosisJob = viewModelScope.launch {
+            val kind = DiagnosisKind.Ping
+            val startedAtMs = System.currentTimeMillis()
+            _diagnosisRun.value = DiagnosisRunState.Running(kind, host, startedAtMs)
+            try {
+                repository.setDiagnosePing(host)
+                var failures = 0
+                repeat(DiagnosisPingPollAttempts) {
+                    delay(DiagnosisPollDelayMs)
+                    val result = runCatching { repository.diagnosePing() }
+                    result.onFailure { e ->
+                        if (e is CancellationException) throw e
+                        failures += 1
+                        if (failures >= DiagnosisMaxConsecutiveFailures) {
+                            _diagnosisRun.value = DiagnosisRunState.Failed(humanizeError(e))
+                            return@launch
+                        }
+                    }
+                    result.onSuccess { ping ->
+                        failures = 0
+                        if (ping.finished) {
+                            _diagnosisRun.value = DiagnosisRunState.PingDone(ping)
+                            return@launch
+                        }
+                    }
+                }
+                _diagnosisRun.value = DiagnosisRunState.TimedOut(kind)
+            } catch (e: CancellationException) {
+                _diagnosisRun.value = DiagnosisRunState.Cancelled(kind)
+                throw e
+            } catch (e: Exception) {
+                _diagnosisRun.value = DiagnosisRunState.Failed(humanizeError(e))
+            }
+        }
+    }
+
+    fun startTraceroute(host: String, maxHopCount: Int) {
+        if (_diagnosisRun.value is DiagnosisRunState.Running) return
+        diagnosisJob?.cancel()
+        diagnosisJob = viewModelScope.launch {
+            val kind = DiagnosisKind.Traceroute
+            val startedAtMs = System.currentTimeMillis()
+            var partialHops: List<TraceHop> = emptyList()
+            _diagnosisRun.value = DiagnosisRunState.Running(kind, host, startedAtMs)
+            try {
+                repository.setDiagnoseTraceroute(host, maxHopCount)
+                var failures = 0
+                repeat(DiagnosisTracePollAttempts) {
+                    delay(DiagnosisPollDelayMs)
+                    val result = runCatching { repository.diagnoseTraceroute() }
+                    result.onFailure { e ->
+                        if (e is CancellationException) throw e
+                        failures += 1
+                        if (failures >= DiagnosisMaxConsecutiveFailures) {
+                            _diagnosisRun.value = DiagnosisRunState.Failed(humanizeError(e))
+                            return@launch
+                        }
+                    }
+                    result.onSuccess { trace ->
+                        failures = 0
+                        var merged = trace
+                        if (!trace.finished || trace.hops.isEmpty()) {
+                            val alt = try {
+                                repository.traceRouteResult()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                null
+                            }
+                            if (alt != null && alt.hops.isNotEmpty()) {
+                                merged = TracerouteResult(
+                                    host = trace.host ?: alt.host,
+                                    hops = alt.hops,
+                                    finished = trace.finished || alt.finished,
+                                    raw = trace.raw
+                                )
+                            }
+                        }
+                        partialHops = merged.hops
+                        if (merged.finished) {
+                            _diagnosisRun.value = DiagnosisRunState.TraceDone(merged)
+                            return@launch
+                        }
+                        _diagnosisRun.value = DiagnosisRunState.Running(
+                            kind, host, startedAtMs, merged.hops
+                        )
+                    }
+                }
+                _diagnosisRun.value = DiagnosisRunState.TimedOut(kind)
+            } catch (e: CancellationException) {
+                _diagnosisRun.value = DiagnosisRunState.Cancelled(kind, partialHops)
+                throw e
+            } catch (e: Exception) {
+                _diagnosisRun.value = DiagnosisRunState.Failed(humanizeError(e))
+            }
+        }
+    }
+
+    /** Cancela el sondeo local (el router puede seguir el diagnóstico hasta terminarlo). */
+    fun cancelDiagnosis() {
+        diagnosisJob?.cancel()
+    }
+
+    /**
+     * Al salir con un resultado visible, el estado vuelve a
+     * Idle (el resultado no se guarda). No toca un sondeo en
+     * curso: ese sigue y al volver se ve su avance.
+     */
+    fun resetDiagnosisRun() {
+        if (_diagnosisRun.value !is DiagnosisRunState.Running) {
+            _diagnosisRun.value = DiagnosisRunState.Idle
+        }
+    }
 
     suspend fun dialUpDial() = repository.dialUpDial()
 

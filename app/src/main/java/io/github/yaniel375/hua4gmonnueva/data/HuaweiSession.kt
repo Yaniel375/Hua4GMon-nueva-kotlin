@@ -500,6 +500,41 @@ class HuaweiSession(
         }
     }
 
+    /**
+     * GET crudo fuera de /api/ (p. ej. `nvram.bak`, la copia de
+     * configuración): devuelve los bytes tal cual, con la misma
+     * sesión y cookie que los GET del API. Lanza
+     * RouterApiException/HttpStatusException si no es 2xx.
+     * La copia se apoya SOLO en un comentario de
+     * enums/device.py:17-18 de huawei-lte-api 2.0.1, sin
+     * verificar en vivo (H-DG-10).
+     */
+    suspend fun downloadRaw(path: String): ByteArray {
+        return withContext(Dispatchers.IO) {
+            val builder = Request.Builder().url(baseUrl + path.trimStart('/')).get()
+            for ((k, v) in tokenHeaders()) builder.header(k, v)
+            defaultClient.newCall(builder.build()).execute().use { response ->
+                val body = response.body?.bytes() ?: ByteArray(0)
+                if (!response.isSuccessful) {
+                    // Como en get(): el <error> del XML manda, con
+                    // su código (solo el 100005 sintético del
+                    // parser —cuerpo sin raíz XML— cae al HTTP
+                    // genérico).
+                    when (val parsed = runCatching { parseHuaweiXml(body) }.getOrNull()) {
+                        is HuaweiResponse.ApiError ->
+                            if (!(parsed.code == 100005 &&
+                                parsed.message == "Request format error")
+                            ) throw RouterApiException(parsed.code, parsed.message)
+                        else -> { /* cuerpo no XML: cae al HTTP genérico */ }
+                    }
+                    throw HttpStatusException(response.code, "HTTP ${response.code}")
+                }
+                collectResponseTokens(response.headers)
+                body
+            }
+        }
+    }
+
     // ---- cifrado RSA (POST cifrados; no se usa en el login) ----
 
     private suspend fun getPublicKey(): Map<String, Any?> {

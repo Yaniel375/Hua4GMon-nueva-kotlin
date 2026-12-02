@@ -126,6 +126,24 @@ interface RouterClient {
     suspend fun specialApplications(): Map<String, Any?>
     /** GET security/nat (solo lectura). */
     suspend fun natSettings(): Map<String, Any?>
+    /** GET diagnosis/diagnose_ping (resultado del último ping). */
+    suspend fun diagnosePing(): Map<String, Any?>
+    /** POST diagnosis/diagnose_ping {Host, Timeout} (texto plano). */
+    suspend fun setDiagnosePing(host: String, timeoutMs: Int = 4000)
+    /** GET diagnosis/diagnose_traceroute (resultado del último traceroute). */
+    suspend fun diagnoseTraceroute(): Map<String, Any?>
+    /** POST diagnosis/diagnose_traceroute {Host, MaxHopCount, Timeout} (texto plano). */
+    suspend fun setDiagnoseTraceroute(host: String, maxHopCount: Int = 30, timeoutMs: Int = 4000)
+    /** GET diagnosis/tracerouteresult (detalle por saltos, o duplicado: H-DG-4). */
+    suspend fun traceRouteResult(): Map<String, Any?>
+    /** GET diagnosis/time_reboot (solo lectura: no hay setter, H-DG-7). */
+    suspend fun timeReboot(): Map<String, Any?>
+    /** GET diagnosis/get-wan-service-name (solo lectura). */
+    suspend fun wanServiceName(): Map<String, Any?>
+    /** GET monitoring/onekey_diag (diagnóstico de un toque, lectura). */
+    suspend fun onekeyDiag(): Map<String, Any?>
+    /** GET crudo fuera de /api/ (p. ej. nvram.bak), con la misma sesión. */
+    suspend fun downloadRaw(path: String): ByteArray
     /** POST dialup/dial {Action: 1} (conectar ahora). */
     suspend fun dialUpDial()
     /** GET net/register (estado de registro del operador). */
@@ -146,6 +164,7 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     private val dialUp = DialUpApi(session)
     private val dhcp = DhcpApi(session)
     private val security = SecurityApi(session)
+    private val diagnosis = DiagnosisApi(session)
     private val sms = SmsApi(session)
     private val wlan = WlanApi(session)
     private val onlineUpdate = OnlineUpdateApi(session)
@@ -328,6 +347,24 @@ class HuaweiRouterClient(private val session: HuaweiSession) : RouterClient {
     override suspend fun specialApplications(): Map<String, Any?> =
         security.specialApplications()
     override suspend fun natSettings(): Map<String, Any?> = security.nat()
+
+    override suspend fun diagnosePing(): Map<String, Any?> = diagnosis.diagnosePing()
+    override suspend fun setDiagnosePing(host: String, timeoutMs: Int) {
+        diagnosis.setDiagnosePing(host, timeoutMs)
+    }
+
+    override suspend fun diagnoseTraceroute(): Map<String, Any?> =
+        diagnosis.diagnoseTraceroute()
+    override suspend fun setDiagnoseTraceroute(host: String, maxHopCount: Int, timeoutMs: Int) {
+        diagnosis.setDiagnoseTraceroute(host, maxHopCount, timeoutMs)
+    }
+
+    override suspend fun traceRouteResult(): Map<String, Any?> =
+        diagnosis.traceRouteResult()
+    override suspend fun timeReboot(): Map<String, Any?> = diagnosis.timeReboot()
+    override suspend fun wanServiceName(): Map<String, Any?> = diagnosis.wanServiceName()
+    override suspend fun onekeyDiag(): Map<String, Any?> = monitoring.onekeyDiag()
+    override suspend fun downloadRaw(path: String): ByteArray = session.downloadRaw(path)
 
     override suspend fun dialUpDial() {
         dialUp.dial()
@@ -643,6 +680,33 @@ interface RouterDataSource {
     suspend fun setDmzSettings(settings: DmzSettings): DmzSettings?
     suspend fun setUpnpSettings(settings: UpnpSettings): UpnpSettings?
     suspend fun setSipSettings(settings: SipSettings): SipSettings?
+    /**
+     * Diagnóstico (Diagnosis: `diagnosis/diagnose_ping`,
+     * `diagnosis/diagnose_traceroute`,
+     * `diagnosis/tracerouteresult`, `diagnosis/time_reboot`,
+     * `diagnosis/get-wan-service-name`,
+     * `monitoring/onekey_diag`). La lectura agregada
+     * [diagnosisReadOnly] lee los 3 GET de solo lectura por
+     * separado (patrón [securitySettings]): el que falla
+     * (100002 u otro) queda en null y la pantalla muestra «Sin
+     * datos»; solo si no se leyó nada se lanza el primer error.
+     * Los POST de ping/traceroute devuelven solo «OK» (aceptado):
+     * el resultado se sondea con los GET (el sondeo vive en el
+     * ViewModel, no aquí). NO EXISTE cancelación en el router:
+     * cancelar solo detiene el sondeo local. [createConfigBackup]
+     * hace POST `device/control` Control 3 y descarga
+     * `nvram.bak` bajo un solo Mutex; si el POST pasa pero la
+     * descarga falla, lanza [BackupDownloadException] (la copia
+     * se creó en el router, pero no se descargó).
+     */
+    suspend fun diagnosisReadOnly(): DiagnosisReadOnly
+    suspend fun onekeyDiag(): OneKeyDiagResult
+    suspend fun diagnosePing(): PingResult
+    suspend fun diagnoseTraceroute(): TracerouteResult
+    suspend fun traceRouteResult(): TracerouteResult
+    suspend fun setDiagnosePing(host: String, timeoutMs: Int = 4000)
+    suspend fun setDiagnoseTraceroute(host: String, maxHopCount: Int = 30, timeoutMs: Int = 4000)
+    suspend fun createConfigBackup(): ByteArray
     suspend fun dialUpDial()
     /** Estado de registro (`net/register`, solo lectura). */
     suspend fun registerState(): RegisterState
@@ -1768,6 +1832,83 @@ class RouterSession(
     ): SipSettings? = mutex.withLock {
         requireClient().setSipSettings(settings)
         rereadSipLocked(settings)
+    }
+
+    // ---- diagnóstico (ping, traceroute, un toque, sistema, copia) ----
+
+    /**
+     * Carga parcial (patrón [securitySettings]): cada GET se lee
+     * por separado y el que falla (100002 u otro) queda en null
+     * — su fila muestra «Sin datos» — sin tumbar las demás.
+     * Solo si NO se leyó nada se lanza el primer error, para
+     * que la pantalla muestre el error de carga (sin conexión,
+     * sesión caída).
+     */
+    override suspend fun diagnosisReadOnly(): DiagnosisReadOnly = mutex.withLock {
+        val c = requireClient()
+        var firstError: Throwable? = null
+        suspend fun <T> read(block: suspend () -> T): T? = try {
+            block()
+        } catch (e: Throwable) {
+            if (firstError == null) firstError = e
+            null
+        }
+        val timeReboot = read { parseTimeReboot(c.timeReboot()) }
+        val wanServiceName = read { parseWanServiceName(c.wanServiceName()) }
+        val onekeyDiag = read { parseOneKeyDiag(c.onekeyDiag()) }
+        if (timeReboot == null && wanServiceName == null && onekeyDiag == null) {
+            firstError?.let { throw it }
+        }
+        DiagnosisReadOnly(
+            timeReboot = timeReboot,
+            wanServiceName = wanServiceName,
+            onekeyDiag = onekeyDiag
+        )
+    }
+
+    override suspend fun onekeyDiag(): OneKeyDiagResult = mutex.withLock {
+        parseOneKeyDiag(requireClient().onekeyDiag())
+    }
+
+    override suspend fun diagnosePing(): PingResult = mutex.withLock {
+        parsePingResult(requireClient().diagnosePing())
+    }
+
+    override suspend fun diagnoseTraceroute(): TracerouteResult = mutex.withLock {
+        parseTracerouteResult(requireClient().diagnoseTraceroute())
+    }
+
+    override suspend fun traceRouteResult(): TracerouteResult = mutex.withLock {
+        parseTraceRouteResult(requireClient().traceRouteResult())
+    }
+
+    override suspend fun setDiagnosePing(host: String, timeoutMs: Int) {
+        mutex.withLock { requireClient().setDiagnosePing(host, timeoutMs) }
+    }
+
+    override suspend fun setDiagnoseTraceroute(host: String, maxHopCount: Int, timeoutMs: Int) {
+        mutex.withLock { requireClient().setDiagnoseTraceroute(host, maxHopCount, timeoutMs) }
+    }
+
+    /**
+     * Copia de seguridad de la configuración: POST
+     * `device/control` Control 3 (BACKUP_CONFIGURATION, mismo
+     * camino que el reinicio y la restauración: [setControl]) y
+     * descarga `nvram.bak` fuera de /api/, con la misma sesión.
+     * Bajo un solo Mutex: el POST y la descarga van juntos, sin
+     * que otro sondeo se meta en medio. Si el POST pasa pero la
+     * descarga falla, lanza [BackupDownloadException] (la copia
+     * se creó en el router, pero no se descargó). H-DG-10: la
+     * descarga se apoya solo en un comentario de la librería.
+     */
+    override suspend fun createConfigBackup(): ByteArray = mutex.withLock {
+        val c = requireClient()
+        c.setControl(3)
+        try {
+            c.downloadRaw("nvram.bak")
+        } catch (e: Exception) {
+            throw BackupDownloadException(e)
+        }
     }
 
     /**

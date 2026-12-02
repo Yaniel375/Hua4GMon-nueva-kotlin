@@ -106,6 +106,13 @@ class MonitoringApi(private val session: HuaweiSession) {
     /** GET monitoring/start_date (día de inicio, límite y umbral del mes). */
     suspend fun startDate(): Map<String, Any?> = session.get("monitoring/start_date")
 
+    /**
+     * GET monitoring/onekey_diag (estado del chequeo de un toque).
+     * No está verificado si el GET solo lee o dispara el chequeo
+     * (H-DG-9): la pantalla lo trata como lectura.
+     */
+    suspend fun onekeyDiag(): Map<String, Any?> = session.get("monitoring/onekey_diag")
+
     /** POST monitoring/start_date {StartDay, DataLimit («1GB»), MonthThreshold, SetMonthData: 1} */
     suspend fun setStartDate(startDay: Int, dataLimit: String, monthThreshold: Int): String =
         session.post(
@@ -600,4 +607,80 @@ class SecurityApi(private val session: HuaweiSession) {
 
     /** GET security/nat (solo lectura: valor crudo de NATType, ver D-SEG-2). */
     suspend fun nat(): Map<String, Any?> = session.get("security/nat")
+}
+
+/**
+ * Diagnóstico (huawei-lte-api 2.0.1, api/Diagnosis.py). TODOS
+ * los POST van en TEXTO PLANO (sin cifrar): la librería usa
+ * `post_set` sin `is_encrypted` para todo `Diagnosis`. Los
+ * POST devuelven solo «OK»: el resultado se lee DESPUÉS con el
+ * GET de la misma URL (async, H-DG-2). Los campos de respuesta
+ * de TODOS los GET son DESCONOCIDOS (la librería devuelve el
+ * XML parseado sin lista de campos): se parsean de forma
+ * tolerante ([parsePingResult], [parseTracerouteResult]).
+ * NO EXISTE endpoint de cancel/stop (H-DG-13).
+ */
+class DiagnosisApi(private val session: HuaweiSession) {
+    /** GET diagnosis/diagnose_ping (resultado del último ping). */
+    suspend fun diagnosePing(): Map<String, Any?> = session.get("diagnosis/diagnose_ping")
+
+    /**
+     * POST diagnosis/diagnose_ping {Host, Timeout} (TEXTO PLANO,
+     * sin cifrar; misma carga que `Diagnosis.set_diagnose_ping`):
+     * Timeout en ms, 4000 por defecto (H-DG-1: default sin
+     * verificar en el E8372h-153). Devuelve solo «OK».
+     */
+    suspend fun setDiagnosePing(host: String, timeout: Int = 4000): String =
+        session.post(
+            "diagnosis/diagnose_ping",
+            linkedMapOf<String, Any?>("Host" to host, "Timeout" to timeout)
+        )
+
+    /** GET diagnosis/diagnose_traceroute (resultado del último traceroute). */
+    suspend fun diagnoseTraceroute(): Map<String, Any?> =
+        session.get("diagnosis/diagnose_traceroute")
+
+    /**
+     * POST diagnosis/diagnose_traceroute {Host, MaxHopCount,
+     * Timeout} (TEXTO PLANO, sin cifrar; misma carga que
+     * `Diagnosis.set_diagnose_traceroute`, en ese orden):
+     * MaxHopCount 30 y Timeout 4000 por defecto (H-DG-1).
+     * Devuelve solo «OK».
+     */
+    suspend fun setDiagnoseTraceroute(
+        host: String,
+        maxHopCount: Int = 30,
+        timeout: Int = 4000
+    ): String =
+        session.post(
+            "diagnosis/diagnose_traceroute",
+            linkedMapOf<String, Any?>(
+                "Host" to host,
+                "MaxHopCount" to maxHopCount,
+                "Timeout" to timeout
+            )
+        )
+
+    /**
+     * GET diagnosis/tracerouteresult. Su relación con el GET de
+     * `diagnose_traceroute` NO está verificada (H-DG-4): puede
+     * que uno traiga el estado y otro los saltos, o sean
+     * duplicados; el ViewModel lee ambos.
+     */
+    suspend fun traceRouteResult(): Map<String, Any?> =
+        session.get("diagnosis/tracerouteresult")
+
+    /**
+     * GET diagnosis/time_reboot (reinicio programado). SOLO GET
+     * en la librería (sin setter, H-DG-7): la pantalla NO
+     * programa el reinicio en v1.
+     */
+    suspend fun timeReboot(): Map<String, Any?> = session.get("diagnosis/time_reboot")
+
+    /**
+     * GET diagnosis/get-wan-service-name (nombre del servicio
+     * WAN). Campos/valores DESCONOCIDOS (H-DG-8).
+     */
+    suspend fun wanServiceName(): Map<String, Any?> =
+        session.get("diagnosis/get-wan-service-name")
 }

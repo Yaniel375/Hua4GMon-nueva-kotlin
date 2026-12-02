@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.SimCard
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Troubleshoot
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Waves
@@ -90,6 +91,13 @@ object AppIcons {
     val Dhcp: ImageVector = Icons.Outlined.Dns
     /** Escudo de la fila «Seguridad» del Menú (cortafuegos, DMZ, UPnP). */
     val Shield: ImageVector = Icons.Outlined.Shield
+    /**
+     * Llave de diagnosis de la fila «Diagnóstico» del Menú (ping,
+     * traceroute, copia de seguridad). Si `Troubleshoot` no
+     * existe en material-icons-extended 1.7.0, el CI lo dirá y
+     * se usa [Flask] en su lugar.
+     */
+    val Diagnosis: ImageVector = Icons.Outlined.Troubleshoot
     /** Chevron de la fila «Escáner» y check de la opción elegida en la hoja Tema (Menú). */
     val ChevronLeft: ImageVector = Icons.Outlined.ChevronLeft
     val ChevronRight: ImageVector = Icons.Outlined.ChevronRight

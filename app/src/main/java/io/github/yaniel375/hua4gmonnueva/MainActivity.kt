@@ -10,8 +10,10 @@ import android.view.ContextThemeWrapper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -59,6 +61,7 @@ import io.github.yaniel375.hua4gmonnueva.ui.screens.ApnScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.BandsScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.ConnectionScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.DhcpScreen
+import io.github.yaniel375.hua4gmonnueva.ui.screens.DiagnosisScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.DialUpScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.HomeScreen
 import io.github.yaniel375.hua4gmonnueva.ui.screens.InfoScreen
@@ -321,12 +324,13 @@ fun Hua4GMonApp(activity: MainActivity) {
         current == NavDestination.Bands || current == NavDestination.Sms
     ) BottomBarVariant.HomeGroup else BottomBarVariant.Main
     // Wi-Fi, Filtro MAC, APN, Configuración rápida, Conexión
-    // móvil, DHCP y Seguridad no son ítem de ninguna barra (como SMS): ningún ítem queda activo.
+    // móvil, DHCP, Seguridad y Diagnóstico no son ítem de ninguna barra (como SMS): ningún ítem queda activo.
     val barCurrent: NavDestination? =
         if (current == NavDestination.Sms || current == NavDestination.Wifi ||
             current == NavDestination.MacFilter || current == NavDestination.Apn ||
             current == NavDestination.QuickSetup || current == NavDestination.DialUp ||
-            current == NavDestination.Dhcp || current == NavDestination.Security
+            current == NavDestination.Dhcp || current == NavDestination.Security ||
+            current == NavDestination.Diagnosis
         ) null else current
     // Conexión no tiene barra inferior, igual que en la app Python.
     val showBar = current != NavDestination.Connection
@@ -342,6 +346,37 @@ fun Hua4GMonApp(activity: MainActivity) {
             popUpTo(NavDestination.Home.route) { inclusive = true }
             launchSingleTop = true
         }
+    }
+
+    // Copia de seguridad (Diagnóstico): el selector del sistema
+    // (SAF) para guardar nvram.bak. El launcher vive aquí, no en
+    // la pantalla: la pantalla solo pide guardar y recibe si se
+    // guardó o si el usuario canceló el selector.
+    var pendingBackupBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingBackupResult by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+    val backupLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val onResult = pendingBackupResult
+        val bytes = pendingBackupBytes
+        pendingBackupBytes = null
+        pendingBackupResult = null
+        if (uri == null || bytes == null) {
+            onResult?.invoke(false)
+            return@rememberLauncherForActivityResult
+        }
+        val saved = try {
+            val stream = activity.contentResolver.openOutputStream(uri)
+            if (stream == null) {
+                false
+            } else {
+                stream.use { it.write(bytes) }
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+        onResult?.invoke(saved)
     }
 
     // Botón atrás de Android (Fase 2 de la auditoría): en Inicio y
@@ -461,6 +496,9 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onNavigateToSecurity = {
                             navController.navigate(NavDestination.Security.route) { launchSingleTop = true }
                         },
+                        onNavigateToDiagnosis = {
+                            navController.navigate(NavDestination.Diagnosis.route) { launchSingleTop = true }
+                        },
                         onRestored = {
                             doDisconnect(
                                 "El router se está restaurando · " +
@@ -551,6 +589,18 @@ fun Hua4GMonApp(activity: MainActivity) {
                         onBack = { navController.popBackStack() },
                         onNavigateToMacFilter = {
                             navController.navigate(NavDestination.MacFilter.route) { launchSingleTop = true }
+                        }
+                    )
+                }
+                composable(NavDestination.Diagnosis.route) {
+                    DiagnosisScreen(
+                        viewModel = viewModel,
+                        isDemo = activity.isDemo,
+                        onBack = { navController.popBackStack() },
+                        onSaveBackup = { fileName, bytes, onResult ->
+                            pendingBackupBytes = bytes
+                            pendingBackupResult = onResult
+                            backupLauncher.launch(fileName)
                         }
                     )
                 }

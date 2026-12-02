@@ -134,6 +134,8 @@ import io.github.yaniel375.hua4gmonnueva.ui.theme.White
  * ajustes de la red inalámbrica; Filtro MAC, pantalla con el modo
  * y la lista de equipos permitidos/bloqueados; Seguridad, pantalla
  * con el cortafuegos, la DMZ, UPnP, SIP ALG y el filtro URL;
+ * Diagnóstico, pantalla con el ping, el traceroute, el chequeo de
+ * un toque y la copia de seguridad;
  * Estado de conexión: modelo Huawei E8372h-153, estado y host;
  * Desconectar, fila roja compacta, SIN confirmación: va directo a
  * Conexión con el aviso «Sesión cerrada · inicia sesión de nuevo»;
@@ -177,6 +179,7 @@ fun MenuScreen(
     onNavigateToDialUp: () -> Unit,
     onNavigateToDhcp: () -> Unit,
     onNavigateToSecurity: () -> Unit,
+    onNavigateToDiagnosis: () -> Unit,
     onRestored: () -> Unit
 ) {
     var showScanner by remember { mutableStateOf(false) }
@@ -334,6 +337,14 @@ fun MenuScreen(
                 sub = "Cortafuegos, DMZ, UPnP y filtro URL",
                 chevron = true,
                 onClick = onNavigateToSecurity
+            )
+            MenuDivider()
+            MenuRow(
+                icon = AppIcons.Diagnosis,
+                title = "Diagnóstico",
+                sub = "Ping, traceroute y copia de seguridad",
+                chevron = true,
+                onClick = onNavigateToDiagnosis
             )
             MenuDivider()
             MenuRow(

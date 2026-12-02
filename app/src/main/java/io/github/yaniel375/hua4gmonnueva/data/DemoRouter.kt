@@ -656,6 +656,85 @@ class DemoModem(
     /** NAT del simulador: valor crudo «1» (qué modo es, sin verificar, D-SEG-2). */
     fun natSettings(): Map<String, Any?> = mapOf("NATType" to "1")
 
+    /**
+     * Diagnóstico del simulador (valores FIJOS, no del módem
+     * real; los campos reales son desconocidos, H-DG-3/H-DG-4).
+     * El GET posterior a un set devuelve el resultado fijo
+     * (terminado desde el primer sondeo); sin set previo, mapa
+     * vacío (sin resultado: H-DG-13).
+     */
+    var lastPingHost: String? = null
+    var lastTraceHost: String? = null
+    var lastTraceMaxHops: Int = 30
+
+    fun setDiagnosePing(host: String, timeoutMs: Int) {
+        lastPingHost = host
+    }
+
+    /** Ping del simulador: 4 paquetes, tiempos 24/26/23/25 ms, pérdida 0 %. */
+    fun diagnosePing(): Map<String, Any?> {
+        val host = lastPingHost ?: return emptyMap()
+        return mapOf(
+            "Host" to host,
+            "PacketsSent" to "4",
+            "PacketsReceived" to "4",
+            "PacketLoss" to "0",
+            "MinTime" to "23",
+            "AvgTime" to "24",
+            "MaxTime" to "26",
+            "Times" to listOf("24", "26", "23", "25")
+        )
+    }
+
+    fun setDiagnoseTraceroute(host: String, maxHopCount: Int, timeoutMs: Int) {
+        lastTraceHost = host
+        lastTraceMaxHops = maxHopCount
+    }
+
+    /** Traceroute del simulador: 3 saltos fijos (terminado desde el primer sondeo). */
+    fun diagnoseTraceroute(): Map<String, Any?> {
+        val host = lastTraceHost ?: return emptyMap()
+        return mapOf(
+            "Host" to host,
+            "Finished" to "1",
+            "TraceHop" to listOf(
+                mapOf<String, Any?>(
+                    "Hop" to "1", "Host" to "192.168.8.1",
+                    "Ip" to "192.168.8.1", "Time" to "1"
+                ),
+                mapOf<String, Any?>(
+                    "Hop" to "2", "Host" to "10.20.30.1",
+                    "Ip" to "10.20.30.1", "Time" to "12"
+                ),
+                mapOf<String, Any?>(
+                    "Hop" to "3", "Host" to "8.8.8.8",
+                    "Ip" to "8.8.8.8", "Time" to "24"
+                )
+            )
+        )
+    }
+
+    /** `tracerouteresult` del simulador: mismo resultado fijo (duplicado, H-DG-4). */
+    fun traceRouteResult(): Map<String, Any?> = diagnoseTraceroute()
+
+    /** Reinicio programado del simulador: desactivado (hora 03:00 sin usar). */
+    fun timeReboot(): Map<String, Any?> = mapOf(
+        "RebootEnable" to "0",
+        "RebootTime" to "03:00"
+    )
+
+    /** Servicio WAN del simulador: «Internet». */
+    fun wanServiceName(): Map<String, Any?> = mapOf("WanServiceName" to "Internet")
+
+    /** Diagnóstico de un toque del simulador: 3 entradas fijas. */
+    fun onekeyDiag(): Map<String, Any?> = mapOf(
+        "OneKeyDiag" to listOf(
+            mapOf<String, Any?>("Name" to "Tarjeta SIM", "Status" to "Correcta"),
+            mapOf<String, Any?>("Name" to "Red móvil", "Status" to "Conectada"),
+            mapOf<String, Any?>("Name" to "Datos", "Status" to "Activados")
+        )
+    )
+
     /** Conectar ahora en DEMO: enciende los datos, como el módem real. */
     fun dialUpDial() {
         checkOnline()
@@ -880,6 +959,9 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
         } else if (control == 2) {
             // Restaurar valores de fábrica en DEMO: no hay nada que
             // restaurar en el simulador; se acepta sin tocar nada.
+        } else if (control == 3) {
+            // Copia de seguridad en DEMO: se acepta el POST, pero
+            // no hay nvram.bak que descargar (downloadRaw lanza).
         } else {
             throw RouterApiException(100002, "No support")
         }
@@ -1114,6 +1196,34 @@ class DemoRouterClient(val modem: DemoModem) : RouterClient {
         check().specialApplications()
 
     override suspend fun natSettings(): Map<String, Any?> = check().natSettings()
+
+    override suspend fun diagnosePing(): Map<String, Any?> = check().diagnosePing()
+
+    override suspend fun setDiagnosePing(host: String, timeoutMs: Int) {
+        check().setDiagnosePing(host, timeoutMs)
+    }
+
+    override suspend fun diagnoseTraceroute(): Map<String, Any?> =
+        check().diagnoseTraceroute()
+
+    override suspend fun setDiagnoseTraceroute(host: String, maxHopCount: Int, timeoutMs: Int) {
+        check().setDiagnoseTraceroute(host, maxHopCount, timeoutMs)
+    }
+
+    override suspend fun traceRouteResult(): Map<String, Any?> = check().traceRouteResult()
+
+    override suspend fun timeReboot(): Map<String, Any?> = check().timeReboot()
+
+    override suspend fun wanServiceName(): Map<String, Any?> = check().wanServiceName()
+
+    override suspend fun onekeyDiag(): Map<String, Any?> = check().onekeyDiag()
+
+    override suspend fun downloadRaw(path: String): ByteArray {
+        check()
+        // La copia real solo existe en el router: en DEMO no hay
+        // nvram.bak que descargar (la pantalla nunca lo llama).
+        throw UnsupportedOperationException("No disponible en DEMO")
+    }
 
     override suspend fun dialUpDial() {
         check().dialUpDial()

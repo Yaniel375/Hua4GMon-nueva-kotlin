@@ -222,3 +222,12 @@ const val DefaultTimeoutSeconds: Double = 4.0
 const val MinPollIntervalSeconds: Double = 0.2 // protege al router de sondeos sin pausa
 const val PollIntervalSeconds: Double = 2.0 // intervalo de sondeo de la app
 const val AppVersion: String = "1.5.0"
+
+// Sondeo de ping/traceroute (Diagnóstico): 2 s entre GETs, como el
+// sondeo de la app; un GET fallido aislado no aborta, 3 seguidos sí.
+const val DiagnosisPollDelayMs: Long = 2000L
+const val DiagnosisMaxConsecutiveFailures: Int = 3
+/** Ping: 15 intentos × 2 s = 30 s de espera del resultado. */
+const val DiagnosisPingPollAttempts: Int = 15
+/** Traceroute: 90 intentos × 2 s = 180 s (cubre 30 saltos × 4000 ms). */
+const val DiagnosisTracePollAttempts: Int = 90
